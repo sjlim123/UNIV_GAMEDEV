@@ -23,6 +23,9 @@ public static class ZombieLooks
             case ZombieKind.Ranged: figure = FigureKind.Slingshot; break;
             case ZombieKind.Heavy: figure = FigureKind.Giant; break;
             case ZombieKind.Raider: figure = FigureKind.Raider; break;
+            case ZombieKind.BossFire: figure = FigureKind.Boss; variant = 0; break;
+            case ZombieKind.BossChief: figure = FigureKind.Boss; variant = 1; break;
+            case ZombieKind.BossTech: figure = FigureKind.Boss; variant = 2; break;
             default: figure = FigureKind.Zombie; variant = Random.Range(0, 4); break;
         }
         var rig = CharacterModels.Build(z.transform, figure, variant);

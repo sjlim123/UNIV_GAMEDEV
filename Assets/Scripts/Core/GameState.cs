@@ -252,7 +252,7 @@ public class GameState
         foreach (var kv in Storage.Sorted()) d.storage.Add(new ItemCount { id = kv.Key, count = kv.Value });
         foreach (var kv in Truck.Sorted()) d.truck.Add(new ItemCount { id = kv.Key, count = kv.Value });
         foreach (var id in Hotbar) d.hotbar.Add(id ?? "");
-        foreach (var r in DestinationLog) d.destinations.Add(new DestinationRecord { id = r.id, visits = r.visits, clears = r.clears, announced = r.announced });
+        foreach (var r in DestinationLog) d.destinations.Add(new DestinationRecord { id = r.id, visits = r.visits, clears = r.clears, announced = r.announced, lastBoss = r.lastBoss });
         return d;
     }
 
@@ -298,7 +298,7 @@ public class GameState
         if (d.destinations != null)
             foreach (var r in d.destinations)
                 if (r != null && !string.IsNullOrEmpty(r.id) && s.Record(r.id, false) == null)
-                    s.DestinationLog.Add(new DestinationRecord { id = r.id, visits = r.visits, clears = r.clears, announced = r.announced });
+                    s.DestinationLog.Add(new DestinationRecord { id = r.id, visits = r.visits, clears = r.clears, announced = r.announced, lastBoss = r.lastBoss });
         if (s.Carried.Count("flashlight") == 0) s.FlashlightOut = false;
         s.SyncHotbar();
         return s;
@@ -337,6 +337,7 @@ public class DestinationRecord
     public string id;
     public int visits, clears; // 가 본 횟수, 보상 상자를 연 횟수
     public bool announced;     // 열렸다는 안내를 이미 보여 줬다
+    public string lastBoss;    // 지난번에 나온 보스 (ZombieKind 이름, 102동만. 같은 보스가 연달아 나오지 않게. 예전 저장에는 없다 = null)
 }
 
 [System.Serializable]

@@ -4,7 +4,7 @@ using UnityEngine;
 // 적·NPC 겉모습 (Character_Design 디자인 시트를 따른다: 일반·가죽갑옷·새총·거대 좀비, 약탈자, 들개, 잡상인)
 // Civilian: 컷씬의 주인공 (평범한 옷차림의 시민)
 // Corpse: 도시 건물 벽에 기대 앉아 죽은 사람 (DeadBody)
-public enum FigureKind { Zombie, Leather, Slingshot, Giant, Raider, Dog, Merchant, Civilian, Corpse }
+public enum FigureKind { Zombie, Leather, Slingshot, Giant, Raider, Dog, Merchant, Civilian, Corpse, Boss }
 
 // 만든 몸의 관절. 사람은 몸통·머리·턱·어깨·팔꿈치·손목·엉덩이·무릎, 들개는 목·머리·턱·다리 4개(위·아래)·꼬리
 public class CharacterRig
@@ -54,6 +54,7 @@ public static partial class CharacterModels
             case FigureKind.Leather: if (!TripoLeatherZombie(b)) LeatherZombie(b); break; // Tripo 감염된 군인 a·b + 떨어지는 장비 6개 (CharacterModels.Skinned.cs), 없으면 예전 가죽 갑옷 관 몸
             case FigureKind.Slingshot: if (!TripoRangedZombie(b)) SlingshotZombie(b); break;
             case FigureKind.Giant: if (!TripoHeavyZombie(b)) GiantZombie(b); break; // Tripo 공사장 작업복 변이 거인 a·b (CharacterModels.Skinned.cs), 없으면 예전 관 몸
+            case FigureKind.Boss: if (!TripoBoss(b, variant)) GiantZombie(b); break; // 102동 보스: 0 소방관 · 1 관리소장 · 2 통신 수리공 (CharacterModels.Skinned.cs), 없으면 거대 감염자 관 몸
             case FigureKind.Raider: if (!TripoRaider(b)) Raider(b); break; // Tripo 가죽 조끼·반다나 습격자 a·b (CharacterModels.Skinned.cs), 없으면 예전 관 몸
             case FigureKind.Dog: if (!TripoDog(b)) Dog(b); break; // Tripo 마른 들개·감염된 개 a·b (CharacterModels.Skinned.cs, DogRigMap, SkinnedDogDriver), 없으면 예전 관 몸
             case FigureKind.Merchant: Merchant(b); break;

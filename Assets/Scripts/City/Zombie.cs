@@ -3,7 +3,9 @@ using UnityEngine;
 using UnityEngine.AI;
 
 // 좀비 종류. 모두 같은 좀비 프리팹을 Zombie.Configure로 바꿔 쓴다
-public enum ZombieKind { Normal, Leather, Ranged, Heavy, Raider }
+public enum ZombieKind { Normal, Leather, Ranged, Heavy, Raider, BossFire, BossChief, BossTech }
+// BossFire·BossChief·BossTech: 102동 보스 (2026-11-28, 사용자 "102동 보스", 세 명 모두). 거대 감염자의 무거운 몸에 보스마다 특기 하나
+//   소방관 = 멀리서 돌진해 몸통박치기 / 관리소장 = 변이한 팔로 넓게 내려찍기 / 통신 수리공 = 긴 팔로 멀리서 낚아채 끌어당기기
 
 // 좀비: 배회 → 소리를 들으면 확인하러 옴 → 보이면 추격·공격. 닫힌 문은 두드려 부순다.
 // 종류에 따라 수치(GameBalance)·겉모습·공격 방식이 다르다. Configure를 부르지 않으면 일반 좀비.
@@ -67,6 +69,16 @@ public class Zombie : MonoBehaviour, IDamageable
     public string DisplayName => stats != null ? stats.displayName : "감염자";
     public bool IsChasing => state == State.Chase;
     bool IsRaider => Kind == ZombieKind.Raider;
+    public bool IsBoss => IsBossKind(Kind);
+    public static bool IsBossKind(ZombieKind k) => k == ZombieKind.BossFire || k == ZombieKind.BossChief || k == ZombieKind.BossTech;
+    // 크고 무거운 몸 (거대 감염자·보스): 맞아도 버티고, 쿵쿵 걷고, 두 팔을 치켜들었다 내려찍는다
+    bool HeavyBody => Kind == ZombieKind.Heavy || IsBoss;
+
+    // 소방관 보스의 돌진: 웅크려 노려본 뒤(ChargeBrace초) 곧장 달려든다(ChargeDash초). 부딪히면 끝
+    const float ChargeBrace = 0.55f, ChargeDash = 1.3f, ChargeSpeed = 8.5f;
+    float chargeT = -1, chargeCooldown = 3f;
+    Vector3 chargeDir;
+    float animSpeedOverride = -1; // 0 이상이면 걷는 몸짓 속도를 이 값으로 (돌진은 agent.Move라 velocity가 0이다)
 
     // 다른 스크립트(방공호 침입 등)가 좀비를 곧장 그 위치로 달려오게 할 때 쓴다
     public void Alert(Vector3 position)
@@ -85,11 +97,11 @@ public class Zombie : MonoBehaviour, IDamageable
         Kind = kind;
         stats = StatsFor(kind);
         health = stats.health;
-        float scale = kind == ZombieKind.Heavy ? 1.35f : kind == ZombieKind.Leather ? 1.06f : 1f;
-        transform.localScale = Vector3.one * scale * Random.Range(0.94f, 1.06f);
+        float scale = IsBossKind(kind) ? 1.42f : kind == ZombieKind.Heavy ? 1.35f : kind == ZombieKind.Leather ? 1.06f : 1f;
+        transform.localScale = Vector3.one * scale * (IsBossKind(kind) ? Random.Range(0.98f, 1.02f) : Random.Range(0.94f, 1.06f));
         size = transform.localScale.y;
-        // 거대 좀비는 팔이 길고, 약탈자는 방망이만큼 더 닿는다
-        attackRange = baseAttackRange * (kind == ZombieKind.Heavy ? 1.3f : kind == ZombieKind.Raider ? 1.2f : 1f);
+        // 거대 좀비는 팔이 길고, 약탈자는 방망이만큼 더 닿는다. 통신 수리공 보스는 긴 팔로 멀리서 낚아챈다
+        attackRange = baseAttackRange * (kind == ZombieKind.BossTech ? 1.9f : IsBossKind(kind) ? 1.4f : kind == ZombieKind.Heavy ? 1.3f : kind == ZombieKind.Raider ? 1.2f : 1f);
         if (kind == ZombieKind.Raider) groanTimer = Random.Range(6f, 12f);
         rig = ZombieLooks.Apply(this, kind, out sling, out _);
         body = rig.Body; head = rig.Head; jaw = rig.Jaw;
@@ -121,6 +133,9 @@ public class Zombie : MonoBehaviour, IDamageable
             case ZombieKind.Ranged: return b.rangedZombie;
             case ZombieKind.Heavy: return b.heavyZombie;
             case ZombieKind.Raider: return b.raider;
+            case ZombieKind.BossFire: return b.bossFire;
+            case ZombieKind.BossChief: return b.bossChief;
+            case ZombieKind.BossTech: return b.bossTech;
             default: return b.zombie;
         }
     }
@@ -213,6 +228,14 @@ public class Zombie : MonoBehaviour, IDamageable
             if (windup <= 0) ReleaseAttack(player, playerPos, dist, danger);
         }
         agent.isStopped = staggerTimer > 0 || windup > 0;
+        if (Kind == ZombieKind.BossFire && UpdateCharge(dt, player, playerPos, dist, danger, sees))
+        {
+            Footsteps(dt, dist);
+            animSpeedOverride = chargeT > ChargeBrace ? 6f : 0f;
+            Animate();
+            animSpeedOverride = -1;
+            return;
+        }
 
         switch (state)
         {
@@ -337,8 +360,11 @@ public class Zombie : MonoBehaviour, IDamageable
                 ProceduralAudio.PlayAt3D(ProceduralAudio.Rustle(), transform.position + Vector3.up * size, 0.7f, Random.Range(0.85f, 1.05f));
                 break;
             case ZombieKind.Heavy:
-                // 두 팔을 머리 위로 치켜든다
-                BeginWindup(HeavyWindup);
+            case ZombieKind.BossFire:
+            case ZombieKind.BossChief:
+            case ZombieKind.BossTech:
+                // 두 팔을 머리 위로 치켜든다 (통신 수리공 보스는 짧게 휘감아 낚아챈다)
+                BeginWindup(Kind == ZombieKind.BossTech ? 0.45f : HeavyWindup);
                 voice.pitch = Random.Range(0.55f, 0.65f);
                 voice.PlayOneShot(ProceduralAudio.ZombieScream(), 0.9f);
                 break;
@@ -387,17 +413,92 @@ public class Zombie : MonoBehaviour, IDamageable
         to.y = 0;
         // 벽·문이 사이에 있으면 닿지 않는다
         bool hit = dist < attackRange + 0.5f && height < 1.6f && Vector3.Angle(transform.forward, to) < 75f && ReachesPlayer(player);
-        if (Kind == ZombieKind.Heavy)
+        // 관리소장 보스: 변이한 팔로 넓게 내려찍는다 (옆으로 비켜서도, 조금 떨어져도 맞는다)
+        if (Kind == ZombieKind.BossChief) hit = dist < attackRange + 1.6f && height < 2f && Vector3.Angle(transform.forward, to) < 115f && ReachesPlayer(player);
+        if (HeavyBody)
         {
             // 내려찍기: 빗나가도 땅이 울린다
-            ProceduralAudio.PlayAt3D(ProceduralAudio.Stomp(), transform.position + transform.forward * attackRange * 0.7f, 1f, 0.7f);
-            if (dist < 7f) player.Shake(hit ? 0.6f : 0.25f);
+            ProceduralAudio.PlayAt3D(ProceduralAudio.Stomp(), transform.position + transform.forward * attackRange * 0.7f, 1f, Kind == ZombieKind.BossChief ? 0.55f : 0.7f);
+            if (dist < 9f) player.Shake(hit ? (IsBoss ? 0.8f : 0.6f) : (Kind == ZombieKind.BossChief ? 0.45f : 0.25f));
         }
         else ProceduralAudio.PlayAt3D(ProceduralAudio.Swoosh(), transform.position + Vector3.up * 1.3f * size, 0.9f, 0.8f);
         if (!hit) return;
-        ProceduralAudio.PlayAt(ProceduralAudio.Hit(), playerPos, 0.9f, Kind == ZombieKind.Heavy ? 0.6f : 0.9f);
+        ProceduralAudio.PlayAt(ProceduralAudio.Hit(), playerPos, 0.9f, HeavyBody ? 0.6f : 0.9f);
         UIManager.LastHitFrom = transform.position;
+        // 통신 수리공 보스: 낚아채 제 쪽으로 끌어당긴다
+        if (Kind == ZombieKind.BossTech) PushPlayer(player, transform.position - playerPos, Mathf.Min(1.4f, Mathf.Max(0f, dist - 1.2f)));
         GameManager.Instance.Damage(damage, DeathReason());
+    }
+
+    // 플레이어를 한 번 밀거나 당긴다 (벽은 CharacterController가 막는다)
+    static void PushPlayer(PlayerController player, Vector3 dir, float meters)
+    {
+        dir.y = 0;
+        if (player == null || meters <= 0f || dir.sqrMagnitude < 1e-4f) return;
+        var cc = player.GetComponent<CharacterController>();
+        if (cc != null && cc.enabled) cc.Move(dir.normalized * meters + Vector3.down * 0.05f);
+    }
+
+    // 소방관 보스의 돌진. 돌진하는 동안 true (그 프레임의 다른 움직임은 하지 않는다)
+    bool UpdateCharge(float dt, PlayerController player, Vector3 playerPos, float dist, float danger, bool sees)
+    {
+        chargeCooldown -= dt;
+        if (chargeT < 0)
+        {
+            if (state != State.Chase || !sees || chargeCooldown > 0 || windup > 0 || staggerTimer > 0 || dist < 5f || dist > 16f) return false;
+            chargeT = 0;
+            voice.pitch = Random.Range(0.48f, 0.58f);
+            voice.PlayOneShot(ProceduralAudio.ZombieScream(), 1f);
+            mouth = 1;
+        }
+        chargeT += dt;
+        agent.isStopped = true;
+        if (chargeT < ChargeBrace)
+        {
+            // 웅크려 노려본다: 피할 틈
+            FaceTowards(playerPos);
+            chargeDir = Vector3.ProjectOnPlane(playerPos - transform.position, Vector3.up).normalized;
+            lunge = Mathf.Max(lunge, 0.3f);
+            return true;
+        }
+        if (chargeT < ChargeBrace + ChargeDash)
+        {
+            var before = transform.position;
+            agent.Move(chargeDir * ChargeSpeed * dt);
+            if (chargeDir.sqrMagnitude > 0.01f) transform.rotation = Quaternion.LookRotation(chargeDir);
+            lunge = Mathf.Max(lunge, 0.7f);
+            var flat = Vector3.ProjectOnPlane(playerPos - transform.position, Vector3.up);
+            if (flat.magnitude < 1.1f * size && Mathf.Abs(playerPos.y - transform.position.y) < 1.6f && ReachesPlayer(player))
+            {
+                // 몸통박치기: 크게 흔들리고 뒤로 밀려난다
+                ProceduralAudio.PlayAt3D(ProceduralAudio.Stomp(), playerPos, 1f, 0.5f);
+                ProceduralAudio.PlayAt(ProceduralAudio.Hit(), playerPos, 1f, 0.55f);
+                player.Shake(0.9f);
+                PushPlayer(player, chargeDir, 1.6f);
+                UIManager.LastHitFrom = transform.position;
+                GameManager.Instance.Damage(stats.damage * 1.3f * EnemyPace.DamageMultiplier() * (1 + 0.3f * danger), "소방관의 몸통박치기에 짓눌렸다.");
+                EndCharge();
+                return true;
+            }
+            // 벽·난간에 막혔다: 쿵 부딪히고 멈춘다
+            if (chargeT > ChargeBrace + 0.15f && (transform.position - before).magnitude < ChargeSpeed * dt * 0.25f)
+            {
+                ProceduralAudio.PlayAt3D(ProceduralAudio.Stomp(), transform.position + chargeDir * 0.8f, 0.9f, 0.6f);
+                if (dist < 10f) player.Shake(0.25f);
+                staggerTimer = 0.6f;
+                EndCharge();
+            }
+            return true;
+        }
+        EndCharge();
+        return false;
+    }
+
+    void EndCharge()
+    {
+        chargeT = -1;
+        chargeCooldown = Random.Range(6f, 9f);
+        attackTimer = Mathf.Max(attackTimer, 0.8f);
     }
 
     // 새총 고무줄을 놓아 돌을 쏜다
@@ -436,6 +537,9 @@ public class Zombie : MonoBehaviour, IDamageable
             case ZombieKind.Ranged: return "원거리 감염자에게 할퀴어졌다.";
             case ZombieKind.Heavy: return "거대 감염자의 주먹에 짓눌렸다.";
             case ZombieKind.Raider: return "약탈자의 야구방망이에 맞았다.";
+            case ZombieKind.BossFire: return "불탄 소방관의 주먹에 짓눌렸다.";
+            case ZombieKind.BossChief: return "관리소장의 변이한 팔에 짓뭉개졌다.";
+            case ZombieKind.BossTech: return "통신 수리공의 긴 팔에 붙잡혔다.";
             default: return "감염자에게 물어뜯겼다.";
         }
     }
@@ -478,7 +582,7 @@ public class Zombie : MonoBehaviour, IDamageable
         bool stuck = agent.hasPath && windup <= 0 && agent.velocity.magnitude <= 0.4f
             && (agent.pathStatus != NavMeshPathStatus.PathComplete || agent.remainingDistance > 1.5f);
         if (!stuck) { doorTimer = 0; return; }
-        float breakTime = IsRaider ? 1.6f : Kind == ZombieKind.Heavy ? 2f : 3.5f;
+        float breakTime = IsRaider ? 1.6f : IsBoss ? 1.4f : Kind == ZombieKind.Heavy ? 2f : 3.5f;
         foreach (var door in Door.All)
         {
             if (door.IsOpen || Vector3.Distance(door.transform.position, transform.position) > 2.2f * size) continue;
@@ -508,6 +612,9 @@ public class Zombie : MonoBehaviour, IDamageable
             case ZombieKind.Leather: return Random.Range(0.8f, 0.95f);
             case ZombieKind.Ranged: return Random.Range(1.1f, 1.3f);
             case ZombieKind.Heavy: return Random.Range(0.6f, 0.72f);
+            case ZombieKind.BossFire:
+            case ZombieKind.BossChief: return Random.Range(0.5f, 0.58f);
+            case ZombieKind.BossTech: return Random.Range(0.62f, 0.7f);
             default: return Random.Range(0.88f, 1.12f);
         }
     }
@@ -568,9 +675,9 @@ public class Zombie : MonoBehaviour, IDamageable
             feet.pitch = Random.Range(0.8f, 0.95f);
             feet.PlayOneShot(ProceduralAudio.Footstep(), chasing ? 1f : 0.55f);
         }
-        else if (Kind == ZombieKind.Heavy)
+        else if (HeavyBody)
         {
-            feet.pitch = Random.Range(0.75f, 0.9f);
+            feet.pitch = IsBoss ? Random.Range(0.62f, 0.75f) : Random.Range(0.75f, 0.9f);
             feet.PlayOneShot(ProceduralAudio.Stomp(), chasing ? 1f : 0.7f);
             if (dist < 8f) PlayerController.Instance.Shake(0.05f);
         }
@@ -591,11 +698,12 @@ public class Zombie : MonoBehaviour, IDamageable
         bool dot = direction == Vector3.zero;
         if (!dot)
         {
-            bool heavy = Kind == ZombieKind.Heavy;
-            staggerTimer = heavy ? 0.2f : 0.5f;
+            bool heavy = HeavyBody;
+            staggerTimer = heavy ? (IsBoss ? 0.12f : 0.2f) : 0.5f;
             hitReact = heavy ? 0.5f : 1f;
-            hitStun = balance.enemyHitStun;
-            hitSlow = balance.enemyHitSlowSeconds;
+            // 보스는 맞아도 잠깐만 굳고 덜 느려진다
+            hitStun = IsBoss ? balance.enemyHitStun * 0.3f : balance.enemyHitStun;
+            hitSlow = IsBoss ? balance.enemyHitSlowSeconds * 0.4f : balance.enemyHitSlowSeconds;
             if (agent.isOnNavMesh) agent.velocity = Vector3.zero;
             if (!heavy)
             {
@@ -686,6 +794,14 @@ public class Zombie : MonoBehaviour, IDamageable
     static readonly string[] HeavyLoot = { "rubber", "iron_ingot", "circuit_board" };       // 거대 감염자: 고무·철주괴·전자기판
     static readonly string[] RaiderLoot = { "leather", "metal", "rubber" };                 // 약탈자: 가죽·고철·고무
 
+    // 102동 보스가 쓰러진 자리에 남기는 것 (사용자 11-28: 보스마다 관련된 보상, "보스여서 1.5배" → 처음 안의 1.5배, 반은 올림). 모두 떨어뜨린다
+    public static readonly (string id, int n)[] BossFireLoot = { ("water", 3), ("medkit", 2), ("bandage", 3) };                       // 소방관: 물·구급상자·붕대
+    public static readonly (string id, int n)[] BossChiefLoot = { ("flashlight", 2), ("battery", 5) };                                // 관리소장: 손전등·배터리
+    public static readonly (string id, int n)[] BossTechLoot = { ("metal", 6), ("motor", 2), ("battery", 2), ("circuit_board", 3) }; // 통신 수리공: 고철·모터·배터리·전자기판
+
+    public static (string id, int n)[] BossLootFor(ZombieKind kind) =>
+        kind == ZombieKind.BossFire ? BossFireLoot : kind == ZombieKind.BossChief ? BossChiefLoot : kind == ZombieKind.BossTech ? BossTechLoot : null;
+
     public static string[] LootFor(ZombieKind kind)
     {
         switch (kind)
@@ -698,6 +814,22 @@ public class Zombie : MonoBehaviour, IDamageable
 
     void DropLoot()
     {
+        var bossTable = BossLootFor(Kind);
+        if (bossTable != null)
+        {
+            // 보상은 매번 섞는다: 개수 합은 표와 같고, 종류별 평균 개수도 표와 같다 (Destinations.RandomizeKeepCount, 사용자 11-28)
+            var row = new ItemCount[bossTable.Length];
+            for (int i = 0; i < bossTable.Length; i++) row[i] = new ItemCount { id = bossTable[i].id, count = bossTable[i].n };
+            var boss = Destinations.RandomizeKeepCount(row);
+            // 보상을 쓰러진 자리 둘레에 펼쳐 놓는다 (한데 겹치면 줍기 어렵다)
+            for (int i = 0; i < boss.Length; i++)
+            {
+                float a = (i + 0.5f) / boss.Length * Mathf.PI * 2f;
+                var off = (transform.right * Mathf.Cos(a) + transform.forward * Mathf.Sin(a)) * 0.6f + Vector3.up * 0.5f;
+                PickupItem.Spawn(boss[i].id, boss[i].count, transform.position + off);
+            }
+            return;
+        }
         var loot = LootFor(Kind);
         var side = transform.right * Random.Range(-0.4f, 0.4f) + Vector3.up * 0.5f;
         PickupItem.Spawn(loot[Random.Range(0, loot.Length)], 1, transform.position + side);
@@ -708,13 +840,13 @@ public class Zombie : MonoBehaviour, IDamageable
     void Animate()
     {
         float dt = Time.deltaTime;
-        float speed = agent.enabled ? agent.velocity.magnitude : 0;
+        float speed = animSpeedOverride >= 0 ? animSpeedOverride : agent.enabled ? agent.velocity.magnitude : 0;
         float wind = windup > 0 && windupLength > 0 ? 1 - windup / windupLength : 0; // 예비 동작 진행도 0→1
         lunge = Mathf.MoveTowards(lunge, 0, dt * 3);
         hitReact = Mathf.MoveTowards(hitReact, 0, dt * 5);
         mouth = Mathf.MoveTowards(mouth, 0, dt * 1.4f);
         if (Kind == ZombieKind.Raider) AnimateRaider(dt, speed, wind);
-        else if (Kind == ZombieKind.Heavy) AnimateHeavy(dt, speed, wind);
+        else if (HeavyBody) AnimateHeavy(dt, speed, wind);
         else AnimateZombie(dt, speed, wind);
         // 맞으면 몸통이 뒤로 젖혀지고 머리가 꺾인다
         if (hitReact > 0)

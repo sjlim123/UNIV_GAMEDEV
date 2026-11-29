@@ -120,6 +120,74 @@ public static class ZombieTripoBuild
         return GameSceneBuilder.ZbBuild(RaiderOutDir + "nailbat.prefab");
     }
 
+    // ---- 102동 보스 세 명 (2026-11-28): 사용자 "102동 보스", "3개를 다 만들어서 보스 다양화", 그림 "1번 10번", 관리소장 "14번" ----
+    // 피폭된 소방관(boss_fire)·아파트 관리소장(boss_chief)·옥상 통신 수리공(boss_tech). 출처·점검: SOURCE_boss_apt102.md
+    public const string BossOutDir = "Assets/Resources/Enemies/Boss/";
+    public static readonly string[] BossNames = { "boss_fire", "boss_chief", "boss_tech" };
+
+    [MenuItem("Tools/핵폭발 생존/102동 보스 Tripo 모델: 소방관·관리소장·수리공")]
+    static void BuildBossMenu()
+    {
+        if (EditorApplication.isPlayingOrWillChangePlaymode) { Debug.LogWarning("[ZombieTripoBuild] 플레이 중에는 하지 않는다"); return; }
+        Debug.Log("[ZombieTripoBuild] " + BuildBoss());
+    }
+
+    public static string BuildBoss()
+    {
+        if (!AssetDatabase.IsValidFolder(BossOutDir.TrimEnd('/'))) AssetDatabase.CreateFolder("Assets/Resources/Enemies", "Boss");
+        var log = new System.Text.StringBuilder();
+        foreach (var n in BossNames)
+        {
+            PlayerModelTools.WeightFix = n == "boss_fire" ? FixFireTanks : (System.Func<Vector3[], BoneWeight[], SkinnedMeshRenderer, System.Collections.Generic.List<int>, string>)null;
+            try { log.Append(Build(n, BossOutDir)).Append(" || "); }
+            finally { PlayerModelTools.WeightFix = null; }
+        }
+        return log.ToString();
+    }
+
+    // 소방관 등의 공기통: Tripo 리깅이 통 윗부분에 어깨·팔 가중치를 줘서, 팔을 뻗으면 통이 어깨 쪽으로 휘고 밸브가 뾰족하게 늘어났다 (Blender 점검).
+    // → 가슴뼈 줄기보다 키의 8.5% 넘게 등 뒤, Spine~Neck(+4%) 높이, 가운데 ±16% 안의 꼭짓점은 UpperChest 0.6 + Chest 0.4로만 (8.5~10%는 원래 가중치와 섞는다)
+    static string FixFireTanks(Vector3[] lv, BoneWeight[] w, SkinnedMeshRenderer smr, System.Collections.Generic.List<int> zero)
+    {
+        var bones = smr.bones;
+        int Idx(string nm) { for (int i = 0; i < bones.Length; i++) if (bones[i] != null && bones[i].name == nm) return i; return -1; }
+        int iU = Idx("UpperChest"), iC = Idx("Chest"), iS = Idx("Spine"), iN = Idx("Neck"), iH = Idx("Head"), iEL = Idx("Left_Eye"), iER = Idx("Right_Eye");
+        if (iU < 0 || iC < 0 || iS < 0 || iN < 0 || iH < 0 || iEL < 0 || iER < 0) return "뼈 이름을 못 찾아 손질 안 함";
+        var up = Vector3.up;
+        var fwd = Vector3.ProjectOnPlane((bones[iEL].position + bones[iER].position) * 0.5f - bones[iH].position, up).normalized;
+        var back = -fwd;
+        float minY = float.MaxValue, maxY = float.MinValue;
+        var wp = new Vector3[lv.Length];
+        for (int i = 0; i < lv.Length; i++) { wp[i] = smr.transform.TransformPoint(lv[i]); minY = Mathf.Min(minY, wp[i].y); maxY = Mathf.Max(maxY, wp[i].y); }
+        float H = maxY - minY;
+        var chest = bones[iC].position;
+        float y0 = bones[iS].position.y, y1 = bones[iN].position.y + 0.04f * H;
+        var side = Vector3.Cross(up, fwd);
+        int n = 0;
+        for (int i = 0; i < lv.Length; i++)
+        {
+            var d = wp[i] - chest;
+            float b = Vector3.Dot(d, back) / H;
+            if (b <= 0.085f || wp[i].y <= y0 || wp[i].y >= y1 || Mathf.Abs(Vector3.Dot(d, side)) / H >= 0.16f) continue;
+            float t = Mathf.Clamp01((b - 0.085f) / 0.015f);
+            var acc = new System.Collections.Generic.Dictionary<int, float>();
+            void A(int bi, float x) { if (x <= 0f) return; acc.TryGetValue(bi, out float o); acc[bi] = o + x; }
+            var bw = w[i];
+            A(bw.boneIndex0, bw.weight0 * (1 - t)); A(bw.boneIndex1, bw.weight1 * (1 - t)); A(bw.boneIndex2, bw.weight2 * (1 - t)); A(bw.boneIndex3, bw.weight3 * (1 - t));
+            A(iU, 0.6f * t); A(iC, 0.4f * t);
+            var list = new System.Collections.Generic.List<System.Collections.Generic.KeyValuePair<int, float>>(acc);
+            list.Sort((x, y) => y.Value.CompareTo(x.Value));
+            float s = 0f; for (int k = 0; k < list.Count && k < 4; k++) s += list[k].Value;
+            var nb = new BoneWeight();
+            if (list.Count > 0) { nb.boneIndex0 = list[0].Key; nb.weight0 = list[0].Value / s; }
+            if (list.Count > 1) { nb.boneIndex1 = list[1].Key; nb.weight1 = list[1].Value / s; }
+            if (list.Count > 2) { nb.boneIndex2 = list[2].Key; nb.weight2 = list[2].Value / s; }
+            if (list.Count > 3) { nb.boneIndex3 = list[3].Key; nb.weight3 = list[3].Value / s; }
+            w[i] = nb; n++;
+        }
+        return $"등 공기통 꼭짓점 {n:N0}개를 가슴뼈에 붙임 (키 {H:F3})";
+    }
+
     public static string Build(string name) => Build(name, OutDir);
 
     public static string Build(string name, string outDir)

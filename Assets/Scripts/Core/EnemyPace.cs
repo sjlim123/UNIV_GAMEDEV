@@ -57,7 +57,10 @@ public static class EnemyPace
             case ZombieKind.Raider: return b.paceStartRaider;
             case ZombieKind.Ranged: return b.paceStartRanged;
             case ZombieKind.Leather: return b.paceStartLeather;
-            case ZombieKind.Heavy: return b.paceStartHeavy;
+            case ZombieKind.Heavy:
+            case ZombieKind.BossFire:
+            case ZombieKind.BossChief:
+            case ZombieKind.BossTech: return b.paceStartHeavy;
             default: return b.paceStartZombie;
         }
     }

@@ -101,6 +101,26 @@ public static partial class CharacterModels
         return prefab != null && TripoSkinnedBody(b, prefab, 0.9f) != null; // 내려치려고 쥔 큰 주먹
     }
 
+    // ---- 102동 보스 (2026-11-28, 사용자 "102동 보스", 세 명 모두, 그림 1·14·10) ----
+    // 피폭된 소방관(방화복·헬멧·등 공기통)·아파트 관리소장(작업복·패딩 조끼·열쇠 꾸러미)·옥상 통신 수리공(주황 작업복·안전벨트·몸에 감긴 케이블).
+    // 키는 다른 감염자처럼 눈 높이로 맞추고, Zombie가 몸 전체를 1.42배로 키운다. 소방관 등 공기통은 빌드가 가슴뼈에만 붙였다 (ZombieTripoBuild.FixFireTanks)
+    public static bool UseTripoBoss = true;
+    static readonly string[] TripoBossRes = { "Enemies/Boss/boss_fire", "Enemies/Boss/boss_chief", "Enemies/Boss/boss_tech" };
+    static readonly GameObject[] tripoBossPrefab = new GameObject[3];
+    static bool tripoBossLoaded;
+
+    static bool TripoBoss(Builder b, int variant)
+    {
+        if (!UseTripoBoss) return false;
+        if (!tripoBossLoaded)
+        {
+            tripoBossLoaded = true;
+            for (int i = 0; i < 3; i++) tripoBossPrefab[i] = Resources.Load<GameObject>(TripoBossRes[i]);
+        }
+        var prefab = tripoBossPrefab[Mathf.Clamp(variant, 0, 2)];
+        return prefab != null && TripoSkinnedBody(b, prefab, 0.9f) != null; // 내려치려고 쥔 큰 주먹
+    }
+
     // ---- 약탈자 (2026-11-28, 사용자 "약탈자는 1번 3번으로") ----
     // 감염되지 않은 30대 습격자 두 가지 (가죽 조끼·붉은 반다나·이마 위 고글·팔 붕대·무릎 보호대). 오른 주먹(rig.GripR)에 Tripo 못 박힌 방망이 (ZombieLooks.BuildBat)
     public static bool UseTripoRaider = true;

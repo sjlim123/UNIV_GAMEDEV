@@ -116,6 +116,7 @@ public class CityDirector : MonoBehaviour
 
         for (int i = 0; i < StartZombies; i++) SpawnZombie();
         SpawnUpstairsZombies(turn);
+        SpawnBoss();
         for (int i = 0; i < DogCount; i++) Spawn(dogPrefab);
 
         // 약탈자: raider.fromTurn 턴부터, 탐험마다 raiderChance 확률로 1~2명
@@ -363,6 +364,34 @@ public class CityDirector : MonoBehaviour
             z.SetGuardPoint(hit.position);
             others.Add(z);
         }
+    }
+
+    // 102동 보스 (2026-11-28, 사용자 "갈 때마다 한 명 무작위" 기본안): 옥상 통신 중계기함 앞을 지킨다.
+    // 소방관·관리소장·통신 수리공 가운데 지난번과 다른 하나 (기록은 목적지 기록 lastBoss에 저장). 쓰러뜨리면 보스마다 정해진 보상을 남긴다 (Zombie.BossLootFor)
+    static readonly ZombieKind[] Bosses = { ZombieKind.BossFire, ZombieKind.BossChief, ZombieKind.BossTech };
+    public Zombie Boss { get; private set; }
+
+    void SpawnBoss()
+    {
+        if (dest != Destinations.Apt102 || zombiePrefab == null) return;
+        var cache = FindFirstObjectByType<LootCache>();
+        if (cache == null) return;
+        var rec = GameManager.Instance.State.Record(dest.Id);
+        var pool = new List<ZombieKind>();
+        foreach (var k in Bosses) if (k.ToString() != rec.lastBoss) pool.Add(k);
+        var kind = pool[Random.Range(0, pool.Count)];
+        // 중계기함 앞 4 m쯤, 상자를 등지고 선다 (같은 층 바닥에 붙게 반경을 작게)
+        var front = cache.transform.position + cache.transform.forward * 4f;
+        if (!NavMesh.SamplePosition(front, out var hit, 2f, NavMesh.AllAreas) && !NavMesh.SamplePosition(cache.transform.position, out hit, 3f, NavMesh.AllAreas)) return;
+        var look = hit.position - cache.transform.position; look.y = 0;
+        var go = Instantiate(zombiePrefab, hit.position, look.sqrMagnitude > 0.01f ? Quaternion.LookRotation(look) : Quaternion.identity);
+        var z = go.GetComponent<Zombie>();
+        if (z == null) { Destroy(go); return; }
+        z.Configure(kind);
+        z.SetGuardPoint(hit.position);
+        others.Add(z);
+        Boss = z;
+        rec.lastBoss = kind.ToString();
     }
 
     // 자리가 정해 둔 종류 (Any·Dog는 여기까지 오지 않는다)
