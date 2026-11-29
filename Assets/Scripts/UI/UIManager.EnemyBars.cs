@@ -102,7 +102,7 @@ public partial class UIManager
         glass.color = HudGlassTint;
         glass.raycastTarget = false;
 
-        b.Name = NewText(b.Rect, "", 16, TextAnchor.UpperLeft, Pale, FontTitle);
+        b.Name = NewText(b.Rect, "", 16, TextAnchor.UpperLeft, Pale, FontSemiBold); // 작은 글자는 프리텐다드 (글꼴 역할표: 도현체는 20px 이상)
         Place(b.Name.rectTransform, new Vector2(0, 1), new Vector2(10, -5), new Vector2(110, 20));
         b.Name.gameObject.AddComponent<Shadow>().effectColor = new Color(0, 0, 0, 0.7f);
         b.Value = NewText(b.Rect, "", 13, TextAnchor.UpperRight, Pale, FontMono);

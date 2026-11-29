@@ -51,7 +51,7 @@ public partial class UIManager
         ink.color = new Color(0.08f, 0.08f, 0.09f, 0.62f);
         ink.raycastTarget = false;
         // 짐 경고: 판 바로 위에 작게
-        statusTag = NewText(statusPanel, "", 16, TextAnchor.LowerLeft, Alert, FontTitle);
+        statusTag = NewText(statusPanel, "", 16, TextAnchor.LowerLeft, Alert, FontSemiBold);
         Place(statusTag.rectTransform, new Vector2(0, 1), new Vector2(6, 4), new Vector2(370, 24));
         statusTag.rectTransform.pivot = new Vector2(0, 0);
         statusTag.rectTransform.anchoredPosition = new Vector2(6, 4);
@@ -224,7 +224,7 @@ public partial class UIManager
         Stretch(ic, 6, 6);
         timeIcon = ic.gameObject.AddComponent<Image>();
         timeIcon.raycastTarget = false;
-        timeLabel = NewText(timePanel, "", 17, TextAnchor.UpperLeft, PaleDim, FontTitle);
+        timeLabel = NewText(timePanel, "", 17, TextAnchor.UpperLeft, PaleDim, FontSemiBold);
         Place(timeLabel.rectTransform, new Vector2(0, 1), new Vector2(60, -15), new Vector2(150, 24));
         timeValue = NewText(timePanel, "", 42, TextAnchor.UpperRight, Pale, FontMono);
         Place(timeValue.rectTransform, new Vector2(1, 1), new Vector2(-16, -6), new Vector2(200, 50));
@@ -330,7 +330,7 @@ public partial class UIManager
         var bandImg = band.gameObject.AddComponent<Image>();
         bandImg.color = new Color(0.4f, 0.06f, 0.07f, 0.92f);
         bandImg.raycastTarget = false;
-        var purpose = NewText(band, Tutorial.Purpose, 17, TextAnchor.MiddleLeft, Pale, FontTitle);
+        var purpose = NewText(band, Tutorial.Purpose, 17, TextAnchor.MiddleLeft, Pale, FontSemiBold);
         Stretch(purpose.rectTransform, 12, 0);
         purpose.gameObject.AddComponent<Shadow>().effectColor = new Color(0, 0, 0, 0.7f);
 
@@ -350,7 +350,7 @@ public partial class UIManager
         dot.sprite = UIStyle.Dot;
         dot.color = new Color(0.85f, 0.12f, 0.1f);
         dot.raycastTarget = false;
-        objArea = NewText(area, "", 14, TextAnchor.MiddleLeft, Pale, FontTitle);
+        objArea = NewText(area, "", 14, TextAnchor.MiddleLeft, Pale, FontSemiBold);
         Stretch(objArea.rectTransform, 14, 0);
 
         // 할 일 줄 세 개: 마름모 + 제목 + 진행 수치 (자리는 UpdateObjectivePanel이 정한다)
@@ -518,7 +518,7 @@ public partial class UIManager
 
     void BuildKeyHints(Transform h)
     {
-        keyHints = NewText(h, "", 17, TextAnchor.MiddleCenter, Pale, FontTitle);
+        keyHints = NewText(h, "", 17, TextAnchor.MiddleCenter, Pale, FontSemiBold);
         Place(keyHints.rectTransform, new Vector2(0.5f, 0), new Vector2(0, 148), new Vector2(1200, 26));
         keyHints.gameObject.AddComponent<Outline>().effectColor = new Color(0, 0, 0, 0.8f);
         keyHints.gameObject.SetActive(false);

@@ -317,7 +317,7 @@ public partial class UIManager
         const float width = RestDayCardWidth - 40, room = 216, padX = 18, padY = 12;
         var box = Box(card, "Warn", new Color(Danger.r, Danger.g, Danger.b, 0.08f), new Color(Danger.r, Danger.g, Danger.b, 0.45f));
         var t = NewText(box, string.Join("\n", lines), 20, TextAnchor.MiddleLeft, Danger);
-        t.lineSpacing = 1.12f;
+        t.lineSpacing = 1.2f;
         Stretch(t.rectTransform, padX, padY);
         float h = 0;
         foreach (int size in new[] { 20, 18, 16 })
@@ -399,7 +399,7 @@ public partial class UIManager
             sub = $"체력 {s.Health:0.#} → {after.Health:0.#}   ·   전력 {s.Power:0.#}% → {after.Power:0.#}%";
         }
         var st = NewText(d, sub == null ? status : $"{status}\n<size=18><color=#a8a294>{sub}</color></size>", 22, TextAnchor.MiddleLeft, statusColor, FontSemiBold);
-        st.lineSpacing = 1.15f;
+        st.lineSpacing = 1.2f;
         Place(st.rectTransform, Vector2.zero, new Vector2(0, 2), new Vector2(520, 72));
 
         var btn = MakeButton(d, "잠을 잔다", onSleep, true, 30);

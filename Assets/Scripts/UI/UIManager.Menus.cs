@@ -412,7 +412,7 @@ public partial class UIManager
             fill.raycastTarget = false;
             var f = DirtyPlate(panel, 0.8f);
             f.color = new Color(1, 1, 1, 0.18f);
-            primaryInfoTitle = NewText(panel, "최근 저장", 19, TextAnchor.UpperLeft, Text, FontTitle);
+            primaryInfoTitle = NewText(panel, "최근 저장", 20, TextAnchor.UpperLeft, Text, FontTitle);
             Place(primaryInfoTitle.rectTransform, new Vector2(0, 1), new Vector2(18, -9), new Vector2(340, 26));
             // 'SLOT n · n일차 · 날짜'에 한글이 섞여 모노 글꼴 대신 프리텐다드 SemiBold 15px (2026-11-19)
             noteText = NewText(panel, "", 15, TextAnchor.UpperLeft, PaleDim, FontSemiBold);

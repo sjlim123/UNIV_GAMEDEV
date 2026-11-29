@@ -234,7 +234,7 @@ public partial class UIManager
 
         var name = NewText(card, def.Name, 26, TextAnchor.MiddleLeft, rc, FontSemiBold);
         Place(name.rectTransform, new Vector2(0, 1), new Vector2(146, -14), new Vector2(200, 36));
-        var tag = NewText(card, ItemRarityInfo.Name(def.Rarity), 15, TextAnchor.MiddleRight, rc, FontSemiBold);
+        var tag = NewText(card, ItemRarityInfo.Name(def.Rarity), 16, TextAnchor.MiddleRight, rc, FontSemiBold);
         Place(tag.rectTransform, new Vector2(1, 1), new Vector2(-18, -20), new Vector2(80, 24));
         var source = NewText(card, TruckPartSource(id), 16, TextAnchor.MiddleLeft, Dim);
         Place(source.rectTransform, new Vector2(0, 1), new Vector2(146, -50), new Vector2(276, 24));

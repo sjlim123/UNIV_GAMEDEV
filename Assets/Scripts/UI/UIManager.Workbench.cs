@@ -341,7 +341,7 @@ public partial class UIManager
             return;
         }
         Place(name.rectTransform, new Vector2(0, 1), new Vector2(96, -14), new Vector2(210, 34));
-        var tag = NewText(body, ItemRarityInfo.Name(def.Rarity), 15, TextAnchor.MiddleRight, rc, FontSemiBold);
+        var tag = NewText(body, ItemRarityInfo.Name(def.Rarity), 16, TextAnchor.MiddleRight, rc, FontSemiBold);
         Place(tag.rectTransform, new Vector2(1, 1), new Vector2(-16, -18), new Vector2(90, 24));
 
         string state;
@@ -372,7 +372,7 @@ public partial class UIManager
         Place(name.rectTransform, new Vector2(0, 1), new Vector2(226, -2), new Vector2(640, 56));
         var chip = Box(d, "Rarity", new Color(rc.r, rc.g, rc.b, 0.16f), new Color(rc.r, rc.g, rc.b, 0.7f));
         Place(chip, new Vector2(0, 1), new Vector2(228, -66), new Vector2(84, 32));
-        var chipText = NewText(chip, ItemRarityInfo.Name(def.Rarity), 17, TextAnchor.MiddleCenter, rc, FontBold);
+        var chipText = NewText(chip, ItemRarityInfo.Name(def.Rarity), 16, TextAnchor.MiddleCenter, rc, FontSemiBold);
         Stretch(chipText.rectTransform);
         var meta = NewText(d, $"{CategoryName(def.Category)}   ·   개당 {def.Weight:0.0} kg", 18, TextAnchor.MiddleLeft, Dim);
         Place(meta.rectTransform, new Vector2(0, 1), new Vector2(328, -66), new Vector2(520, 32));
@@ -433,7 +433,7 @@ public partial class UIManager
         else { status = "무거워서 완성품은 창고에 넣는다"; statusColor = Accent; }
         float resultKg = install ? 0 : s.Carried.UnitWeight(def.Id) * recipe.ResultCount;
         var st = NewText(d, $"{status}\n<size=18><color=#a8a294>완성품 {resultKg:0.0} kg   ·   소지품 {s.Carried.Weight:0.0} / {s.CarryCapacity:0.0} kg</color></size>", 22, TextAnchor.MiddleLeft, statusColor, FontSemiBold);
-        st.lineSpacing = 1.15f;
+        st.lineSpacing = 1.2f;
         Place(st.rectTransform, new Vector2(0, 0), new Vector2(0, 2), new Vector2(540, 72));
 
         if (busy)

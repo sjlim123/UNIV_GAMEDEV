@@ -296,7 +296,7 @@ public partial class UIManager
             var dot = NewText(line, "•", 24, TextAnchor.UpperCenter, color, FontBold);
             dot.gameObject.AddComponent<LayoutElement>().preferredWidth = 14;
             var t = NewText(line, item, 21, TextAnchor.UpperLeft, Text);
-            t.lineSpacing = 1.25f;
+            t.lineSpacing = 1.2f;
             t.gameObject.AddComponent<LayoutElement>().flexibleWidth = 1;
         }
     }

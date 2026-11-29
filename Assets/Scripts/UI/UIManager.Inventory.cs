@@ -192,7 +192,7 @@ public partial class UIManager
         invScroll.movementType = ScrollRect.MovementType.Clamped;
         invScroll.scrollSensitivity = 40;
         invEmpty = NewText(view, "가진 것이 없다.\n<size=17>도시에서 주운 물건이 여기에 들어온다.</size>", 22, TextAnchor.MiddleCenter, Dim);
-        invEmpty.lineSpacing = 1.3f;
+        invEmpty.lineSpacing = 1.2f;
         Place(invEmpty.rectTransform, new Vector2(0.5f, 1), new Vector2(0, -140), new Vector2(InvGridWidth, 90));
         BuildInventoryHotbar(glass, gridX);
 
@@ -242,7 +242,7 @@ public partial class UIManager
         else
         {
             var t = NewText(invDetail, "아이템이나 장비 칸을 누르면\n여기에 자세히 보인다.", 20, TextAnchor.MiddleCenter, Dim);
-            t.lineSpacing = 1.3f;
+            t.lineSpacing = 1.2f;
             Stretch(t.rectTransform);
         }
     }
@@ -386,7 +386,7 @@ public partial class UIManager
         Place(label.rectTransform, new Vector2(0, 1), new Vector2(154, -14), new Vector2(150, 22));
         if (has)
         {
-            var tag = NewText(rt, ItemRarityInfo.Name(def.Rarity), 15, TextAnchor.MiddleRight, rc, FontSemiBold);
+            var tag = NewText(rt, ItemRarityInfo.Name(def.Rarity), 16, TextAnchor.MiddleRight, rc, FontSemiBold); // 등급 라벨은 모두 16 SemiBold
             Place(tag.rectTransform, new Vector2(1, 1), new Vector2(-14, -14), new Vector2(90, 22));
         }
         var name = NewText(rt, has ? def.Name : "비어 있음", 26, TextAnchor.MiddleLeft, has ? rc : new Color(Dim.r, Dim.g, Dim.b, 0.75f), has ? FontBold : FontSemiBold);
@@ -588,7 +588,7 @@ public partial class UIManager
             chip.GetComponent<Image>().raycastTarget = false;
             var cle = chip.gameObject.AddComponent<LayoutElement>();
             cle.minWidth = cle.preferredWidth = 72;
-            var ct = NewText(chip, ItemRarityInfo.Name(rarity.Value), 16, TextAnchor.MiddleCenter, rc, FontBold);
+            var ct = NewText(chip, ItemRarityInfo.Name(rarity.Value), 16, TextAnchor.MiddleCenter, rc, FontSemiBold);
             Stretch(ct.rectTransform);
         }
         NewText(row, meta, 17, TextAnchor.MiddleLeft, Dim);

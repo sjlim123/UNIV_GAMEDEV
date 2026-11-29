@@ -235,7 +235,6 @@ public partial class UIManager : MonoBehaviour
         fill.color = new Color(0.85f, 0.14f, 0.1f);
         fill.raycastTarget = false;
         loadingTip = NewText(rt, "", 19, TextAnchor.MiddleCenter, Dim);
-        loadingTip.fontStyle = FontStyle.Italic;
         Place(loadingTip.rectTransform, new Vector2(0.5f, 0), new Vector2(0, 84), new Vector2(1200, 30));
         var ver = NewText(rt, "Ver " + Application.version, 15, TextAnchor.LowerRight, new Color(1, 1, 1, 0.35f));
         Place(ver.rectTransform, new Vector2(1, 0), new Vector2(-16, 8), new Vector2(300, 24));
@@ -1014,7 +1013,7 @@ public partial class UIManager : MonoBehaviour
         band.Group = box.gameObject.AddComponent<CanvasGroup>();
         band.Group.alpha = 0;
         band.Group.blocksRaycasts = false;
-        band.Label = NewText(box, "힌트 :", 18, TextAnchor.MiddleLeft, Accent, FontTitle);
+        band.Label = NewText(box, "힌트 :", 18, TextAnchor.MiddleLeft, Accent, FontSemiBold);
         var lr = band.Label.rectTransform;
         lr.anchorMin = new Vector2(0, 0);
         lr.anchorMax = new Vector2(0, 1);
@@ -1024,7 +1023,7 @@ public partial class UIManager : MonoBehaviour
         band.Label.gameObject.SetActive(false);
         band.Body = NewText(box, "", 18, TextAnchor.MiddleLeft, Text);
         Stretch(band.Body.rectTransform, band.LeftPad, 2);
-        band.Body.lineSpacing = 0.9f;
+        band.Body.lineSpacing = 1f; // 줄 간격은 한 줄 1.0, 여러 줄 1.2 두 가지만 쓴다
         return band;
     }
 
@@ -1074,7 +1073,7 @@ public partial class UIManager : MonoBehaviour
         var bar = NewRect("TitleBar", panelBox);
         Stretch(bar);
         panelTitleBar = bar.gameObject;
-        panelTitle = NewText(bar, "", 36, TextAnchor.MiddleLeft, Text, FontTitle);
+        panelTitle = NewText(bar, "", 38, TextAnchor.MiddleLeft, Text, FontTitle); // 창 제목은 모두 38 (소지품·제작대·트럭·패치노트와 같게)
         var trt = panelTitle.rectTransform;
         trt.anchorMin = new Vector2(0, 1);
         trt.anchorMax = new Vector2(1, 1);
@@ -1257,7 +1256,7 @@ public partial class UIManager : MonoBehaviour
             Spacer(c, 24);
 
             var b = NewText(c, body, 24, TextAnchor.MiddleCenter, Pale);
-            b.lineSpacing = 1.25f;
+            b.lineSpacing = 1.2f;
             b.gameObject.AddComponent<LayoutElement>().minHeight = 34;
             b.gameObject.AddComponent<Shadow>().effectColor = new Color(0, 0, 0, 0.8f);
             Spacer(c, 26);
@@ -1512,7 +1511,8 @@ public partial class UIManager : MonoBehaviour
 
     public UnityEngine.UI.Text Line(RectTransform parent, string text, int size = 22, Color? color = null)
     {
-        var t = NewText(parent, text, size, TextAnchor.MiddleLeft, color ?? Text);
+        // 강조색(Accent) 줄은 창 안의 섹션 제목이라 SemiBold로 쓴다 (글꼴 역할표)
+        var t = NewText(parent, text, size, TextAnchor.MiddleLeft, color ?? Text, color.HasValue && color.Value == Accent ? FontSemiBold : null);
         t.gameObject.AddComponent<LayoutElement>().minHeight = size + 10;
         return t;
     }

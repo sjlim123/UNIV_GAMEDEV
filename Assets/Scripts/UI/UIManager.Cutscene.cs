@@ -191,7 +191,7 @@ public partial class UIManager
         Place(caption, new Vector2(0.5f, 0), new Vector2(0, 14), new Vector2(1600, 110));
         cutCaptionGroup = caption.gameObject.AddComponent<CanvasGroup>();
         cutCaptionGroup.interactable = cutCaptionGroup.blocksRaycasts = false;
-        cutStamp = NewText(caption, "", 19, TextAnchor.UpperCenter, new Color(PaleDim.r, PaleDim.g, PaleDim.b, 0.9f), FontTitle); // 메인 메뉴 부제와 같은 바랜 종이색 (2026-11-05 저녁)
+        cutStamp = NewText(caption, "", 20, TextAnchor.UpperCenter, new Color(PaleDim.r, PaleDim.g, PaleDim.b, 0.9f), FontTitle); // 메인 메뉴 부제와 같은 바랜 종이색 (2026-11-05 저녁)
         Place(cutStamp.rectTransform, new Vector2(0.5f, 1), Vector2.zero, new Vector2(1600, 28));
         cutStamp.gameObject.AddComponent<Shadow>().effectColor = new Color(0, 0, 0, 0.8f);
         cutCaption = NewText(caption, "", 30, TextAnchor.UpperCenter, Text);
@@ -242,7 +242,7 @@ public partial class UIManager
         skipButton.colors = colors;
         skipButton.navigation = new Navigation { mode = Navigation.Mode.None };
         skipButton.onClick.AddListener(() => { ClearCutSelection(); FinishCutscene(); });
-        var skipText = NewText(skip, "건너뛰기  ·  ESC", 17, TextAnchor.MiddleCenter, PaleDim, FontTitle);
+        var skipText = NewText(skip, "건너뛰기  ·  ESC", 20, TextAnchor.MiddleCenter, PaleDim, FontTitle); // 도현체는 20px 이상 (글꼴 역할표)
         Stretch(skipText.rectTransform);
         skipText.gameObject.AddComponent<Shadow>().effectColor = new Color(0, 0, 0, 0.7f);
 
