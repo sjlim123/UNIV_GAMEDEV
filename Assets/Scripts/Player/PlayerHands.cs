@@ -103,15 +103,15 @@ public class PlayerHands : MonoBehaviour
         // 왼손 손전등. 실제 불빛(Spot Light)도 렌즈 앞으로 옮겨 손을 따라 흔들린다
         var model = new GameObject("FlashlightModel").transform;
         leftModel = model.gameObject;
-        ItemVisuals.Build("flashlight", model);
-        var spec = HeldItems.LeftFlashlight;
+        ItemVisuals.Build("flashlight", model, ItemUse.Held);
+        var spec = HeldItems.Fit(HeldItems.LeftFlashlight, model, "GripPointL"); // Tripo 모델이면 그 모델에서 잰 손잡이 (공용 표는 그대로)
         Attach(left, model, spec);
         ComputeGrip(left, model, spec, leftGrip);
         System.Array.Copy(leftGrip, leftFingers, HandRig.PoseLength);
         left.Apply(leftFingers);
         var tip = new GameObject("Tip").transform;
         tip.SetParent(model, false);
-        tip.localPosition = new Vector3(0, 0.028f, 0.125f);
+        tip.localPosition = ItemVisuals.Anchor(model, "LightTip", new Vector3(0, 0.028f, 0.125f)); // 렌즈 1 cm 앞 (Tripo 모델은 프리팹의 LightTip)
         if (flashlight != null && flashlight.spot != null)
         {
             flashlight.spot.transform.SetParent(tip, false);
@@ -373,7 +373,8 @@ public class PlayerHands : MonoBehaviour
         else
         {
             var model = new GameObject("Held_" + id).transform;
-            ItemVisuals.Build(id, model);
+            ItemVisuals.Build(id, model, ItemUse.Held);
+            heldSpec = HeldItems.Fit(heldSpec, model); // Tripo 모델이면 그 모델에서 잰 손잡이 (코드 모델이면 표 그대로)
             Attach(right, model, heldSpec);
             ComputeGrip(right, model, heldSpec, gripPose);
             heldModel = model.gameObject;

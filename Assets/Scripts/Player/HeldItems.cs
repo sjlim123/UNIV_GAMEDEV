@@ -45,6 +45,8 @@ public class HeldSpec
     public UseGesture Use = UseGesture.Generic;
     // 손에 들 때 감출 부품 (부싯돌과 라이터의 부싯돌 등). ItemVisuals가 만든 순서
     public int[] Hide;
+
+    public HeldSpec Clone() => (HeldSpec)MemberwiseClone();
 }
 
 public static class HeldItems
@@ -149,5 +151,27 @@ public static class HeldItems
         var spec = Palm(0.7f);
         if (id != null) specs[id] = spec;
         return spec;
+    }
+
+    // 손에 든 모델(ItemVisuals.Build를 마친 것)에 맞춘 쥐는 법. 코드 모델이면 spec 그대로 (표의 수치를 쓴다).
+    // Tripo 모델이면 복사본: 프리팹의 marker 빈 물체(GripPoint, 왼손 손전등은 GripPointL)가 있으면 그 자리 = Point, 앞(+z) = Axis, 위(+y) = Second,
+    // 크기 x = Radius (만드는 곳: GameSceneBuilder.TripoItems.cs, 새 메시의 단면에서 잰다). 축의 방향(+/−)은 표를 따른다: 표시를 거꾸로 세워도 물건이 뒤집히지 않게.
+    // Hide는 비운다: 자식 순서로 감추는데 Tripo 모델은 자식 순서가 다르다. 공용 표(LeftFlashlight 등)는 고치지 않는다
+    public static HeldSpec Fit(HeldSpec spec, Transform model, string marker = "GripPoint")
+    {
+        if (spec == null || model == null || !ItemVisuals.IsTripo(model)) return spec;
+        var s = spec.Clone();
+        s.Hide = null;
+        var g = model.Find(marker);
+        if (g == null) return s;
+        var rot = Quaternion.Inverse(model.rotation) * g.rotation;
+        s.Point = g.parent == model ? g.localPosition : model.InverseTransformPoint(g.position);
+        s.Axis = rot * Vector3.forward;
+        s.Second = rot * Vector3.up;
+        if (Vector3.Dot(s.Axis, spec.Axis) < 0) s.Axis = -s.Axis;
+        if (Vector3.Dot(s.Second, spec.Second) < 0) s.Second = -s.Second;
+        float ms = Mathf.Max(1e-6f, Mathf.Abs(model.lossyScale.x));
+        s.Radius = Mathf.Abs(g.lossyScale.x) / ms;
+        return s;
     }
 }

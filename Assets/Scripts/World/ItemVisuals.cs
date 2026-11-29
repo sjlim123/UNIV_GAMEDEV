@@ -9,8 +9,12 @@ public static partial class ItemVisuals
     static readonly Color Black = new Color(0.07f, 0.07f, 0.07f);
     static readonly Color Wood = new Color(0.62f, 0.46f, 0.28f);
 
-    public static void Build(string itemId, Transform t)
+    // use: 어디에 쓰는 모델인가 (바닥·손·아이콘). Tripo 모델(Resources/Items/{id}.prefab, ItemVisuals.Tripo.cs)이 있으면 그것을 놓고,
+    // 없거나 꺼 두었으면 아래 코드 모델을 예전 그대로 만든다 (use는 Tripo 모델에만 쓴다)
+    public static void Build(string itemId, Transform t, ItemUse use = ItemUse.World)
     {
+        if (IconMode) use = ItemUse.Icon;
+        if (TripoBuild(itemId, t, use)) return;
         switch (itemId)
         {
             case "water":
@@ -261,7 +265,8 @@ public static partial class ItemVisuals
     // 아이콘 카메라가 찍는 동안 true (ItemIcons가 켠다). 투명 배경 위에서는 맑은 플라스틱이 사라져 보이므로 아이콘에서는 더 진하게 칠한다
     public static bool IconMode;
 
-    static void PetBottle(Transform t)
+    // cap = false: 뚜껑만 빼고 만든다 (Tripo 뚜껑을 얹을 때, ItemVisuals.Tripo.cs). 물·라벨·투명 껍질은 코드 그대로
+    static void PetBottle(Transform t, bool cap = true)
     {
         const int Radial = 28;
         float shellAlpha = IconMode ? 0.85f : 0.32f, waterAlpha = IconMode ? 0.95f : 0.8f;
@@ -273,10 +278,11 @@ public static partial class ItemVisuals
         var shell = MeshPart(t, "Shell", ProcMesh.Tube("pet_shell", 2, Radial, BottleRings(1f, 0f, 0.264f)), Plastic(new Color(0.72f, 0.84f, 0.95f, shellAlpha), 0.95f, 3001));
         shell.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         // 뚜껑: 아래 봉인 띠에 홈이 한 줄 파여 있고 위가 살짝 둥글다
+        if (!cap) return;
         MeshPart(t, "Cap", ProcMesh.Tube("pet_cap", 2, Radial,
             0.258f, 0.0165f, 0.0165f, 0, 0.2605f, 0.0165f, 0.0165f, 0, 0.261f, 0.0152f, 0.0152f, 0, 0.2625f, 0.0152f, 0.0152f, 0,
             0.263f, 0.0165f, 0.0165f, 0, 0.292f, 0.0165f, 0.0165f, 0, 0.296f, 0.015f, 0.015f, 0, 0.299f, 0.010f, 0.010f, 0),
-            RuntimeVisuals.Mat(new Color(0.16f, 0.32f, 0.62f), 0.5f));
+            RuntimeVisuals.Mat(new Color(0.1f, 0.33f, 0.74f), 0.5f)); // 국내 생수 파란 뚜껑 (Tripo 뚜껑과 같은 색, 2026-11-29)
     }
 
     // 병 프로필의 높이 y에서의 반지름 (점 사이는 직선으로 잇는다)
@@ -355,42 +361,40 @@ public static partial class ItemVisuals
         return labelMat;
     }
 
-    // 라벨 그림 (256×64, 가로가 병 둘레): 미색 종이, 아래쪽 파란 물결 띠와 남색 선, 물방울 로고와 글씨처럼 보이는 획, 바코드.
-    // 반 바퀴마다 같은 무늬라 어느 쪽에서 봐도 로고가 보인다
+    // 라벨 그림 (512×128, 가로가 병 둘레). 국내 생수 사진(사용자 참고, 2026-11-29)처럼: 아래가 진하고 위로 갈수록 옅어지는 하늘색 띠,
+    // 아래쪽 흰 물결, 가운데 큰 남색 '먹는샘물' 글씨와 위쪽 잔글씨, 한쪽에 바코드. 상표는 넣지 않는다. 반 바퀴마다 같은 무늬라 어느 쪽에서 봐도 글씨가 보인다
     static Texture2D LabelTexture()
     {
         if (labelTex != null) return labelTex;
-        const int W = 256, H = 64, Half = W / 2;
-        var paper = new Color(0.93f, 0.92f, 0.88f);
-        var blue = new Color(0.3f, 0.58f, 0.9f);
-        var navy = new Color(0.16f, 0.32f, 0.62f);
-        var ink = new Color(0.25f, 0.27f, 0.3f);
-        var px = new Color32[W * H];
-        for (int y = 0; y < H; y++)
-            for (int x = 0; x < W; x++)
+        labelTex = MakeTexture("pet_label2", 512, 128, new Color(0.62f, 0.82f, 0.95f), delegate (Bitmap b)
+        {
+            var deep = new Color(0.13f, 0.43f, 0.78f);
+            var pale = new Color(0.8f, 0.91f, 0.98f);
+            var ink = new Color(0.07f, 0.13f, 0.27f);
+            for (int y = 0; y < 128; y++) b.Rect(0, y, 512, y + 1, Color.Lerp(deep, pale, y / 127f));
+            for (int x = 0; x < 512; x++)
             {
-                var c = paper;
-                float wave = 20f + Mathf.Sin((x + 0.5f) / W * Mathf.PI * 6f) * 3f; // 물결 띠의 윗선 (px)
-                int lx = x % Half;
-                if (y < wave)
+                float w = 24f + Mathf.Sin((x + 0.5f) / 512f * Mathf.PI * 8f) * 5f;
+                b.Rect(x, (int)w, x + 1, (int)w + 7, Color.white, 0.85f);
+            }
+            bool text = PrepareText("먹는샘물BUNKERWATER500mL· ", 40, 13);
+            for (int half = 0; half < 2; half++)
+            {
+                float ox = half * 256;
+                if (text)
                 {
-                    c = blue;
-                    if (y >= 8 && y < 12 && lx >= 56 && lx < 96 && (lx - 56) % 8 < 5) c = Color.Lerp(blue, Color.white, 0.85f); // 띠 안의 흰 잔글씨 (용량 표시처럼)
+                    b.Text("먹는샘물", 40, ox + 128, 72, ink, 0.5f);
+                    b.Text("BUNKER WATER · 500mL", 13, ox + 128, 106, deep, 0.5f);
                 }
-                else if (y < wave + 3f) c = navy;
                 else
                 {
-                    float dx = lx - 40f, dy = y - 38f;
-                    if (dx * dx + dy * dy < 64f || (dy >= 0 && dy < 16f && Mathf.Abs(dx) < 8f * (1f - dy / 16f))) c = navy; // 물방울 로고
-                    else if (y >= 40 && y < 47 && lx >= 56 && lx < 110 && (lx - 56) % 11 < 8) c = navy;                  // 상품명처럼 굵은 획
-                    else if (y >= 31 && y < 34 && lx >= 56 && lx < 104 && (lx - 56) % 7 < 5) c = ink;                    // 잔글씨 획
-                    else if (x >= 150 && x < 178 && y >= 30 && y < 44 && x * 7 % 11 < 4) c = ink;                         // 바코드 (한쪽에만)
+                    b.Rect((int)ox + 60, 62, (int)ox + 196, 84, ink); // 글꼴이 없을 때: 글씨 자리 획
+                    b.Rect((int)ox + 80, 102, (int)ox + 176, 110, deep);
                 }
-                px[y * W + x] = c;
             }
-        labelTex = new Texture2D(W, H, TextureFormat.RGBA32, true) { name = "PetLabel", wrapMode = TextureWrapMode.Repeat, filterMode = FilterMode.Trilinear, anisoLevel = 4 };
-        labelTex.SetPixels32(px);
-        labelTex.Apply(true, true);
+            Barcode(b, 440, 44, 48, 16, ink);
+            b.Noise(0.02f, 5);
+        });
         return labelTex;
     }
 

@@ -141,7 +141,7 @@ public partial class Generator
         // 주둥이는 주입구 17 cm 위, 13 cm 뒤: 줄기가 주둥이에서 앞으로 나가 휘어 떨어지며 주입구에 들어간다 (손·소매가 주입구와 줄기를 가리지 않게)
         Vector3 tipTarget = hole + Vector3.up * Mathf.Lerp(0.3f, 0.17f, k) - toward * 0.13f;
         float scale = can.localScale.x;
-        Vector3 canPos = tipTarget - canRot * (SpoutTipLocal * scale);
+        Vector3 canPos = tipTarget - canRot * (ItemVisuals.Anchor(can, "SpoutTip", SpoutTipLocal) * scale); // Tripo 연료통은 프리팹의 SpoutTip
         // 손목 → 통 (Attach가 놓은 자리)의 거꾸로
         var wristRot = canRot * Quaternion.Inverse(can.localRotation);
         var wristPos = canPos - wristRot * can.localPosition;
@@ -169,7 +169,7 @@ public partial class Generator
             pourStream.alignment = LineAlignment.View;
         }
         pourStream.enabled = true;
-        Vector3 tip = can.TransformPoint(SpoutTipLocal);
+        Vector3 tip = can.TransformPoint(ItemVisuals.Anchor(can, "SpoutTip", SpoutTipLocal));
         Vector3 dir = can.TransformDirection(Vector3.up).normalized; // 기울인 주둥이 쪽
         Vector3 end = hole + Vector3.up * 0.01f;
         Vector3 ctrl = tip + dir * 0.12f;

@@ -391,6 +391,24 @@ public class HandRig
     public static List<Shape> ShapesOf(Transform root)
     {
         var list = new List<Shape>();
+        // Tripo 아이템 모델(ItemVisuals.Tripo.cs)은 메시가 통째로 하나라 경계 상자 하나가 되므로, 프리팹의 GripShapes 아래 빈 물체들을 대신 쓴다.
+        // 이름 앞머리(Cube·Cylinder·Sphere·Capsule)가 모양, 크기·자리는 그 물체의 변환 (기본 도형과 같은 규칙: 원통은 지름 1·높이 2). 메시가 없어 경계·아이콘·윤곽선에는 안 잡힌다
+        var proxies = root.Find("GripShapes");
+        if (proxies != null)
+        {
+            foreach (Transform c in proxies)
+            {
+                if (!c.gameObject.activeSelf) continue;
+                var s = new Shape { T = c };
+                if (c.name.StartsWith("Cube", System.StringComparison.Ordinal)) { s.Kind = 0; s.Extents = Vector3.one * 0.5f; }
+                else if (c.name.StartsWith("Cylinder", System.StringComparison.Ordinal)) { s.Kind = 1; s.Extents = new Vector3(0.5f, 1f, 0.5f); }
+                else if (c.name.StartsWith("Sphere", System.StringComparison.Ordinal)) { s.Kind = 2; s.Extents = Vector3.one * 0.5f; }
+                else if (c.name.StartsWith("Capsule", System.StringComparison.Ordinal)) { s.Kind = 2; s.Extents = new Vector3(0.5f, 1f, 0.5f); }
+                else continue;
+                list.Add(s);
+            }
+            if (list.Count > 0) return list;
+        }
         foreach (var mf in root.GetComponentsInChildren<MeshFilter>())
         {
             var m = mf.sharedMesh;

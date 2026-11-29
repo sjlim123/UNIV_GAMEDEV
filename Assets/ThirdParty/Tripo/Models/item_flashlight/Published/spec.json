@@ -1,0 +1,107 @@
+{
+  "id": "flashlight",
+  "_note": "손전등: Z 방향으로 눕고 빛은 +Z, 버튼 +Y, 꽁무니 z -0.084, 축 높이 y 0.028, 길이 0.20 (ItemVisuals.Models.cs Flashlight). 오른손에는 들지 않는다 (PlayerHands.cs:211) - 실제로 쓰이는 것은 왼손 GripPointL. 아이콘은 PNG 그대로 / 2026-11-29: 원본 렌즈 -X → euler (0,90,0), 머리는 z 0.066부터 굵어진다",
+  "euler": [
+    0,
+    90,
+    0
+  ],
+  "fit": {
+    "axis": "Z",
+    "size": 0.2
+  },
+  "pin": {
+    "frac": [
+      0.5,
+      0.5,
+      0.0
+    ],
+    "to": [
+      0.0,
+      0.028,
+      -0.084
+    ]
+  },
+  "targets": [
+    600,
+    2000,
+    6000,
+    20000
+  ],
+  "tex": [
+    128,
+    256,
+    512,
+    1024
+  ],
+  "rebake": [],
+  "tint": 0.85,
+  "metallic": 0.25,
+  "smoothness": 0.5,
+  "lodK": 0.19,
+  "grips": [
+    {
+      "marker": "GripPoint",
+      "mode": "section",
+      "at": [
+        0.0,
+        0.028,
+        -0.03
+      ],
+      "half": 0.015,
+      "rLimit": 0.035
+    },
+    {
+      "marker": "GripPointL",
+      "left": true,
+      "mode": "section",
+      "at": [
+        0.0,
+        0.028,
+        -0.01
+      ],
+      "half": 0.015,
+      "rLimit": 0.035
+    }
+  ],
+  "shapes": [
+    {
+      "kind": "Cylinder",
+      "from": "section",
+      "axis": "Z",
+      "a0": -0.084,
+      "a1": 0.066,
+      "pos": [
+        0.0,
+        0.028,
+        0.0
+      ],
+      "rLimit": 0.035
+    },
+    {
+      "kind": "Cylinder",
+      "from": "section",
+      "axis": "Z",
+      "a0": 0.066,
+      "a1": 0.116,
+      "pos": [
+        0.0,
+        0.028,
+        0.0
+      ],
+      "rLimit": 0.04
+    }
+  ],
+  "marks": [
+    {
+      "name": "LightTip",
+      "pos": [
+        0.0,
+        0.028,
+        0.0
+      ],
+      "face": "+Z",
+      "gap": 0.01
+    }
+  ]
+}
