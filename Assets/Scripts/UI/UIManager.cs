@@ -172,7 +172,7 @@ public partial class UIManager : MonoBehaviour
     float loadingT;
     static readonly string[] LoadingTips =
     {
-        "시간이 다 되기 전에 해치로 돌아올 것.",
+        "시간이 다 되기 전에 출구로 돌아올 것.",
         "짐이 들 수 있는 무게의 80%를 넘으면 걸음이 느려진다.",
         "길바닥에는 돌뿐이다. 쓸 만한 건 건물 안에 있다.",
         "달리면 소리가 커진다. 놈들은 소리를 듣는다.",

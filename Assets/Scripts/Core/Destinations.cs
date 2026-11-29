@@ -12,6 +12,7 @@ public sealed class Destination
     public string Arrival, ExitTo;                 // 도착 안내문, 돌아갈 곳을 가리키는 말 ("해치로" / "골목으로")
     public int UnlockTurn;                         // 열리는 날 (0 = 처음부터 열려 있다)
     public string SoonLine, UnlockNotice;          // SoonLine의 {0} = 남은 날 수
+    public float TimeLimitSeconds;                 // 탐험 제한시간(초). 0이면 GameBalance.expeditionSeconds (도시 5분)
     public int LateTierTurn;                       // tier가 1 이상인 지킴이 자리는 이 날부터 선다 (0 = 그런 자리가 없는 맵)
     public ItemCount[][] Rewards;                  // LootCache에 든 것. 지금까지 연 횟수로 줄을 고르고 마지막 줄을 되풀이한다. null = 없음
 }
@@ -57,6 +58,7 @@ public static class Destinations
         UnlockTurn = 67, // 임시 수치
         SoonLine = "· 삼일아파트 102동 쪽 불길이 잦아들고 있다. {0}일 뒤면 다가갈 수 있다.",
         UnlockNotice = "<color=#d8a523>새 목적지</color>  삼일아파트 102동. 불길이 잦아들었다. 출입구에서 갈 곳을 고른다.",
+        TimeLimitSeconds = 600f, // 보스가 있는 곳이라 10분 (사용자 11-28)
         LateTierTurn = 77, // 임시 수치
         Rewards = new[]
         {
@@ -70,6 +72,9 @@ public static class Destinations
     public static readonly Destination[] All = { City, Apt102 };
 
     public static Destination Default => City;
+
+    // 목적지의 탐험 제한시간(초). 목적지가 따로 정하지 않았으면 GameBalance 값
+    public static float TimeLimit(Destination d) => d != null && d.TimeLimitSeconds > 0 ? d.TimeLimitSeconds : GameBalance.Data.expeditionSeconds;
 
     static ItemCount Item(string id, int count) => new ItemCount { id = id, count = count };
 
@@ -157,6 +162,28 @@ public static class Destinations
     }
 
     static readonly ItemCount[] NoReward = new ItemCount[0];
+
+    // 보상 묶음을 매번 다르게 섞는다 (사용자 11-28: 같은 보상이 되풀이되지 않게, 단 받는 개수 합은 그대로).
+    // 묶음의 아이템을 개수만큼 늘어놓고 그중에서 같은 개수를 다시 뽑는다: 개수 합은 늘 같고, 종류별 평균 개수는 원래 묶음과 같다
+    public static ItemCount[] RandomizeKeepCount(ItemCount[] row)
+    {
+        if (row == null || row.Length == 0) return row ?? NoReward;
+        var pool = new List<string>();
+        foreach (var it in row)
+            if (it != null && !string.IsNullOrEmpty(it.id))
+                for (int i = 0; i < it.count; i++) pool.Add(it.id);
+        var counts = new Dictionary<string, int>();
+        var order = new List<string>();
+        for (int i = 0; i < pool.Count; i++)
+        {
+            string id = pool[Random.Range(0, pool.Count)];
+            if (!counts.ContainsKey(id)) { counts[id] = 0; order.Add(id); }
+            counts[id]++;
+        }
+        var result = new ItemCount[order.Count];
+        for (int i = 0; i < order.Count; i++) result[i] = Item(order[i], counts[order[i]]);
+        return result;
+    }
 
     // 이번에 나올 보상: 지금까지 연 횟수로 줄을 고르고, 표가 끝나면 마지막 줄을 되풀이한다. 보상이 없는 곳은 빈 배열
     public static ItemCount[] RewardFor(Destination d, int clears)

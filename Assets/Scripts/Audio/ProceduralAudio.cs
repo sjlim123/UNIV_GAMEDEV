@@ -1004,6 +1004,8 @@ public static class ProceduralAudio
         src.rolloffMode = AudioRolloffMode.Linear;
         src.minDistance = 1.5f;
         src.maxDistance = maxDistance;
+        // UI 소리(버튼 클릭 등)는 일시정지(AudioListener.pause) 중에도 난다. 안 그러면 일시정지·설정 창의 클릭이 멈췄다가 재개할 때 한꺼번에 울린다
+        src.ignoreListenerPause = category == SoundCategory.UI;
         src.Play();
         Object.Destroy(go, clip.length / Mathf.Max(0.1f, pitch) + 0.1f);
         return src;

@@ -1,6 +1,6 @@
 using UnityEngine;
 
-// 처음 하는 사람을 위한 안내. 게임의 목적(트럭을 고쳐 서울시 ○○ 대피소로 탈출)을 늘 보여 주고,
+// 처음 하는 사람을 위한 안내. 게임의 목적(트럭을 고쳐 삼일대피소로 탈출)을 늘 보여 주고,
 // 첫 바퀴를 '지금 할 일' 한 줄씩 이끈다: 라디오 → 제작대 → 탐색 → 줍기 → 복귀 → 잠 → 정비소.
 // 할 일의 대상 위에는 맥동하는 호박색 불빛(Beacon)이 뜬다. 진행은 저장에 들어가고(GameState.TutorialStep),
 // 다 끝나면 그 자리에 트럭 부품 진행도가 남는다. 한 번만 보여 주는 상황 힌트는 GameState.HintsSeen 비트로 기억한다.
@@ -20,7 +20,7 @@ public static class Tutorial
         new Step { Title = "트럭 정비소를 살펴본다", Why = "트럭이 완성되면 이 도시를 탈출한다", Target = "TruckSite", Event = "truck" },
     };
 
-    public const string Purpose = "트럭을 고쳐 서울시 ○○ 대피소로 탈출한다";
+    public const string Purpose = "트럭을 고쳐 삼일대피소로 탈출한다";
     const int PickupGoal = 3;
 
     static GameState State => GameManager.Instance != null ? GameManager.Instance.State : null;

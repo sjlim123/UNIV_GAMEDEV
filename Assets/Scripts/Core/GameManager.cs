@@ -426,7 +426,7 @@ public class GameManager : MonoBehaviour
     public void TruckEscape()
     {
         if (IsGameOver || IsTransitioning || !State.TruckComplete) return;
-        Ending("탈출", $"트럭에 시동을 걸었다. 낡은 엔진이 으르렁거리며 깨어난다.\n폐허가 된 도시를 뒤로하고, 라디오가 말한 서울시 ○○으로 향한다.\n\n탈출한 날: {State.Turn}일차 / {GameState.MaxTurns}일");
+        Ending("탈출", $"트럭에 시동을 걸었다. 낡은 엔진이 으르렁거리며 깨어난다.\n폐허가 된 도시를 뒤로하고, 라디오가 말한 삼일대피소로 향한다.\n\n탈출한 날: {State.Turn}일차 / {GameState.MaxTurns}일");
     }
 
     // 엔딩: 저장을 지우고 엔딩 화면을 보여 준 뒤 메인 메뉴로 돌아간다

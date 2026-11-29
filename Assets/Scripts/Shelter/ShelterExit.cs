@@ -21,7 +21,7 @@ public class ShelterExit : Interactable
         ui.OpenPanel("탐험 출발", c =>
         {
             ui.Line(c, $"지금은 {s.Turn}일차 / {GameState.MaxTurns}일. 나가는 데 하루, 돌아오는 데 하루가 지난다.");
-            ui.Line(c, $"{CityDirector.DefaultTimeLimit / 60:0}분이 지나면 붉은 밤이 와서 {GameBalance.Data.redNightInterval:0}초마다 체력이 {GameBalance.Data.redNightDamage:0}씩 준다. 시간이 갈수록 놈들이 늘어난다.");
+            ui.Line(c, $"제한시간이 지나면 붉은 밤이 와서 {GameBalance.Data.redNightInterval:0}초마다 체력이 {GameBalance.Data.redNightDamage:0}씩 준다. 시간이 갈수록 놈들이 늘어난다.");
             ui.Line(c, $"소지 무게 {s.Carried.Weight:0.0} / {s.CarryCapacity:0.0} kg", 22, UIManager.Dim);
             if (s.Carried.Count("flashlight") == 0) ui.Line(c, "! 손전등이 없다. 바깥은 칠흑같이 어둡다.", 22, UIManager.Danger);
             if (!HasWeapon(s)) ui.Line(c, "! 무기가 없다. 맨주먹으로는 버티기 힘들다.", 22, UIManager.Danger);
@@ -46,7 +46,17 @@ public class ShelterExit : Interactable
             };
             if (choices.Count <= 1)
             {
-                // 갈 곳이 하나뿐이면 예전 그대로 두 단추만 보인다
+                // 갈 곳이 하나뿐이어도 목적지 카드(이름·한 줄 설명·위험·얻는 것·나오는 적)를 보여 주고 두 단추를 둔다
+                if (choices.Count == 1)
+                {
+                    var dest = choices[0];
+                    var rec = s.Record(dest.Id, false);
+                    bool spent = dest.Rewards != null && dest.BlurbSpent != null && rec != null && rec.clears >= dest.Rewards.Length - 1;
+                    ui.Line(c, dest.Name + $"   <size=18><color=#8a8270>제한시간 {Destinations.TimeLimit(dest) / 60:0}분 · {(spent ? dest.BlurbSpent : dest.Blurb)}</color></size>", 22, UIManager.Accent);
+                    if (!string.IsNullOrEmpty(dest.Risk)) ui.Line(c, "    " + string.Format(dest.Risk, $"{Destinations.TimeLimit(dest) / 60:0}"), 18, UIManager.Danger);
+                    InfoLines(ui, c, s, dest);
+                    ui.Line(c, "");
+                }
                 var row = ui.Row(c);
                 ui.RowButton(row, "출발한다", () => depart(choices.Count == 1 ? choices[0] : null), true, 200);
                 ui.RowButton(row, "아직 아니다", ui.ClosePanel, true, 200);
@@ -62,15 +72,44 @@ public class ShelterExit : Interactable
                     bool fresh = dest != Destinations.City && (rec == null || rec.visits == 0);
                     bool spent = dest.Rewards != null && dest.BlurbSpent != null && rec != null && rec.clears >= dest.Rewards.Length - 1;
                     var row = ui.Row(c);
-                    ui.RowLabel(row, dest.Name + (fresh ? "  <size=16><color=#d8a523>새 목적지</color></size>" : "") + $"   <size=17><color=#8a8270>{(spent ? dest.BlurbSpent : dest.Blurb)}</color></size>");
+                    ui.RowLabel(row, dest.Name + (fresh ? "  <size=16><color=#d8a523>새 목적지</color></size>" : "") + $"   <size=17><color=#8a8270>제한시간 {Destinations.TimeLimit(dest) / 60:0}분 · {(spent ? dest.BlurbSpent : dest.Blurb)}</color></size>");
                     ui.RowButton(row, "출발한다", () => depart(dest), true, 150);
-                    // 위험 안내의 {0}에는 제한시간(분)을 넣는다 (위의 붉은 밤 줄과 같은 식이라 두 줄의 숫자가 늘 같다)
-                    if (!string.IsNullOrEmpty(dest.Risk)) ui.Line(c, "    " + string.Format(dest.Risk, $"{CityDirector.DefaultTimeLimit / 60:0}"), 18, UIManager.Danger);
+                    // 위험 안내의 {0}에는 그 목적지의 제한시간(분)을 넣는다 (Destinations.TimeLimit, 이름 줄의 분과 같다)
+                    if (!string.IsNullOrEmpty(dest.Risk)) ui.Line(c, "    " + string.Format(dest.Risk, $"{Destinations.TimeLimit(dest) / 60:0}"), 18, UIManager.Danger);
+                    InfoLines(ui, c, s, dest);
                 }
                 var last = ui.Row(c, false);
                 ui.RowButton(last, "아직 아니다", ui.ClosePanel, true, 200);
             }
         });
+    }
+
+    // 목적지 카드의 흐린 줄: 얻는 것, 이번 탐험 날에 나오는 적, 다음에 새로 나오는 적. 모두 표(ItemDatabase·GameBalance·Destinations)에서 계산한다
+    static void InfoLines(UIManager ui, RectTransform c, GameState s, Destination d)
+    {
+        int day = s.Turn + 1; // 출발하면 하루가 지나 그날 도착한다
+        var b = GameBalance.Data;
+        if (d == Destinations.City)
+        {
+            // 도시에 무작위로 놓이는 것 중 많이 나오는 5가지
+            var loot = new System.Collections.Generic.List<System.Collections.Generic.KeyValuePair<string, int>>(ItemDatabase.LootWeights);
+            loot.Sort((x, y) => y.Value.CompareTo(x.Value));
+            var names = new System.Collections.Generic.List<string>();
+            for (int i = 0; i < loot.Count && i < 5; i++) names.Add(ItemDatabase.Get(loot[i].Key).Name);
+            string trader = b.traderChance > 0 ? " · 가끔 잡상인" : "";
+            ui.Line(c, $"    얻는 것  {string.Join("·", names)} 등{trader}", 18, UIManager.Dim);
+
+            var enemies = new System.Collections.Generic.List<string>();
+            EnemyStats next = null;
+            foreach (var e in new[] { b.zombie, b.dog, b.leatherZombie, b.rangedZombie, b.heavyZombie, b.raider })
+            {
+                if (e.fromTurn <= day) enemies.Add(e == b.raider ? e.displayName + "(가끔)" : e.displayName);
+                else if (next == null || e.fromTurn < next.fromTurn) next = e;
+            }
+            string soon = next != null ? $"   ·   {next.fromTurn}일차부터 {next.displayName}" : "";
+            ui.Line(c, $"    나오는 적  {string.Join("·", enemies)}{soon}", 18, UIManager.Dim);
+        }
+        // 102동 같은 곳의 보상(중계기함)은 미리 알려 주지 않는다 (사용자 11-28: 가서 열어 봐야 안다)
     }
 
     float noticeClock = 6.5f; // 방공호에 들어와 이만큼 지난 뒤에 처음 살핀다 (도착 안내·일지가 지나간 뒤)

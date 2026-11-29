@@ -57,7 +57,7 @@ public class PlayerHotbar : MonoBehaviour
         else if (def.Id == ItemDatabase.LighterId) gm.UI.ShowMessage($"라이터를 들고 {KeyBindings.Label(GameAction.Attack)}하면 적에게 불을 붙인다. 방공호에서는 화로에 불을 붙인다.");
         else if (def.IsWeapon) gm.UI.ShowMessage($"{def.Name}{Eun(def.Name)} 좌클릭으로 " + (def.Weapon == WeaponKind.Sling ? $"돌을 쏜다. 돌 1개로 {ItemDatabase.ShotsPerStone}발." : "공격한다."));
         else if (def.Slot != EquipSlot.None) Equip(def.Id); // 가방·방어구는 우클릭하면 장비 칸에 착용한다
-        else if (def.Id == "fuel") gm.UI.ShowMessage("연료통은 방공호 발전기에 넣는다 (F). 트럭 재료로도 쓴다.");
+        else if (def.Id == "fuel") gm.UI.ShowMessage($"연료통은 방공호 발전기에 넣는다 ({KeyBindings.Label(GameAction.Interact)}). 트럭 재료로도 쓴다.");
         else if (def.Id == "battery") gm.UI.ShowMessage($"배터리는 손전등이 다 닳았을 때 {KeyBindings.Label(GameAction.Reload)} 키를 눌러 갈아 끼운다.");
         else gm.UI.ShowMessage($"{def.Name}: {MaterialUse(def.Id)}다.");
     }

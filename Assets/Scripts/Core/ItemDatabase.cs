@@ -138,16 +138,16 @@ public static class ItemDatabase
     static ItemDatabase()
     {
         // 일반 (회색): 필드 드랍
-        Add("metal", "고철", ItemCategory.Material, ItemRarity.Common, 0.3f, "녹슨 금속 조각. 조합 재료", icon: "metal");
+        Add("metal", "고철", ItemCategory.Material, ItemRarity.Common, 0.3f, "녹슨 금속 조각. 화로에서 녹이면 철주괴가 된다. 손전등·나사·라이터 재료", icon: "metal");
         Add("cloth", "천", ItemCategory.Material, ItemRarity.Common, 0.1f, "낡은 천 조각. 가방·주머니 재료", icon: "cloth");
-        Add("stick", "막대기", ItemCategory.Material, ItemRarity.Common, 0.2f, "단단한 나무 막대. 조합 재료");
-        Add("rope", "밧줄", ItemCategory.Material, ItemRarity.Common, 0.3f, "질긴 밧줄. 조합 재료");
+        Add("stick", "막대기", ItemCategory.Material, ItemRarity.Common, 0.2f, "단단한 나무 막대. 야구 배트·새총·단검·망치 재료");
+        Add("rope", "밧줄", ItemCategory.Material, ItemRarity.Common, 0.3f, "질긴 밧줄. 가방·돌주머니·새총 재료, 무기 손잡이를 감는다");
         Add("copper_wire", "구리선", ItemCategory.Material, ItemRarity.Common, 0.2f, "벗겨낸 구리선. 전기 부품 재료");
-        Add("rubber", "고무", ItemCategory.Material, ItemRarity.Common, 0.2f, "타이어에서 잘라낸 고무. 조합 재료");
+        Add("rubber", "고무", ItemCategory.Material, ItemRarity.Common, 0.2f, "타이어에서 잘라낸 고무. 새총 줄·트럭 바퀴 재료");
         Add("leather", "가죽", ItemCategory.Material, ItemRarity.Common, 0.3f, "들개 가죽. 가방·방어구 재료");
         Add("stone", "돌", ItemCategory.Material, ItemRarity.Common, 0.3f, "주먹만 한 돌. 새총 총알(1개 = 5발) · 화로 재료");
         Add("fuel", "연료통", ItemCategory.Material, ItemRarity.Common, 1.5f, "발전기에 넣으면 전력 +35%", icon: "fuel");
-        Add("flashlight", "손전등", ItemCategory.Equipment, ItemRarity.Common, 0.3f, "손전등 키(Q)로 켜고 끈다. 배터리가 다 되면 장전 키(R)로 갈아 끼운다", icon: "flashlight");
+        Add("flashlight", "손전등", ItemCategory.Equipment, ItemRarity.Common, 0.3f, "손전등 키로 켜고 끈다. 배터리가 다 되면 장전 키로 갈아 끼운다", icon: "flashlight");
         Add("bandage", "붕대", ItemCategory.Health, ItemRarity.Common, 0.1f, "체력 +10", heal: 10, icon: "bandage");
         Add("canned_food", "통조림", ItemCategory.Food, ItemRarity.Common, 0.2f, "배고픔 +20 · 체력 +5", heal: 5, hunger: 20);
         Add("raw_meat", "생고기", ItemCategory.Food, ItemRarity.Common, 0.4f, "날로는 먹을 수 없다. 화로에서 구우면 구운 고기(배고픔 +40)");
@@ -156,14 +156,14 @@ public static class ItemDatabase
         // 희귀 (파랑)
         Add("battery", "배터리", ItemCategory.Material, ItemRarity.Rare, 0.1f, "손전등 배터리 · 전자 부품 재료", icon: "battery");
         AddBackpack("old_backpack", "낡은 가방", ItemRarity.Rare, 2);
-        Add(LighterId, "부싯돌과 라이터", ItemCategory.Equipment, ItemRarity.Rare, 0.2f, "들고 공격하면 적에게 불을 붙인다 (5초 화상). 창고나 소지품에 있으면 화로에 불을 붙일 수 있다 (닳지 않는다)");
-        Add("iron_ingot", "철주괴", ItemCategory.Material, ItemRarity.Rare, 0.6f, "화로에서 고철을 녹여 만든 쇳덩이. 여러 조합 재료");
+        Add(LighterId, "부싯돌과 라이터", ItemCategory.Equipment, ItemRarity.Rare, 0.2f, "들고 치면 적이 5초 동안 불탄다. 창고·소지품에 있으면 화로에 불을 붙인다 (닳지 않음)");
+        Add("iron_ingot", "철주괴", ItemCategory.Material, ItemRarity.Rare, 0.6f, "화로에서 고철을 녹여 만든 쇳덩이. 무기·방어구·전자 부품·트럭 부품 재료");
         AddWeapon("baseball_bat", "야구 배트", ItemRarity.Rare, 1.0f, WeaponKind.Swing, 12, 1f, "공격력 12. 핫바에서 고르고 좌클릭으로 휘두른다");
         Add(FurnaceId, "화로", ItemCategory.Equipment, ItemRarity.Rare, 0f, "방공호 거실에 설치한다. 고철을 녹이고 고기를 굽는다");
         Add("screw", "나사", ItemCategory.Material, ItemRarity.Rare, 0.02f, "고철을 깎아 만든 나사. 무기·부품 재료");
         AddWeapon("slingshot", "새총", ItemRarity.Rare, 0.3f, WeaponKind.Sling, 10, 1f, "공격력 10. 좌클릭으로 돌을 쏜다 (돌 1개 = 5발)");
         AddArmor("leather_armor", "가죽 방어구", ItemRarity.Rare, 20);
-        Add("circuit_board", "전자기판", ItemCategory.Material, ItemRarity.Rare, 0.2f, "전자기판. 반도체·모터·엔진 재료");
+        Add("circuit_board", "전자기판", ItemCategory.Material, ItemRarity.Rare, 0.2f, "철주괴·구리선·배터리로 만드는 회로판. 거대 감염자도 떨어뜨린다. 반도체·모터·엔진 재료");
         Add("cooked_meat", "구운 고기", ItemCategory.Food, ItemRarity.Rare, 0.2f, "배고픔 +40", hunger: 40);
         Add("medkit", "구급상자", ItemCategory.Health, ItemRarity.Rare, 0.1f, "체력 +20", heal: 20);
         Add(StonePouchId, "돌주머니", ItemCategory.Equipment, ItemRarity.Rare, 0.3f, "가지고 있으면 돌을 얼마든지 담고, 돌 무게가 0이 된다");
@@ -174,21 +174,21 @@ public static class ItemDatabase
         AddBackpack("backpack", "일반 가방", ItemRarity.Advanced, 4);
         AddArmor("iron_armor", "철 방어구", ItemRarity.Advanced, 40);
         Add("hammer", "망치", ItemCategory.Material, ItemRarity.Advanced, 1.0f, "단단한 쇠망치. 합금 갑옷 재료");
-        Add("semiconductor", "반도체", ItemCategory.Material, ItemRarity.Advanced, 0.1f, "반도체. 네비게이션 재료");
+        Add("semiconductor", "반도체", ItemCategory.Material, ItemRarity.Advanced, 0.1f, "전자기판으로 만드는 작은 칩. 네비게이션 재료");
 
         // 영웅 (보라)
-        Add("wheel", "바퀴", ItemCategory.Material, ItemRarity.Heroic, 2.5f, "트럭 바퀴. 트럭 재료");
+        Add("wheel", "바퀴", ItemCategory.Material, ItemRarity.Heroic, 2.5f, "고무와 철주괴로 만드는 트럭 바퀴. 도시 트럭 정비소에 넣는다");
         Add("alloy_plate", "합금판", ItemCategory.Material, ItemRarity.Heroic, 0.8f, "단단한 합금판. 합금 갑옷·합금 방망이 재료");
         AddBackpack("large_backpack", "고급 가방", ItemRarity.Heroic, 8);
         AddArmor("alloy_armor", "합금 갑옷", ItemRarity.Heroic, 60);
-        Add("motor", "모터", ItemCategory.Material, ItemRarity.Heroic, 2.0f, "트럭 시동 모터. 트럭 재료");
+        Add("motor", "모터", ItemCategory.Material, ItemRarity.Heroic, 2.0f, "트럭 시동 모터. 전자기판·구리선·나사로 만든다. 도시 트럭 정비소에 넣는다");
         AddWeapon("alloy_bat", "합금 방망이", ItemRarity.Heroic, 1.6f, WeaponKind.Swing, 20, 1f, "공격력 20. 합금판을 덧댄 방망이");
 
         // 전설 (빨강)
-        Add("engine", "엔진", ItemCategory.Material, ItemRarity.Legendary, 3.5f, "트럭 엔진. 트럭 재료");
+        Add("engine", "엔진", ItemCategory.Material, ItemRarity.Legendary, 3.5f, "트럭 엔진. 철주괴·나사·구리선으로 만든다. 도시 트럭 정비소에 넣는다");
 
         // 신화 (노랑)
-        Add("navigation", "네비게이션", ItemCategory.Material, ItemRarity.Mythic, 0.5f, "도시를 빠져나갈 길을 찾아 준다. 트럭 재료");
+        Add("navigation", "네비게이션", ItemCategory.Material, ItemRarity.Mythic, 0.5f, "도시를 빠져나갈 길을 찾아 준다. 반도체로 만든다. 도시 트럭 정비소에 넣는다");
 
         // 제작대 조합법 (등급 순)
         AddRecipe("battery", 1, ("copper_wire", 2));

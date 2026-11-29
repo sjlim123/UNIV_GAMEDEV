@@ -840,7 +840,7 @@ public class UIPress : MonoBehaviour, IPointerDownHandler, IPointerUpHandler, IP
         if (!Live || e.button != PointerEventData.InputButton.Left) return;
         down = true;
         flashT = 0;
-        ProceduralAudio.Play2D(ProceduralAudio.Click(), 0.18f, 1.35f, SoundCategory.UI);
+        ProceduralAudio.Play2D(ProceduralAudio.Click(), 0.45f, 1.35f, SoundCategory.UI); // 녹음 클릭(최고점 약 -8 dB)이 메인 메뉴 빗소리에 묻히지 않게
     }
 
     public void OnPointerUp(PointerEventData e)

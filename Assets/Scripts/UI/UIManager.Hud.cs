@@ -579,7 +579,7 @@ public partial class UIManager
         }
         else if (city != null)
         {
-            float left = Mathf.Max(0, city.TimeLeft), total = Mathf.Max(1, CityDirector.DefaultTimeLimit);
+            float left = Mathf.Max(0, city.TimeLeft), total = Mathf.Max(1, city.TimeLimit);
             int t = Mathf.CeilToInt(left);
             float ratio = left / total;
             bool hurry = left <= 60;

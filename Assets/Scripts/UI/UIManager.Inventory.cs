@@ -43,6 +43,7 @@ public partial class UIManager
 
     public void CloseInventory()
     {
+        if (invRoot != null && invRoot.activeSelf) ProceduralAudio.Play2D(ProceduralAudio.Rustle(), 0.35f, 1.1f); // 가방을 닫는 부스럭
         if (invRoot != null) invRoot.SetActive(false);
         invClickKey = null;
         CancelItemDrag();
@@ -61,6 +62,7 @@ public partial class UIManager
         invIndex = invItem != null ? Mathf.Max(0, items.FindIndex(kv => kv.Key == invItem)) : 0;
         invClickKey = null;
 
+        if (!invRoot.activeSelf) ProceduralAudio.Play2D(ProceduralAudio.Rustle(), 0.4f); // 가방을 여는 부스럭
         invRoot.SetActive(true);
         CaptureInventoryBlur();
         invBlurTimer = InventoryBlurInterval;

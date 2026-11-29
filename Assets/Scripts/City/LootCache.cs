@@ -145,7 +145,7 @@ public class LootCache : Interactable
         int before = rec != null ? rec.clears : 0;
         int rows = dest != null && dest.Rewards != null ? dest.Rewards.Length : 0;
         int placed = 0;
-        foreach (var it in Destinations.RewardFor(dest, before))
+        foreach (var it in Destinations.RandomizeKeepCount(Destinations.RewardFor(dest, before))) // 개수 합은 그대로, 종류는 매번 섞는다
         {
             if (it == null || it.count <= 0 || string.IsNullOrEmpty(it.id) || !ItemDatabase.Items.ContainsKey(it.id)) continue;
             PickupItem.Spawn(it.id, it.count, DropSpot(placed));

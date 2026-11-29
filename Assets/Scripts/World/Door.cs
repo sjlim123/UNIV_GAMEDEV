@@ -12,6 +12,7 @@ public class Door : Interactable
 
     Quaternion closedRotation;
     float angle, targetAngle;
+    bool closing; // 닫는 중: 문짝이 문틀에 닿을 때 쿵 소리를 한 번 낸다
     Transform leaf;
     Vfx.DoorKind kind = Vfx.DoorKind.Wood;
     float leafWidth = 1.3f, leafHeight = 2.25f;
@@ -46,9 +47,11 @@ public class Door : Interactable
 
     public override void Interact(PlayerInteractor player)
     {
+        closing = IsOpen;
         if (IsOpen) targetAngle = 0;
         else OpenAwayFrom(player.transform.position);
-        ProceduralAudio.PlayAt(ProceduralAudio.Creak(), transform.position, 0.6f, Random.Range(0.85f, 1.15f));
+        // 열 때는 삐걱, 닫을 때는 작은 삐걱 뒤에 문틀에 닿는 쿵 (Update)
+        ProceduralAudio.PlayAt(ProceduralAudio.Creak(), transform.position, closing ? 0.4f : 0.6f, Random.Range(0.85f, 1.15f));
         PlayerController.Instance.MakeNoise(0.6f);
         Debris(1f);
     }
@@ -64,6 +67,7 @@ public class Door : Interactable
     public void ForceOpen(Vector3 from)
     {
         OpenAwayFrom(from);
+        closing = false;
         speed = 8f;
         ProceduralAudio.PlayAt(ProceduralAudio.DoorSlam(), transform.position, 1f, 0.8f);
         Debris(2.2f);
@@ -73,5 +77,10 @@ public class Door : Interactable
     {
         angle = Mathf.Lerp(angle, targetAngle, Time.deltaTime * speed);
         transform.localRotation = closedRotation * Quaternion.Euler(0, angle, 0);
+        if (closing && Mathf.Abs(angle) < 2f)
+        {
+            closing = false;
+            ProceduralAudio.PlayAt(ProceduralAudio.DoorSlam(), transform.position, 0.45f, Random.Range(1.05f, 1.2f));
+        }
     }
 }

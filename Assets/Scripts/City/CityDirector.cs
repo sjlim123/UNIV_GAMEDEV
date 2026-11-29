@@ -59,6 +59,7 @@ public class CityDirector : MonoBehaviour
 
     GameBalance balance;
     float timeLimit;
+    public float TimeLimit => timeLimit; // 이번 탐험의 제한시간(초)
 
     public float TimeLeft { get; private set; }
     public float Danger => Mathf.Clamp01(1 - TimeLeft / timeLimit); // 0 → 1로 점점 위험해짐
@@ -97,7 +98,7 @@ public class CityDirector : MonoBehaviour
             Weather.Force(weatherMode == WeatherMode.Fog ? WeatherKind.Fog : weatherMode == WeatherMode.Rain ? WeatherKind.Rain : WeatherKind.Clear);
             Weather.Begin();
         }
-        timeLimit = balance.expeditionSeconds;
+        timeLimit = Destinations.TimeLimit(Destinations.Current); // 102동은 10분, 도시는 GameBalance 값
         TimeLeft = timeLimit;
         zombiePoints = FindObjectsByType<ZombieSpawnPoint>(FindObjectsSortMode.None);
         int turn = GameManager.Instance.State.Turn;
