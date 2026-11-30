@@ -46,4 +46,46 @@ public static partial class Vfx
             }
         }
     }
+
+    // 쓰러진 몸이 웅덩이에 떨어진 자리 (BodyImpact가 PuddleFx.Step 다음에 부른다): 발 한 번 디딘 것보다 훨씬 크게 —
+    // 몸 둘레에서 물방울이 바깥·위로 왕관처럼 튀고, 몸 둘레 몇 곳에서 작은 첨벙, 낮은 물보라 안개 (11-29: 예전에는 발걸음보다 작은 물방울뿐이라 안 보였다)
+    public static void BodySplash(Vector3 point, float radius, float strength)
+    {
+        Init();
+        float s = Mathf.Clamp01(strength);
+        var light = LightAt(point);
+        for (int i = 0; i < 4; i++)
+        {
+            float ang = (i + Random.value * 0.6f) * Mathf.PI * 0.5f;
+            var at = point + new Vector3(Mathf.Cos(ang), 0f, Mathf.Sin(ang)) * radius * Random.Range(0.4f, 0.8f);
+            if (PuddleFx.Inside(at)) Splash(at, 0.6f + 0.4f * s); // 작은 웅덩이 가장자리면 마른 바닥 쪽은 건너뛴다
+        }
+        int n = Count(28 * (0.5f + s));
+        for (int i = 0; i < n; i++)
+        {
+            float ang = Random.value * Mathf.PI * 2f;
+            var outward = new Vector3(Mathf.Cos(ang), 0f, Mathf.Sin(ang));
+            var from = point + outward * radius * Random.Range(0.5f, 0.9f) + Vector3.up * 0.02f;
+            if (!PuddleFx.Inside(from)) continue;
+            var tint = Color.Lerp(new Color(0.5f, 0.56f, 0.62f), new Color(0.7f, 0.74f, 0.8f), Random.value);
+            var c = Color.Lerp(tint, tint * light, 0.5f);
+            c.a = Random.Range(0.65f, 0.9f);
+            var p = new ParticleSystem.EmitParams
+            {
+                position = from,
+                velocity = (outward * Random.Range(0.6f, 1.2f) + Vector3.up * Random.Range(0.9f, 1.7f)).normalized * Random.Range(1.8f, 3.4f) * (0.7f + 0.3f * s),
+                startLifetime = Random.Range(0.45f, 0.8f),
+                startSize = Random.Range(0.025f, 0.06f),
+                startColor = c
+            };
+            drops.Emit(p, 1);
+        }
+        for (int i = 0; i < 4; i++)
+        {
+            float ang = Random.value * Mathf.PI * 2f;
+            var outward = new Vector3(Mathf.Cos(ang), 0f, Mathf.Sin(ang));
+            Puff(point + outward * radius * 0.5f + Vector3.up * 0.08f, outward * Random.Range(0.4f, 0.9f) + Vector3.up * Random.Range(0.2f, 0.5f), Random.Range(0.6f, 1f),
+                Random.Range(0.35f, 0.55f), new Color(0.6f, 0.64f, 0.7f), 0.3f);
+        }
+    }
 }

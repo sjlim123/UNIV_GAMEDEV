@@ -6,7 +6,7 @@ using UnityEngine;
 // 아주 잠깐 화면이 멈칫하며(HitStop) 조준점에 빨간 X가 뜬다 (UIManager.ShowHitMarker)
 public static class HitEffects
 {
-    static ParticleSystem blood;
+    static ParticleSystem blood, bloodMist;
     static Material bloodMat;
 
     // 플레이어가 적을 때렸을 때 한 번에 부른다
@@ -35,42 +35,65 @@ public static class HitEffects
         if (Mathf.Approximately(Time.timeScale, KillScale)) Time.timeScale = 1f;
     }
 
-    // 맞은 자리에서 핏방울이 튄다 (normal 쪽으로)
+    // 맞은 자리에서 핏방울이 튄다 (normal 쪽으로). 방울은 날아가는 쪽으로 늘어난 줄기로 보이고(Stretch), 몇 개는 굵은 덩어리,
+    // 맞은 자리에는 붉은 안개가 잠깐 번진다(중력 없는 둥근 입자, 따로 둔 시스템). 빛을 받지 않는 재질이라 어두운 방에서도 같은 붉은색으로 보인다
+    // (11-29: 예전 방울 2.5~7 cm·안개 2개는 어두운 방과 먼 거리에서 점으로만 보였다 → 방울을 키우고 줄기로, 덩어리·안개를 더함.
+    //  덩어리·안개는 count에 맞춰 줄여 들개 물기(7)·작은 타격(4)은 작게)
     public static void Blood(Vector3 point, Vector3 normal, int count)
     {
-        if (blood == null) blood = MakeBlood();
+        if (blood == null) blood = MakeBlood("HitBlood", true);
+        if (bloodMist == null) bloodMist = MakeBlood("HitBloodMist", false);
+        var n = normal.sqrMagnitude > 1e-6f ? normal.normalized : Vector3.up;
         var p = new ParticleSystem.EmitParams();
         for (int i = 0; i < count; i++)
         {
-            var dir = (normal.normalized + Random.insideUnitSphere * 0.75f + Vector3.up * 0.35f).normalized;
+            var dir = (n + Random.insideUnitSphere * 0.75f + Vector3.up * 0.35f).normalized;
             p.position = point + Random.insideUnitSphere * 0.05f;
-            p.velocity = dir * Random.Range(1.5f, 4.2f);
-            p.startSize = Random.Range(0.025f, 0.07f);
-            p.startLifetime = Random.Range(0.35f, 0.7f);
-            p.startColor = Color.Lerp(new Color(0.42f, 0.03f, 0.02f), new Color(0.25f, 0.01f, 0.01f), Random.value);
+            p.velocity = dir * Random.Range(1.6f, 4.6f);
+            p.startSize = Random.Range(0.03f, 0.085f);
+            p.startLifetime = Random.Range(0.4f, 0.8f);
+            p.startColor = Color.Lerp(new Color(0.55f, 0.04f, 0.03f), new Color(0.3f, 0.015f, 0.01f), Random.value);
             blood.Emit(p, 1);
         }
-        // 뿌연 피 안개
-        p.velocity = normal.normalized * 0.6f;
-        p.startSize = 0.28f;
-        p.startLifetime = 0.25f;
-        p.startColor = new Color(0.45f, 0.02f, 0.02f, 0.45f);
-        p.position = point;
-        blood.Emit(p, 2);
+        // 굵은 덩어리 (느리게 떨어진다)
+        int clots = count / 6;
+        for (int i = 0; i < clots; i++)
+        {
+            var dir = (n + Random.insideUnitSphere * 0.5f + Vector3.up * 0.25f).normalized;
+            p.position = point + Random.insideUnitSphere * 0.04f;
+            p.velocity = dir * Random.Range(1f, 2.5f);
+            p.startSize = Random.Range(0.09f, 0.14f);
+            p.startLifetime = Random.Range(0.5f, 0.8f);
+            p.startColor = Color.Lerp(new Color(0.45f, 0.03f, 0.02f), new Color(0.28f, 0.012f, 0.01f), Random.value);
+            blood.Emit(p, 1);
+        }
+        // 뿌연 피 안개 (보통 타격 14개면 3장, 처치 44개면 크게 3장, 작은 타격은 1~2장 작게)
+        int mists = count >= 12 ? 3 : count >= 6 ? 2 : 1;
+        float mistScale = Mathf.Lerp(0.6f, 1.2f, Mathf.InverseLerp(4f, 44f, count));
+        for (int i = 0; i < mists; i++)
+        {
+            p.velocity = n * 0.5f + Random.insideUnitSphere * 0.2f;
+            p.startSize = Random.Range(0.34f, 0.5f) * mistScale;
+            p.startLifetime = Random.Range(0.28f, 0.38f);
+            p.startColor = new Color(0.5f, 0.03f, 0.025f, 0.55f);
+            p.position = point + n * 0.03f + Random.insideUnitSphere * 0.04f;
+            bloodMist.Emit(p, 1);
+        }
     }
 
-    static ParticleSystem MakeBlood()
+    // drops: 방울·덩어리 (중력 1.6배, 날아가는 쪽으로 늘어남). 아니면 안개 (중력 없음, 둥글게)
+    static ParticleSystem MakeBlood(string name, bool drops)
     {
-        var go = new GameObject("HitBlood");
+        var go = new GameObject(name);
         Object.DontDestroyOnLoad(go);
         var ps = go.AddComponent<ParticleSystem>();
         ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
         var main = ps.main;
         main.playOnAwake = false;
         main.loop = false;
-        main.maxParticles = 600;
+        main.maxParticles = drops ? 600 : 60;
         main.simulationSpace = ParticleSystemSimulationSpace.World;
-        main.gravityModifier = 1.6f;
+        main.gravityModifier = drops ? 1.6f : 0f;
         var emission = ps.emission;
         emission.enabled = false;
         var shape = ps.shape;
@@ -87,6 +110,14 @@ public static class HitEffects
         var r = go.GetComponent<ParticleSystemRenderer>();
         r.sharedMaterial = BloodMaterial;
         r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        // 방울은 날아가는 쪽으로 늘어난 줄기 (4 m/s면 약 14 cm). 화면 쪽으로 날아와도 납작해지지 않게 freeform
+        if (drops)
+        {
+            r.renderMode = ParticleSystemRenderMode.Stretch;
+            r.velocityScale = 0.03f;
+            r.lengthScale = 1f;
+            r.freeformStretching = true;
+        }
         ps.Play();
         return ps;
     }

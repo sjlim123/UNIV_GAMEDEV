@@ -366,6 +366,10 @@ public static partial class Vfx
     // 문이 열리거나 닫힐 때 문틀 위 모서리(a→b)에서 떨어지는 부스러기. 종류마다 다르다:
     // 나무문 톱밥·나무 가시, 철문 녹 가루·녹 조각, 황금문 금박 조각, 방폭문 콘크리트 먼지·녹 조각(움직이는 동안 조금씩), 해치 녹·흙덩이.
     // normal: 문이 보는 쪽 (양쪽으로 조금씩 떨어진다), strength: 세기 (좀비가 부수면 2쯤)
+    // 11-29: 예전 조각(1~3 cm)과 가루(5~20 cm)는 2 m 떨어진 1인칭 화면에서 점으로만 보였다(방폭문·해치는 거의 안 보임)
+    // → 조각을 키우고(보통 여닫이 1.6배, 부서질 때 2.2배), 가루를 1.6배, 개수를 1.4배, 가루를 조금 밝게. 방폭문·해치·부서지는 문은 문틀에서 먼지 막이 천천히 내려온다
+    const float DoorPuff = 1.6f, DoorMore = 1.4f, DoorBright = 1.3f;
+
     public static void DoorDebris(DoorKind kind, Vector3 a, Vector3 b, Vector3 normal, float strength = 1f)
     {
         Init();
@@ -375,66 +379,81 @@ public static partial class Vfx
         along /= len;
         Vector3 At(float t) => a + along * (t * len);
         Vector3 Side() => normal * Random.Range(-0.06f, 0.06f);
+        float chipK = strength >= 1.5f ? 2.2f : 1.6f;
+        int More(float n) => Count(n * strength * DoorMore);
+        void Dust(Vector3 pos, Vector3 vel, float life, float size, Color tint, float alpha) => Puff(pos, vel, life, size * DoorPuff, tint * DoorBright, Mathf.Min(0.85f, alpha * 1.15f));
+        void Bit(ParticleSystem sys, Vector3 pos, Vector3 vel, float size, Vector3 shape) => ChipIn(sys, pos, vel, size * chipK, shape);
+        // 문틀 모서리를 따라 천천히 내려오는 먼지 막 (방폭문·해치·부서지는 문)
+        void Curtain(Color tint, int count)
+        {
+            for (int i = 0; i < count; i++)
+                Puff(At(Random.value) + Side() + Vector3.down * Random.Range(0.05f, 0.3f), Vector3.down * Random.Range(0.15f, 0.4f) + normal * Random.Range(-0.12f, 0.12f) + along * Random.Range(-0.05f, 0.05f),
+                    Random.Range(2.2f, 3.4f), Random.Range(0.3f, 0.5f), tint * DoorBright, Random.Range(0.3f, 0.45f));
+        }
         switch (kind)
         {
             case DoorKind.Wood:
             {
                 var sawdust = new Color(0.78f, 0.62f, 0.4f);
-                int n = Count(7 * strength);
+                int n = More(7);
                 for (int i = 0; i < n; i++)
-                    Puff(At(Random.value) + Side() + Vector3.down * Random.Range(0f, 0.08f), Vector3.down * Random.Range(0.25f, 0.6f) + normal * Random.Range(-0.15f, 0.15f),
+                    Dust(At(Random.value) + Side() + Vector3.down * Random.Range(0f, 0.08f), Vector3.down * Random.Range(0.25f, 0.6f) + normal * Random.Range(-0.15f, 0.15f),
                         Random.Range(1.2f, 2.2f), Random.Range(0.06f, 0.14f), sawdust, Random.Range(0.35f, 0.6f));
-                int bits = Count(5 * strength);
+                int bits = More(5);
                 for (int i = 0; i < bits; i++)
-                    ChipIn(chipsWood, At(Random.Range(0.55f, 1f)) + Side(), Vector3.down * Random.Range(0.2f, 1f) + normal * Random.Range(-0.5f, 0.5f) + along * Random.Range(-0.2f, 0.2f),
+                    Bit(chipsWood, At(Random.Range(0.55f, 1f)) + Side(), Vector3.down * Random.Range(0.2f, 1f) + normal * Random.Range(-0.5f, 0.5f) + along * Random.Range(-0.2f, 0.2f),
                         Random.Range(0.012f, 0.03f), new Vector3(0.5f, 0.35f, 2.6f));
+                if (strength > 1.5f) Curtain(sawdust * 0.9f, Count(4 * strength));
                 break;
             }
             case DoorKind.Steel:
             case DoorKind.Hatch:
             {
                 var rustDust = new Color(0.55f, 0.32f, 0.18f);
-                int n = Count(6 * strength);
+                int n = More(6);
                 for (int i = 0; i < n; i++)
-                    Puff(At(Random.value) + Side() + Vector3.down * Random.Range(0f, 0.1f), Vector3.down * Random.Range(0.3f, 0.7f) + normal * Random.Range(-0.1f, 0.1f),
+                    Dust(At(Random.value) + Side() + Vector3.down * Random.Range(0f, 0.1f), Vector3.down * Random.Range(0.3f, 0.7f) + normal * Random.Range(-0.1f, 0.1f),
                         Random.Range(1f, 1.8f), Random.Range(0.05f, 0.11f), rustDust, Random.Range(0.35f, 0.55f));
-                int flakes = Count(8 * strength);
+                int flakes = More(8);
                 for (int i = 0; i < flakes; i++)
-                    ChipIn(chipsRust, At(Random.value) + Side(), Vector3.down * Random.Range(0.1f, 0.6f) + normal * Random.Range(-0.4f, 0.4f),
+                    Bit(chipsRust, At(Random.value) + Side(), Vector3.down * Random.Range(0.1f, 0.6f) + normal * Random.Range(-0.4f, 0.4f),
                         Random.Range(0.01f, 0.024f), new Vector3(1.6f, 0.18f, 1.3f));
                 if (kind == DoorKind.Hatch)
                 {
-                    int clods = Count(4 * strength);
+                    int clods = More(4);
                     for (int i = 0; i < clods; i++)
-                        ChipIn(chips, At(Random.value) + Side(), Vector3.down * Random.Range(0.2f, 0.8f) + normal * Random.Range(-0.3f, 0.3f), Random.Range(0.012f, 0.03f), Vector3.one);
+                        Bit(chips, At(Random.value) + Side(), Vector3.down * Random.Range(0.2f, 0.8f) + normal * Random.Range(-0.3f, 0.3f), Random.Range(0.012f, 0.03f), Vector3.one);
+                    Curtain(EarthDust, Count(3 * strength));
                 }
+                else if (strength > 1.5f) Curtain(rustDust, Count(3 * strength));
                 if (strength > 1.5f) SparkBurst(At(0.9f), -normal, 4, 1f, 2.5f, 0.8f, 0.7f);
                 break;
             }
             case DoorKind.Gold:
             {
-                int n = Count(5 * strength);
+                int n = More(5);
                 for (int i = 0; i < n; i++)
-                    Puff(At(Random.value) + Side(), Vector3.down * Random.Range(0.2f, 0.5f), Random.Range(1f, 1.6f), Random.Range(0.05f, 0.1f), new Color(0.85f, 0.7f, 0.4f), 0.35f);
-                int flakes = Count(7 * strength);
+                    Dust(At(Random.value) + Side(), Vector3.down * Random.Range(0.2f, 0.5f), Random.Range(1f, 1.6f), Random.Range(0.05f, 0.1f), new Color(0.85f, 0.7f, 0.4f), 0.35f);
+                int flakes = More(7);
                 for (int i = 0; i < flakes; i++)
-                    ChipIn(chipsGold, At(Random.value) + Side(), Vector3.down * Random.Range(0.1f, 0.5f) + normal * Random.Range(-0.35f, 0.35f),
+                    Bit(chipsGold, At(Random.value) + Side(), Vector3.down * Random.Range(0.1f, 0.5f) + normal * Random.Range(-0.35f, 0.35f),
                         Random.Range(0.01f, 0.022f), new Vector3(1.8f, 0.12f, 1.5f));
                 break;
             }
             case DoorKind.Blast:
             {
-                int n = Count(10 * strength);
+                int n = More(10);
                 for (int i = 0; i < n; i++)
-                    Puff(At(Random.value) + Side() + Vector3.down * Random.Range(0f, 0.15f), Vector3.down * Random.Range(0.4f, 1.1f) + normal * Random.Range(-0.2f, 0.2f),
+                    Dust(At(Random.value) + Side() + Vector3.down * Random.Range(0f, 0.15f), Vector3.down * Random.Range(0.4f, 1.1f) + normal * Random.Range(-0.2f, 0.2f),
                         Random.Range(1.4f, 2.6f), Random.Range(0.08f, 0.2f), DustTint, Random.Range(0.4f, 0.7f));
-                int flakes = Count(6 * strength);
+                int flakes = More(6);
                 for (int i = 0; i < flakes; i++)
-                    ChipIn(chipsRust, At(Random.value) + Side(), Vector3.down * Random.Range(0.3f, 1f) + normal * Random.Range(-0.4f, 0.4f),
+                    Bit(chipsRust, At(Random.value) + Side(), Vector3.down * Random.Range(0.3f, 1f) + normal * Random.Range(-0.4f, 0.4f),
                         Random.Range(0.012f, 0.028f), new Vector3(1.5f, 0.2f, 1.2f));
-                int grit = Count(5 * strength);
+                int grit = More(5);
                 for (int i = 0; i < grit; i++)
-                    ChipIn(chips, At(Random.value) + Side(), Vector3.down * Random.Range(0.4f, 1.2f) + normal * Random.Range(-0.3f, 0.3f), Random.Range(0.008f, 0.02f), Vector3.one);
+                    Bit(chips, At(Random.value) + Side(), Vector3.down * Random.Range(0.4f, 1.2f) + normal * Random.Range(-0.3f, 0.3f), Random.Range(0.008f, 0.02f), Vector3.one);
+                if (strength >= 1f) Curtain(DustTint, Count(5 * strength));
                 break;
             }
         }

@@ -89,7 +89,7 @@ public class BodyImpact : MonoBehaviour
             ProceduralAudio.PlayAt3D(EffectAudio.BodyFall(ground, fall.dog), point, strength, pitch);
             if (onCorpse || !ImpactSurface.Visible(other, point)) return;
             float radius = (fall.dog ? 0.3f : 0.45f) * fall.size;
-            if (ground == Vfx.ImpactKind.Water) PuddleFx.Step(point, first ? 0.7f : 0.35f, false);
+            if (ground == Vfx.ImpactKind.Water) { if (PuddleFx.Step(point, first ? 1f : 0.5f, false) && first) Vfx.BodySplash(point, radius, strength); } // 몸이 웅덩이에: 물결 + 몸 크기 물보라
             else if (normal.y > 0.5f) Vfx.BodyDust(ground, point, normal, radius, strength);
             return;
         }

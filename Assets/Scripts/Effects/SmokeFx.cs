@@ -157,11 +157,28 @@ public static class SmokeFx
         // 구덩이는 잔해보다 조금 옅고 밝은 회색 (양은 맵 생성기 값 그대로 두어 세부 묘사 품질을 따른다)
         Apply(ps, false, crater ? 0.25f : 0.2f, 1f);
         var main = ps.main;
-        main.startColor = crater ? new Color(0.38f, 0.37f, 0.36f, 0.45f) : new Color(0.33f, 0.32f, 0.31f, 0.55f); // 빛을 받지 않는 재질이라 밤에 떠 보이지 않게 어둡게
+        main.startColor = crater ? new Color(0.38f, 0.37f, 0.36f, 0.6f) : new Color(0.24f, 0.23f, 0.22f, 0.85f); // 빛을 받지 않는 재질이라 밤에 떠 보이지 않게 어둡게
+        // 11-29: 잔해 연기가 10 m 밖에서 잔해 뒤 옅은 줄기로만 보였다 (안개와 같은 회색이라 묻힘) → 잔해 연기는 더 짙은 회색으로 진하게(투명도 0.55→0.85),
+        // 1.5배 크게, 조금 더 자주, 더 높이 (잔해 더미 위로 기둥이 올라오게). 구덩이 연기는 조금만
+        // 맵 생성기 값은 '두 값 사이 무작위'라 ...Multiplier는 큰 값만 바꾼다 → 작은 값·큰 값을 함께 곱한다
+        main.startSize = Scale(main.startSize, crater ? 1.2f : 1.5f);
+        if (!crater) { main.startLifetime = Scale(main.startLifetime, 1.3f); main.startSpeed = Scale(main.startSpeed, 1.4f); }
+        // 양은 세부 묘사 품질이 다시 정하므로(설정을 바꾸면 기억해 둔 원래 양 × 품질로 돌아간다) 늘린 원래 양을 등록한다.
+        // 지금 값은 이미 원래 양 × 품질이다
+        GameSettings.RegisterParticles(ps, ps.emission.rateOverTimeMultiplier / GameSettings.ParticleScale * (crater ? 1.15f : 1.4f));
+        main.maxParticles = Mathf.Max(main.maxParticles, 90);
         main.startRotation = Tilt;
         ps.Clear();
         ps.Simulate(5f, true, true);
         ps.Play();
+    }
+
+    static ParticleSystem.MinMaxCurve Scale(ParticleSystem.MinMaxCurve c, float k)
+    {
+        if (c.mode == ParticleSystemCurveMode.TwoConstants) { c.constantMin *= k; c.constantMax *= k; }
+        else if (c.mode == ParticleSystemCurveMode.Constant) c.constant *= k;
+        else c.curveMultiplier *= k;
+        return c;
     }
 
     // 불 드럼통 위로 오르는 가는 연기: 연기 기둥 그림 하나가 불꽃 위에서 밑동을 붙인 채 자라 오르며 흩어진다 (몇 개만, 거의 제자리)
