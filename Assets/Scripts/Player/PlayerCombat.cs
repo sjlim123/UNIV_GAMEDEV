@@ -67,51 +67,84 @@ public class PlayerCombat : MonoBehaviour
         // 때리기 전에 본다 (이번 타격으로 쓰러뜨린 것은 처치로 친다)
         if (target != null && IsDead(target))
         {
-            StartCoroutine(SurfaceHit(hit, weapon, range));
+            StartCoroutine(SurfaceHit(hit, weapon, range, ContactDelay(weapon)));
             return;
         }
+        // 산 적: 누른 순간 멈칫하고 공격 준비가 끊기며(예전과 같은 난이도), 피해·피·소리·X·화면 멈칫은 벽과 같이 무기가 닿는 순간
+        // (11-29: 예전에는 모두 누른 순간이라 방망이가 내려오기도 전에 피가 튀었다. 피해까지 늦추면 그 사이 좀비·들개가 먼저 물어 싸움이 어려워졌다)
         if (target != null)
         {
-            bool armored = target is Zombie armoredZombie && armoredZombie.ArmorLeft; // 맞기 전에 본다 (이번 타격에 조각이 떨어질 수 있다)
-            target.TakeDamage(weapon != null ? weapon.Damage : b.playerDamage, cam.transform.forward);
-            bool killed = IsDead(target);
-            // 무기마다 다른 타격음. 쓰러뜨리면 더 무거운 마무리 소리, 가죽 갑옷을 치면 가죽 소리에 살 소리를 작게 겹친다
-            var armorClip = armored && !killed ? EffectAudio.ArmorHit(weapon) : null;
-            if (armorClip != null)
-            {
-                source.PlayOneShot(armorClip, 0.9f);
-                source.PlayOneShot(EffectAudio.MeleeHit(weapon, false), 0.4f);
-            }
-            else source.PlayOneShot(EffectAudio.MeleeHit(weapon, killed), 1f);
-            PlayerController.Instance.Shake(killed ? 0.55f : 0.18f); // 처치 때는 크게 흔들린다
-            HitEffects.PlayerHit((Component)target, hit.point, cam.transform.forward, killed);
-            if (lighter && !killed)
-            {
-                var go = ((Component)target).gameObject;
-                bool wasBurning = Burning.IsBurning(go);
-                Burning.Apply(go, b.burnSeconds, b.burnDamage);
-                // 처음 불을 붙일 때만, 게임을 켠 뒤 두 번까지만 알려 준다 (타고 있는 적을 다시 때릴 때마다 뜨지 않게. 불꽃이 보이면 충분하다)
-                if (!wasBurning && burnNotices < 2)
-                {
-                    burnNotices++;
-                    GameManager.Instance.UI.ShowMessage($"불이 붙었다! ({b.burnSeconds:0}초 동안 화상)", 1.6f);
-                }
-            }
+            if (target is Zombie braceZombie) braceZombie.Brace(ContactDelay(weapon));
+            else if (target is Animal braceAnimal) braceAnimal.Brace(ContactDelay(weapon));
+            StartCoroutine(EnemyHit(target, hit, weapon, lighter, range));
+            return;
         }
         // 벽·물건·바닥을 쳤다. 벽에 몸을 붙이고 휘두르면 구가 처음부터 벽에 닿아 있어 구 판정이 벽을 건너뛰므로, 그때는 조준선 한 줄로 다시 찾는다
         else if (struck || PlayerRaycast.Raycast(cam.transform.position, cam.transform.forward, range, transform, QueryTriggerInteraction.Ignore, out hit))
         {
             var other = hit.collider.GetComponentInParent<IDamageable>();
-            if (other == null || IsDead(other)) StartCoroutine(SurfaceHit(hit, weapon, range));
+            if (other == null || IsDead(other)) StartCoroutine(SurfaceHit(hit, weapon, range, ContactDelay(weapon)));
         }
     }
 
     // 무기가 눈에 보이게 닿는 순간 (휘두르기 동작에서 잰 값): 주먹·라이터는 내지른 끝, 단검은 베는 중간, 방망이는 내려치는 호의 가운데.
-    // 적은 누른 순간 맞지만, 벽은 이때 맞아야 방망이가 닿기 전에 먼지가 튀지 않는다
+    // 적도 벽도 이때 맞는다 (방망이가 닿기 전에 피·먼지가 튀지 않게)
     static float ContactDelay(ItemDef weapon) => weapon == null ? 0.09f : weapon.Weapon == WeaponKind.Stab ? 0.12f : 0.3f;
 
+    // 산 적을 친다: 누른 순간 고른 적에게 무기가 닿는 순간(ContactDelay) 피해·소리·피·멈칫·X를 준다.
+    // 맞은 자리는 그 적의 몸을 따라 움직인다. 그 사이 다른 공격(불·새총)에 먼저 쓰러졌으면 쓰러진 몸을 친 것으로 (살 타격음과 작은 피만),
+    // 적이 사라지거나 사거리 밖으로 멀어지면(플레이어가 물러난 경우 등) 헛손질, 그 사이 플레이어가 죽었으면 아무 일도 없다
+    IEnumerator EnemyHit(IDamageable target, RaycastHit hit, ItemDef weapon, bool lighter, float range)
+    {
+        var b = GameBalance.Data;
+        var col = hit.collider;
+        var body = col.transform;
+        var local = body.InverseTransformPoint(hit.point);
+        var forward = cam.transform.forward;
+        yield return new WaitForSeconds(ContactDelay(weapon));
+
+        var targetObj = target as Component;
+        if (targetObj == null || body == null || !targetObj.gameObject.activeInHierarchy) yield break;
+        if (GameManager.Instance == null || GameManager.Instance.State.Health <= 0) yield break;
+        var point = body.TransformPoint(local);
+        // 쓰러진 적은 몸통 충돌체가 꺼져 있다(bounds가 비어 있음) → 거리는 맞은 자리로 잰다. 조금 여유를 둔다 (휘두르는 동안 한 걸음쯤 움직이는 것은 맞는다)
+        if (Vector3.Distance(point, cam.transform.position) > range + 0.8f) yield break;
+        if (IsDead(target))
+        {
+            hit.point = point;
+            StartCoroutine(SurfaceHit(hit, weapon, range, 0f));
+            yield break;
+        }
+        bool armored = target is Zombie armoredZombie && armoredZombie.ArmorLeft; // 맞기 전에 본다 (이번 타격에 조각이 떨어질 수 있다)
+        target.TakeDamage(weapon != null ? weapon.Damage : b.playerDamage, forward);
+        bool killed = IsDead(target);
+        // 무기마다 다른 타격음. 쓰러뜨리면 더 무거운 마무리 소리, 가죽 갑옷을 치면 가죽 소리에 살 소리를 작게 겹친다
+        var armorClip = armored && !killed ? EffectAudio.ArmorHit(weapon) : null;
+        if (armorClip != null)
+        {
+            source.PlayOneShot(armorClip, 0.9f);
+            source.PlayOneShot(EffectAudio.MeleeHit(weapon, false), 0.4f);
+        }
+        else source.PlayOneShot(EffectAudio.MeleeHit(weapon, killed), 1f);
+        if (PlayerController.Instance != null) PlayerController.Instance.Shake(killed ? 0.55f : 0.18f); // 처치 때는 크게 흔들린다
+        HitEffects.PlayerHit(targetObj, point, forward, killed);
+        if (lighter && !killed)
+        {
+            var go = targetObj.gameObject;
+            bool wasBurning = Burning.IsBurning(go);
+            Burning.Apply(go, b.burnSeconds, b.burnDamage);
+            // 처음 불을 붙일 때만, 게임을 켠 뒤 두 번까지만 알려 준다 (타고 있는 적을 다시 때릴 때마다 뜨지 않게. 불꽃이 보이면 충분하다)
+            if (!wasBurning && burnNotices < 2)
+            {
+                burnNotices++;
+                GameManager.Instance.UI.ShowMessage($"불이 붙었다! ({b.burnSeconds:0}초 동안 화상)", 1.6f);
+            }
+        }
+    }
+
     // 벽·물건·바닥 타격: 재질에 맞는 먼지·조각·불꽃·자국(Vfx.Impact)과 소리(EffectAudio.Impact), 손에 오는 작은 반동
-    IEnumerator SurfaceHit(RaycastHit hit, ItemDef weapon, float range)
+    // delay: 무기가 닿을 때까지 기다리는 시간 (이미 닿는 순간이면 0)
+    IEnumerator SurfaceHit(RaycastHit hit, ItemDef weapon, float range, float delay)
     {
         var col = hit.collider;
         var origin = cam.transform.position;
@@ -141,7 +174,7 @@ public class PlayerCombat : MonoBehaviour
         // 자국은 움직이지 않는 면에만, 조준선이 직접 닿은 자리에만 남긴다 (문·상자·던진 물건은 자국이 허공에 남고, 구가 스친 모서리는 자국이 삐져나간다)
         bool mark = visible && onCrosshair && hit.rigidbody == null && col.GetComponentInParent<Interactable>() == null;
 
-        yield return new WaitForSeconds(ContactDelay(weapon));
+        if (delay > 0f) yield return new WaitForSeconds(delay);
         if (col == null || !col.gameObject.activeInHierarchy) yield break;
 
         if (visible) Vfx.Impact(kind, point, normal, forward, along, strength, hardTool, mark, col);

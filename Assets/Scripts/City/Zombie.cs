@@ -690,6 +690,25 @@ public class Zombie : MonoBehaviour, IDamageable
 
     // ---------- 피해·죽음 ----------
 
+    // 플레이어가 휘두른 순간 (피해는 무기가 닿는 0.09~0.3초 뒤 TakeDamage): 예전에 누른 순간 맞던 것과 같게 그 자리에서 멈칫하고
+    // 공격 준비가 끊긴다 (거대 좀비는 버틴다). 밀림·번쩍임·소리·피해는 닿을 때. seconds: 무기가 닿을 때까지
+    public void Brace(float seconds)
+    {
+        if (state == State.Dead) return;
+        bool heavy = HeavyBody;
+        staggerTimer = Mathf.Max(staggerTimer, heavy ? (IsBoss ? 0.12f : 0.2f) : seconds + 0.05f);
+        if (agent.isOnNavMesh) agent.velocity = Vector3.zero;
+        if (!heavy)
+        {
+            if (windup > 0 && shooting)
+            {
+                if (slingDrawn) ProceduralAudio.PlayAt3D(ProceduralAudio.SlingSnap(), SlingPoint(), 0.5f, Random.Range(1.1f, 1.25f));
+                ReleaseSling();
+            }
+            windup = 0;
+        }
+    }
+
     // direction이 0이면 불에 타는 것처럼 계속 받는 피해: 움찔하거나 밀리지 않는다
     public void TakeDamage(float amount, Vector3 direction)
     {

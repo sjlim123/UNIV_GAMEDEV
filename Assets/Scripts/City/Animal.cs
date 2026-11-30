@@ -242,6 +242,14 @@ public class Animal : MonoBehaviour, IDamageable
             transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.LookRotation(dir), 400 * Time.deltaTime);
     }
 
+    // 플레이어가 휘두른 순간 (피해는 무기가 닿을 때 TakeDamage): 예전에 누른 순간 맞던 것과 같게 그 자리에서 멈칫해 물지 못한다
+    public void Brace(float seconds)
+    {
+        if (state == State.Dead) return;
+        staggerTimer = Mathf.Max(staggerTimer, seconds + 0.05f);
+        if (agent.isOnNavMesh) agent.velocity = Vector3.zero;
+    }
+
     // direction이 0이면 불에 타는 것처럼 계속 받는 피해: 움찔하거나 밀리지 않는다
     public void TakeDamage(float amount, Vector3 direction)
     {
