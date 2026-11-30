@@ -5,6 +5,7 @@ using UnityEngine.Rendering;
 // 1인칭 손 (HandRig 두 개): 왼손은 꺼낸 손전등(F로 꺼내고 넣는다. 넣어 두면 빈손), 오른손은 핫바에서 고른 아이템을 아이템마다 다른 모양(HeldItems)으로 쥔다.
 // 손가락은 쥔 물건 표면에 닿을 때까지 감는다(HandRig.Wrap). 바꿔 들 때는 손을 내렸다 올리며 펴진 손가락을 오므려 쥔다.
 // 주먹·찌르기·휘두르기·새총·먹기·마시기·붕대 감기·구급상자·라이터 켜기·손전등 딸깍 같은 몸짓은 기본 자세 위에 얹는다.
+// 구운 고기는 가로로 들고 세 번 뜯어 먹는다: 박자마다 고개가 오른쪽에서 왼쪽으로 홱 당겨진다 (화면 당김은 LateUpdate에서 카메라에 얹는다).
 // 달리면 육상 선수처럼 양팔을 엇갈려 앞뒤로 크게 젓는다 (빈손은 손을 편 채, 물건을 들었으면 작게; 손전등을 켰으면 불빛이 흔들리지 않게 조금만).
 // 연출(방공호 문 열기)에서는 SetStowed로 든 물건을 내려놓고(손이 내려갔다 빈손으로 올라온다) LockRight·LockLeft로 두 손을 바깥 세계의 한 점에 붙일 수 있다 (왼손은 든 손전등을 잠시 감춘다).
 // 그때 팔뚝은 어깨(화면 오른쪽 아래)에서 굽힌 팔꿈치를 거쳐 손목으로 오게 두어, 손이 멀리 있어도 팔이 몸에서 떨어져 보이지 않는다.
@@ -174,7 +175,7 @@ public class PlayerHands : MonoBehaviour
     void StartMove(Move m, float seconds)
     {
         // 쓰는 몸짓을 다른 몸짓(공격·버리기·쏘기)이 끊으면 남은 소리는 버리되, 아직 한 소리도 나기 전이면 첫 소리를 한 번 낸다
-        // (구운 고기는 첫 소리가 0.44초에 있어, 그 전에 끊기면 먹은 소리가 하나도 나지 않았다).
+        // (구운 고기는 첫 소리가 0.45초(EffectAudio.MeatBiteAt)에 있어, 그 전에 끊기면 먹은 소리가 하나도 나지 않았다).
         // 새 쓰기 몸짓의 시작(UpdateSwap)은 뺀다: 거기서는 useCues가 이미 새 아이템 것이라 첫 소리가 두 번 난다
         if (m != Move.Use) CutUse();
         move = m;
@@ -192,7 +193,9 @@ public class PlayerHands : MonoBehaviour
     }
 
     static float UseSeconds(UseGesture g) =>
-        g == UseGesture.Drink ? 1.5f : g == UseGesture.Eat ? 1.3f : g == UseGesture.Bandage ? 1.4f : g == UseGesture.Medkit ? 1.1f : 0.8f;
+        g == UseGesture.Drink ? 1.5f : g == UseGesture.Eat ? 1.3f : g == UseGesture.EatMeat ? MeatEatSeconds : g == UseGesture.Bandage ? 1.4f : g == UseGesture.Medkit ? 1.1f : 0.8f;
+    // 구운 고기 뜯어 먹기 길이 (초). 박자는 EffectAudio.MeatBiteAt (비율)이라 길이를 바꾸면 소리도 함께 옮겨진다
+    const float MeatEatSeconds = 1.5f;
 
     // ---------- 매 프레임 ----------
 
@@ -211,6 +214,23 @@ public class PlayerHands : MonoBehaviour
         if (want == "flashlight") want = null; // 손전등은 왼손 담당
         Vector2 look = Mouse.current != null && !pc.InputBlocked ? Mouse.current.delta.ReadValue() : Vector2.zero;
         Drive(dt, want, flashlight != null && flashlight.IsOut, flashlight != null && flashlight.IsOn, pc.IsRunning, pc.HorizontalSpeed, look);
+    }
+
+    // ---------- 고기 뜯기 화면 당김 ----------
+    // 카메라(손의 부모)를 tug만큼(도: x 끄덕, y 좌우, z 갸웃) 더 돌린다. tugTarget은 매 프레임 PoseRight가 비우고 UseMove(EatMeat)가 채운다.
+    // PlayerController는 Update마다 cameraRoot.localRotation을 새로 쓰는데 두 스크립트의 Update 순서는 정해져 있지 않다 (실행 순서 설정 없음).
+    // 그래서 모든 Update가 끝난 뒤인 LateUpdate에서 한 번 곱한다: 다음 프레임에 PlayerController가 덮어쓰므로 쌓이지 않는다.
+    // 멈춘 동안(dt 0)은 PlayerController도 카메라를 쓰지 않으니 이쪽도 얹지 않는다 (얹으면 매 프레임 쌓인다). 손은 카메라 자식이라 함께 돌아 화면에서는 배경만 홱 돈다
+    Vector3 tugTarget, tug;
+
+    void LateUpdate()
+    {
+        float dt = Time.deltaTime;
+        if (dt <= 0 || handsRoot == null || pc == null) return;
+        tug = Vector3.Lerp(tug, handsAway ? Vector3.zero : tugTarget, 1 - Mathf.Exp(-dt * 60f)); // 끊겨도(공격 등) 튀지 않고 0.05초 안에 돌아온다
+        if (tug.sqrMagnitude < 1e-4f || pc.CinematicBlend > 0f || pc.SleepBlend > 0f || pc.IsDead) return; // 연출·잠·죽음은 카메라를 월드 자리로 옮기므로 건드리지 않는다
+        var cam = handsRoot.parent;
+        if (cam != null) cam.localRotation *= Quaternion.Euler(tug);
     }
 
     void Drive(float dt, string want, bool hasLight, bool lightOn, bool running, float speed, Vector2 look)
@@ -406,7 +426,7 @@ public class PlayerHands : MonoBehaviour
     static void Attach(HandRig rig, Transform model, HeldSpec spec)
     {
         float side = rig.Side;
-        var point = spec.Point;
+        var point = spec.Point + spec.Axis.normalized * spec.Slide; // Slide: 손잡이 축을 따라 쥐는 자리를 옮긴다 (닭다리는 관절 혹 쪽으로)
         if (spec.AutoPoint)
         {
             // 아이템 바닥(Axis 반대쪽 끝)의 내 쪽 가장자리를 손바닥에 올린다. 아이템은 손가락 너머 앞으로 뻗어 손이 가려지지 않는다
@@ -496,6 +516,7 @@ public class PlayerHands : MonoBehaviour
         else if (spec.Grip == GripKind.Hook) { start = PowerStart; max = PowerMax; }
         else if (spec.Grip == GripKind.Edge) { start = EdgePose(EdgeThumbStart, EdgeFingerStart); max = EdgePose(EdgeThumbMax, EdgeFingerMax); }
         System.Array.Copy(start, pose, HandRig.PoseLength);
+        if (spec.ThumbStart != null) System.Array.Copy(spec.ThumbStart, pose, Mathf.Min(4, spec.ThumbStart.Length)); // 엄지를 굽힌 채 시작 (닭다리: 펴면 끝이 먼저 살에 닿아 감지 못한다)
         rig.Wrap(pose, max, shapes, mask);
     }
 
@@ -516,6 +537,11 @@ public class PlayerHands : MonoBehaviour
                 // 똑바로 세워 든다 (팔뚝은 오른쪽 아래에서 앞으로)
                 wrist = new Vector3(0.2f, -0.185f, 0.4f);
                 rot = Aim(new Vector3(0.02f, 1f, 0.08f), new Vector3(-0.3f, 0.3f, 0.9f));
+                break;
+            case HoldPose.Club:
+                // 닭다리: 뼈 자루를 주먹에 감아쥐고 살이 위·조금 앞·바깥으로. 팔뚝을 Hold보다 옆으로 눕혀 손바닥이 나를 보니 손가락이 뼈 앞을 감싼다
+                wrist = ClubWrist;
+                rot = Aim(ClubGrip, ClubForearm);
                 break;
             case HoldPose.Forward:
                 // 손잡이 축이 화면 가운데(앞)를 겨눈다. 팔뚝은 아래에서 올라온다
@@ -572,6 +598,14 @@ public class PlayerHands : MonoBehaviour
     // 단검 자세 (화면 좌표): 손목 자리, 손잡이 축 방향, 손가락 방향. 플레이 중에 바꿔 보며 맞출 수 있게 밖에 둔다
     public static Vector3 KnifeWrist = new Vector3(0.21f, -0.2f, 0.4f), KnifeGrip = new Vector3(0.05f, 0.9f, 0.45f), KnifeFingers = new Vector3(-0.3f, 0.05f, 0.95f);
 
+    // 닭다리 자세 (화면 좌표): 손목 자리, 뼈 자루(손잡이 축) 방향, 팔뚝 방향. 자루는 위로 서고 끝이 조금 앞(0.25)·바깥(0.15)으로 기운다.
+    // 팔뚝은 Hold보다 옆으로 눕혀(x -0.55) 손바닥이 나를 보게 한다: 손가락이 뼈 앞을 감싸 뼈가 주먹을 뚫고 지나가 보인다 (전에는 뼈가 손바닥 앞에 드러나 손가락 끝으로 꼬집어 든 것 같았다)
+    public static Vector3 ClubWrist = new Vector3(0.2f, -0.18f, 0.4f), ClubGrip = new Vector3(0.15f, 0.93f, 0.25f), ClubForearm = new Vector3(-0.55f, 0.35f, 0.75f);
+    // 구운 고기를 먹을 때 (가로로 눕혀 입 앞으로): 손목 이동(화면 m)과 손 돌림(도). z 94도로 살이 왼쪽을 향해 눕고, x -20도로 살 끝이 조금 멀어지며 들린다
+    public static Vector3 MeatEatMove = new Vector3(-0.10f, 0.15f, -0.15f), MeatEatTurn = new Vector3(-20f, 0f, 94f);
+    // 뜯을 때 화면 당김 (도: 끄덕·좌우·갸웃). Bite: 살을 입에 넣으며 고개가 살짝 오른쪽·아래로, Tear: 이로 문 채 고개가 왼쪽으로 홱 (왼쪽 귀가 내려가고 턱이 들린다)
+    public static Vector3 MeatTugBite = new Vector3(1f, 1.2f, -0.6f), MeatTugTear = new Vector3(-1.2f, -5f, 2.4f);
+
     // 빈손: 손끝이 화면 가운데 쪽 앞을 보고, 엄지가 위, 손등이 바깥 위로 보인다
     static readonly Vector3 ReadyWrist = new Vector3(0.21f, -0.21f, 0.36f), ReadyFingers = new Vector3(-0.2f, 0.22f, 0.95f), ReadyThumb = new Vector3(-0.3f, 0.92f, -0.1f);
 
@@ -586,6 +620,7 @@ public class PlayerHands : MonoBehaviour
 
     void PoseRight(float dt)
     {
+        tugTarget = Vector3.zero; // 고기를 뜯는 동안만 UseMove가 채운다 (LateUpdate가 카메라에 얹는다)
         BasePose(heldSpec != null ? heldSpec.Pose : HoldPose.Ready, out var wrist, out var rot, out var bend);
         if (heldSpec != null)
         {
@@ -811,6 +846,17 @@ public class PlayerHands : MonoBehaviour
                 e = new Vector3(-40 * r - 8 * bite, 0, 15 * r);
                 break;
             }
+            case UseGesture.EatMeat:
+            {
+                // 구운 고기: 가로로 눕혀(살이 왼쪽, 뼈를 쥔 주먹이 오른쪽) 입 앞으로 가져가 세 번 뜯어 먹는다 (0~0.22 들어 올리기, 0.84~1 내리기).
+                // 박자마다 살을 입에 밀어 넣고(bite), 이로 문 채 주먹을 오른쪽 아래로 잡아채며 고기를 비튼다(tear). 고개(화면)는 그 반대로 왼쪽으로 홱 당겨진다
+                float m = t < 0.22f ? Ease(t / 0.22f) : t > 0.84f ? 1 - Ease((t - 0.84f) / 0.16f) : 1f;
+                MeatBites(t, out float bite, out float tear);
+                d = (MeatEatMove + new Vector3(-0.012f, 0.008f, -0.022f) * bite + new Vector3(0.045f, -0.014f, 0.012f) * tear) * m;
+                e = (MeatEatTurn + new Vector3(0, 0, -9f) * tear) * m;
+                tugTarget = (MeatTugBite * bite + MeatTugTear * tear) * m;
+                break;
+            }
             case UseGesture.Bandage:
             {
                 // 들어 올린 왼쪽 팔뚝 둘레를 오른손이 세 바퀴 둘둘 감는다 (팔뚝을 가로지르는 원 궤도)
@@ -831,6 +877,24 @@ public class PlayerHands : MonoBehaviour
                 d = new Vector3(-0.12f, 0.1f, -0.12f) * r;
                 e = new Vector3(-35 * r, -20 * r, 0);
                 break;
+        }
+    }
+
+    // 고기 뜯기 박자 (EffectAudio.MeatBiteAt, 소리와 같은 박자). 초로 재서 몸짓 길이를 바꿔도 홱 하는 빠르기는 같다.
+    // bite: 박자 0.12초 전부터 살을 입에 밀어 넣어 박자에 꽉 물고 0.08초 동안 푼다. tear: 박자에 잡아채기 시작해 0.06초에 가장 세고 천천히 잦아든다 (x·e^(1−x))
+    static void MeatBites(float t, out float bite, out float tear)
+    {
+        bite = tear = 0f;
+        foreach (float at in EffectAudio.MeatBiteAt)
+        {
+            float s = (t - at) * MeatEatSeconds;
+            if (s < -0.12f) continue;
+            bite += s < 0f ? Ease((s + 0.12f) / 0.12f) : s < 0.08f ? 1f - Ease(s / 0.08f) : 0f;
+            if (s > 0f)
+            {
+                float x = s / 0.06f;
+                tear += x * Mathf.Exp(1f - x);
+            }
         }
     }
 
@@ -956,7 +1020,7 @@ public class PlayerHands : MonoBehaviour
     {
         var flame = new GameObject("Flame").transform;
         flame.SetParent(lighter, false);
-        flame.localPosition = new Vector3(0.012f, 0.142f, 0);
+        flame.localPosition = ItemVisuals.Anchor(lighter, "FlameTip", new Vector3(0.012f, 0.142f, 0)); // Tripo 라이터는 프리팹의 FlameTip (불 구멍 위), 코드 모델은 휠 위 예전 자리
         var outer = RuntimeVisuals.Part(PrimitiveType.Sphere, flame, Vector3.zero, new Vector3(0.022f, 0.05f, 0.022f), Color.white);
         outer.GetComponent<Renderer>().sharedMaterial = ProcTex.Glow(new Color(1f, 0.55f, 0.15f), new Color(3.2f, 1.3f, 0.25f));
         var inner = RuntimeVisuals.Part(PrimitiveType.Sphere, flame, new Vector3(0, -0.006f, 0), new Vector3(0.011f, 0.028f, 0.011f), Color.white);

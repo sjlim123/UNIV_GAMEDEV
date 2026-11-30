@@ -15,16 +15,17 @@ public enum HoldPose
 {
     Ready,      // 빈손: 힘을 빼고 오른쪽 아래에
     Upright,    // 손잡이를 세워 끝을 어깨 쪽으로 살짝 젖혀 든다 (방망이·망치·새총)
-    Hold,       // 똑바로 세워 든다 (병·통조림·고기·라이터)
+    Hold,       // 똑바로 세워 든다 (병·통조림·라이터)
     Forward,    // 손잡이를 앞으로 겨눠 든다 (단검 날·손전등 빛이 앞)
     Palm,       // 손바닥을 위로 펴 내민다
     Hook,       // 가로로 누운 손잡이를 쥐고 앞으로 내민다 (물건은 주먹 아래로 매달린다)
     Knife,      // 단검: 주먹으로 쥔 손잡이가 위·앞으로 서고 칼날이 그 위로 뻗는다 (손등이 보인다. 자세 수치는 PlayerHands.Knife*)
     Side,       // 옆에서 쥐기: 손바닥이 화면 가운데 쪽을 보고 엄지가 위, 손가락은 앞·아래로 (납작한 것의 옆면을 쥔다. 자세 수치는 PlayerHands.Side*)
+    Club,       // 곤봉처럼: 짧은 뼈 자루를 주먹에 감아쥐고 살(끝)이 위·조금 앞·바깥으로 (닭다리). 손바닥이 나를 보게 들어 손가락이 뼈 앞을 감싼다 (자세 수치는 PlayerHands.Club*)
 }
 
-// 쓰는(우클릭) 몸짓
-public enum UseGesture { Generic, Drink, Eat, Bandage, Medkit }
+// 쓰는(우클릭) 몸짓. EatMeat: 구운 고기를 가로로 들고 세 번 뜯어 먹는다 (박자마다 화면이 오른쪽에서 왼쪽으로 홱 당겨진다, PlayerHands.UseMove)
+public enum UseGesture { Generic, Drink, Eat, Bandage, Medkit, EatMeat }
 
 // 아이템 하나를 손에 드는 법. 좌표는 모두 ItemVisuals가 만든 아이템 좌표 (손에 들 때 Scale을 곱한다)
 public class HeldSpec
@@ -43,6 +44,10 @@ public class HeldSpec
     // 아이템마다 자세를 조금 더 옮기고 돌린다 (화면 좌표, m·도)
     public Vector3 Offset, Euler;
     public UseGesture Use = UseGesture.Generic;
+    // Power·Hook: 쥐는 자리를 손잡이 축(Axis)을 따라 옮긴다 (아이템 좌표 m, + = 엄지 쪽). Tripo 표시(GripPoint)에서 잰 자리에도 그대로 더한다 (HeldItems.Fit은 복사만 한다)
+    public float Slide;
+    // 엄지 시작 자세 [벌림, 뿌리, 가운데, 끝] (null이면 쥐는 모양의 기본). 펴진 엄지 끝이 먼저 물건에 닿으면 감지 못하고 곧게 서므로, 그런 물건은 굽힌 채 시작해 손잡이 위로 감게 한다
+    public float[] ThumbStart;
     // 손에 들 때 감출 부품 (부싯돌과 라이터의 부싯돌 등). ItemVisuals가 만든 순서
     public int[] Hide;
 
@@ -66,6 +71,17 @@ public static class HeldItems
     static HeldSpec Hook(Vector3 point, Vector3 axis, Vector3 up, float radius, float scale = 1f) =>
         new HeldSpec { Grip = GripKind.Hook, Pose = HoldPose.Hook, Point = point, Axis = axis, Second = up, Radius = radius, Scale = scale };
 
+    // 닭다리(고기): 곤봉처럼 뼈 자루를 주먹에 감아쥐고 살이 위로 (HoldPose.Club). 자루 자리·축은 ItemVisuals.Meat.cs(코드 모델)와 프리팹 GripPoint(Tripo)가 정한다.
+    // Slide: 쥐는 자리를 관절 혹 쪽으로 1.2 cm 내려 뼈가 통째로 주먹 안에 들고(혹은 새끼손가락 아래 끝에 걸린다) 살은 엄지·검지 바로 위에서 시작한다.
+    // ThumbStart: 펴진 엄지는 끝이 먼저 살에 닿아 살 옆으로 곧게 섰다 (꼬집어 든 것처럼 보였다). 굽힌 채 시작하면 뼈 위로 감긴다
+    static HeldSpec Drumstick()
+    {
+        var s = Power(HoldPose.Club, ItemVisuals.MeatGripPoint, ItemVisuals.MeatAxis, ItemVisuals.MeatUp, 0.0125f, 0.85f);
+        s.Slide = -0.012f;
+        s.ThumbStart = new float[] { 30, 20, 20, 10 };
+        return s;
+    }
+
     static HeldItems()
     {
         var bat = Power(HoldPose.Upright, new Vector3(0, 0.034f, -0.24f), Vector3.forward, Vector3.up, 0.019f, 0.9f);
@@ -85,10 +101,10 @@ public static class HeldItems
         specs["water"].Use = UseGesture.Drink;
         specs["canned_food"] = Power(HoldPose.Hold, new Vector3(0, 0.06f, 0), Vector3.up, Vector3.forward, 0.0465f);
         specs["canned_food"].Use = UseGesture.Eat;
-        // 고기(닭다리): 뼈 자루를 쥐고 살이 엄지 쪽(위)으로. 자루 자리·축은 ItemVisuals.Meat.cs가 정한다. 생고기는 먹는 몸짓이 없다 (화로에서 구워야 한다)
-        specs["raw_meat"] = Power(HoldPose.Hold, ItemVisuals.MeatGripPoint, ItemVisuals.MeatAxis, ItemVisuals.MeatUp, 0.0125f, 0.85f);
-        specs["cooked_meat"] = Power(HoldPose.Hold, ItemVisuals.MeatGripPoint, ItemVisuals.MeatAxis, ItemVisuals.MeatUp, 0.0125f, 0.85f);
-        specs["cooked_meat"].Use = UseGesture.Eat;
+        // 고기(닭다리): 뼈 자루를 손잡이처럼 감아쥐고 살이 엄지 쪽(위)으로 (Drumstick). 구운 고기는 가로로 들고 뜯어 먹는다. 생고기는 같은 쥐기에 먹는 몸짓이 없다 (화로에서 구워야 한다)
+        specs["raw_meat"] = Drumstick();
+        specs["cooked_meat"] = Drumstick();
+        specs["cooked_meat"].Use = UseGesture.EatMeat;
         specs["bandage"] = Power(HoldPose.Hold, new Vector3(0, 0.03f, 0), Vector3.up, Vector3.forward, 0.05f, 0.75f);
         specs["bandage"].Use = UseGesture.Bandage;
         specs["medkit"] = Palm(0.6f);

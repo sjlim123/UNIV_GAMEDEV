@@ -1,0 +1,121 @@
+{
+  "id": "flint_lighter",
+  "_note": "부싯돌과 라이터 (2026-11-29 Tripo 2차, 그림 c_0): 예전 코드 모델(ItemVisuals.cs:166-172)은 빨간 몸통 0.05×0.09×0.025 + 쇠 덮개 + 휠 (0.012,0.118,0) + 옆에 누운 부싯돌 (0.09,0.02,0.01). 새 원본은 서 있고(+Y 위) 휠 -X, 불 구멍 +X, 지문 있는 면 +Z → euler (0,180,0)으로 휠 +X·앞면 -Z. 높이 0.12 (덮개 위 0.113, 휠 꼭대기 0.12), 두께 0.027, 폭 0.07. 쥐기: 표(HeldItems.cs:100) 그대로 몸통 가운데 y 0.045, 반지름은 두께의 반 13.5 mm로 고정 (납작한 상자라 단면 평균 반지름은 24 mm로 커진다). 불꽃 자리 FlameTip = 불 구멍 위 (-0.022, 0.142, 0) (PlayerHands.AddLighterFlame이 Anchor로 읽는다; 'Flame'은 코드가 만드는 물체 이름이라 피한다). 부싯돌: worldOnly 줄이 item_flint_stone 스테이징 프리팹의 Model을 WorldOnly/Flint로 복사한다 (부싯돌 spec.json의 fit·pin이 이 라이터 좌표, 바닥·아이콘에만). 부싯돌을 먼저 ItBuild. 아이콘은 다시 찍힌다",
+  "euler": [
+    0,
+    180,
+    0
+  ],
+  "fit": {
+    "axis": "Y",
+    "size": 0.12
+  },
+  "pin": {
+    "frac": [
+      0.5,
+      0,
+      0.5
+    ],
+    "to": [
+      0,
+      0,
+      0
+    ]
+  },
+  "targets": [
+    400,
+    1500,
+    5000,
+    16000
+  ],
+  "tex": [
+    128,
+    256,
+    512,
+    1024
+  ],
+  "rebake": [],
+  "tint": 0.85,
+  "metallic": 0.3,
+  "smoothness": 0.45,
+  "lodK": 0.19,
+  "grips": [
+    {
+      "marker": "GripPoint",
+      "mode": "section",
+      "at": [
+        0,
+        0.045,
+        0
+      ],
+      "half": 0.01,
+      "rLimit": 0.05,
+      "radius": 0.0135
+    }
+  ],
+  "shapes": [
+    {
+      "kind": "Cube",
+      "from": "bounds",
+      "windowCenter": [
+        0,
+        0.043,
+        0
+      ],
+      "windowSize": [
+        0.1,
+        0.086,
+        0.06
+      ]
+    },
+    {
+      "kind": "Cube",
+      "from": "bounds",
+      "windowCenter": [
+        0,
+        0.099,
+        0
+      ],
+      "windowSize": [
+        0.1,
+        0.026,
+        0.06
+      ]
+    },
+    {
+      "kind": "Cylinder",
+      "from": "manual",
+      "pos": [
+        0.015,
+        0.1115,
+        0
+      ],
+      "euler": [
+        90,
+        0,
+        0
+      ],
+      "scale": [
+        0.018,
+        0.004,
+        0.018
+      ]
+    }
+  ],
+  "marks": [
+    {
+      "name": "FlameTip",
+      "pos": [
+        -0.022,
+        0.142,
+        0
+      ]
+    }
+  ],
+  "worldOnly": [
+    {
+      "item": "flint_stone",
+      "name": "Flint"
+    }
+  ]
+}

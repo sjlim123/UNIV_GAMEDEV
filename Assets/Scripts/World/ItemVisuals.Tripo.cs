@@ -11,7 +11,8 @@ public enum ItemUse { World, Held, Icon }
 //   Spout/Cap             연료통 뚜껑 (붓기에서 이름으로 감춘다, Generator.Pour.SetCapVisible)
 //   LightTip · SpoutTip · LabelBand · NeckPlug · GripPoint · GripPointL   빈 표시 (아이템 좌표, m)
 //   GripShapes/Cube*·Cylinder*·Sphere*·Capsule*   손가락이 감는 모양 (HandRig.ShapesOf). 손에 들 때만 복사한다
-//   WorldOnly/…           손에 들 때는 복사하지 않는 부품 (라이터 옆 부싯돌 등, 나중)
+//   WorldOnly/…           손에 들 때는 복사하지 않는 부품 (라이터 옆 부싯돌 WorldOnly/Flint: 다른 폴더 item_flint_stone의 모델, 2026-11-30)
+//   FlameTip · LabelPlate  라이터 불꽃 자리 (PlayerHands.AddLighterFlame), 구급상자 앞면 표지판 (Overlay)
 // 자식 하나 안에서만 서로 가리켜야 한다: 자식을 따로 복사하므로 LODGroup·QualityLod가 다른 자식의 렌더러를 가리키면 복사본이 프리팹 원본을 가리킨다
 public static partial class ItemVisuals
 {
@@ -133,6 +134,30 @@ public static partial class ItemVisuals
         // 연료통: 뚜껑을 열면(감추면) 보이는 목 안쪽. 표시의 크기 = (지름, 높이, 지름)
         var plug = t.Find("NeckPlug");
         if (plug != null) MeshPart(plug, "Plug", UnitTube(20), RuntimeVisuals.Mat(new Color(0.035f, 0.03f, 0.03f), 0.2f));
+        // 구급상자: 앞면 표지판 글씨 ('구급상자 / FIRST AID'). 표시의 크기 = (폭, 높이, 1), -z를 보는 사각형 (코드 모델의 medkit_plate와 같은 그림, 비율만 새 표지판에 맞춤)
+        var plate = t.Find("LabelPlate");
+        if (plate != null && id == "medkit") MeshPart(plate, "Plate", Quad("item_unit_quad", 1f, 1f), TexMat("medkit_plate_wide", MedkitPlateWideTexture, 0.4f, 0f, Vector2.one, Vector2.zero));
+    }
+
+    // Tripo 구급상자의 앞 표지판 그림 (MedkitPlateTexture와 같은 빨간 테·십자·글씨, 표지판 비율 약 3.7 : 1에 맞춰 넓게)
+    static Texture2D MedkitPlateWideTexture()
+    {
+        return MakeTexture("medkit_plate_wide", 352, 96, new Color(0.97f, 0.96f, 0.92f), delegate (Bitmap b)
+        {
+            var red = new Color(0.75f, 0.08f, 0.08f);
+            var ink = new Color(0.25f, 0.24f, 0.22f);
+            b.Rect(0, 0, 352, 96, red);
+            b.Rect(4, 4, 348, 92, new Color(0.97f, 0.96f, 0.92f));
+            b.Rect(22, 40, 66, 56, red);
+            b.Rect(36, 26, 52, 70, red);
+            bool text = PrepareText("구급상자FIRSTAID ", 34, 14);
+            if (text)
+            {
+                b.Text("구급상자", 34, 208, 56, ink, 0.5f);
+                b.Text("FIRST AID", 14, 208, 24, red, 0.5f);
+            }
+            else b.Rect(138, 44, 278, 66, ink);
+        }, false);
     }
 
     // Tripo 붕대(군용 압박붕대처럼 흰 붕대 가운데 국방색 띠)의 띠 글씨: 국방색 바탕에 옅은 카키 글씨 두 벌. 띠 둘레 ≈ 높이 × 4라서 512 × 128

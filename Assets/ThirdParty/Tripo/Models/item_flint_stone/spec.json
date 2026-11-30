@@ -1,0 +1,45 @@
+{
+  "id": "flint_stone",
+  "_note": "부싯돌: 아이템이 아니라 flint_lighter 프리팹의 WorldOnly/Flint (바닥·아이콘에만, 손에서는 TripoBuild가 WorldOnly를 건너뛴다). 좌표는 라이터의 아이템 좌표: 예전 코드 부싯돌 = 구 0.10×0.04×0.05, 가운데 (0.09,0.02,0.01), Y 25° (ItemVisuals.cs:171). 원본은 긴 축 +Z(깨진 밝은 끝 +Z), 평평한 밑면 -Y → euler (0,115,0)이면 긴 축이 예전과 같은 (0.906,0,-0.423), 깨진 끝은 라이터 반대쪽. 돌린 상자가 비스듬해 높이로 맞춘다: Y 0.032 → 길이 0.100, 폭 0.055. 새 라이터가 x ±0.035로 넓어 가운데를 x 0.097로 (라이터와 약 12.6 mm 띄움, 예전 18 mm). ItPublish 금지 (라이터를 낼 때 판·재질이 라이터 Published로 복사된다). 고친 뒤에는 ItBuild/ItRefit(\"flint_stone\") 다음에 ItRefit(\"flint_lighter\")",
+  "euler": [
+    0,
+    115,
+    0
+  ],
+  "fit": {
+    "axis": "Y",
+    "size": 0.032
+  },
+  "pin": {
+    "frac": [
+      0.5,
+      0,
+      0.5
+    ],
+    "to": [
+      0.097,
+      0,
+      0.01
+    ]
+  },
+  "targets": [
+    150,
+    500,
+    1500,
+    5000
+  ],
+  "tex": [
+    64,
+    128,
+    256,
+    512
+  ],
+  "rebake": [],
+  "tint": 0.85,
+  "metallic": 0,
+  "smoothness": 0.3,
+  "lodK": 0.19,
+  "grips": [],
+  "shapes": [],
+  "marks": []
+}
