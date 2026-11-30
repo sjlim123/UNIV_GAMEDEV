@@ -184,7 +184,7 @@ public partial class UIManager
         });
         UIPress.Attach(b, 1.04f);
 
-        tipState = NewText(row, "", 15, TextAnchor.MiddleLeft, Dim);
+        tipState = NewText(row, "", 16, TextAnchor.MiddleLeft, Dim);
         Place(tipState.rectTransform, new Vector2(0, 0.5f), new Vector2(56 + TipSwitchW + 12, 0), new Vector2(336, 34));
         UpdateTipSwitch(true);
     }
@@ -344,7 +344,7 @@ public partial class UIManager
         if (note != null)
         {
             tg.text = "";
-            nt = NewText(rt, note, 13, TextAnchor.MiddleRight, PaleDim);
+            nt = NewText(rt, note, 14, TextAnchor.MiddleRight, PaleDim);
             nt.name = "Note";
             Stretch(nt.rectTransform, 30, 0);
         }
@@ -415,7 +415,7 @@ public partial class UIManager
             primaryInfoTitle = NewText(panel, "최근 저장", 20, TextAnchor.UpperLeft, Text, FontTitle);
             Place(primaryInfoTitle.rectTransform, new Vector2(0, 1), new Vector2(18, -9), new Vector2(340, 26));
             // 'SLOT n · n일차 · 날짜'에 한글이 섞여 모노 글꼴 대신 프리텐다드 SemiBold 15px (2026-11-19)
-            noteText = NewText(panel, "", 15, TextAnchor.UpperLeft, PaleDim, FontSemiBold);
+            noteText = NewText(panel, "", 16, TextAnchor.UpperLeft, PaleDim, FontSemiBold);
             Place(noteText.rectTransform, new Vector2(0, 1), new Vector2(18, -36), new Vector2(340, 22));
             noteText.horizontalOverflow = HorizontalWrapMode.Overflow;
             primaryInfo = panel.gameObject;

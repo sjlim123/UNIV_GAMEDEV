@@ -14,7 +14,7 @@ public partial class UIManager : MonoBehaviour
 {
     // 팔레트 (검은 유리 + 녹슨 호박): 글자는 종이색, 강조는 녹슨 호박색, 위험은 붉은색, 창은 거의 불투명한 차가운 검정
     public static readonly Color Text = new Color(0.9f, 0.87f, 0.8f);
-    public static readonly Color Dim = new Color(0.6f, 0.58f, 0.52f);
+    public static readonly Color Dim = new Color(0.74f, 0.72f, 0.66f); // 흐린 글자도 어두운 강판 위에서 대비 4.5:1 이상 (예전 0.6·0.58·0.52)
     public static readonly Color Accent = new Color(0.86f, 0.57f, 0.2f);
     public static readonly Color Danger = new Color(0.93f, 0.36f, 0.26f);
     public static readonly Color PanelFill = new Color(0.03f, 0.032f, 0.035f, 0.9f);

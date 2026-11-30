@@ -28,7 +28,7 @@ public class Trader : Interactable
                 foreach (var kv in offer.Give)
                 {
                     int have = s.Carried.Count(kv.Key);
-                    parts.Add($"{UIManager.ColoredName(kv.Key)} {kv.Value} <color={(have < kv.Value ? "#f05a48" : "#8a8270")}>({have})</color>");
+                    parts.Add($"{UIManager.ColoredName(kv.Key)} {kv.Value} <color={(have < kv.Value ? "#f05a48" : "#bdb8a8")}>({have})</color>");
                 }
                 bool can = s.Carried.Has(offer.Give) && FitsAfterTrade(s, offer);
                 if (tradableOnly && !can) continue;

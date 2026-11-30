@@ -244,7 +244,7 @@ public partial class UIManager
             img.raycastTarget = false;
             timeSegs[i] = img;
         }
-        timeSub = NewText(timePanel, "", 15, TextAnchor.UpperLeft, PaleDim);
+        timeSub = NewText(timePanel, "", 16, TextAnchor.UpperLeft, PaleDim);
         Place(timeSub.rectTransform, new Vector2(0, 1), new Vector2(14, -90), new Vector2(296, 30));
     }
 
@@ -312,7 +312,7 @@ public partial class UIManager
         back.type = Image.Type.Sliced;
         back.pixelsPerUnitMultiplier = 2f;
         back.material = GlassMaterial();
-        back.color = new Color(0.03f, 0.03f, 0.035f, 0.72f);
+        back.color = new Color(0.03f, 0.03f, 0.035f, 0.85f); // 안개·밝은 바닥 위에서도 글자가 읽히게
         back.raycastTarget = false;
         var shade = NewRect("Shade", objectivePanel).gameObject.AddComponent<Image>();
         Stretch(shade.rectTransform);
@@ -350,7 +350,7 @@ public partial class UIManager
         dot.sprite = UIStyle.Dot;
         dot.color = new Color(0.85f, 0.12f, 0.1f);
         dot.raycastTarget = false;
-        objArea = NewText(area, "", 14, TextAnchor.MiddleLeft, Pale, FontSemiBold);
+        objArea = NewText(area, "", 16, TextAnchor.MiddleLeft, Pale, FontSemiBold);
         Stretch(objArea.rectTransform, 14, 0);
 
         // 할 일 줄 세 개: 마름모 + 제목 + 진행 수치 (자리는 UpdateObjectivePanel이 정한다)
@@ -362,7 +362,7 @@ public partial class UIManager
             mark.sprite = UIStyle.Diamond;
             mark.raycastTarget = false;
             objMarks[i] = mark;
-            var t = NewText(objectivePanel, "", 15, TextAnchor.MiddleLeft, Pale);
+            var t = NewText(objectivePanel, "", 16, TextAnchor.MiddleLeft, Pale); // 한글은 16px 이상 (가독성)
             Place(t.rectTransform, new Vector2(0, 1), new Vector2(40, -78), new Vector2(290, 22));
             t.rectTransform.pivot = new Vector2(0, 0.5f);
             t.horizontalOverflow = HorizontalWrapMode.Overflow;
@@ -374,7 +374,7 @@ public partial class UIManager
             objProgress[i] = p;
         }
         // 지금 할 일의 이유 (그 줄 바로 아래, 옅게)
-        objWhy = NewText(objectivePanel, "", 12, TextAnchor.UpperLeft, new Color(PaleDim.r, PaleDim.g, PaleDim.b, 0.85f));
+        objWhy = NewText(objectivePanel, "", 16, TextAnchor.UpperLeft, PaleDim); // 이유 줄: 12px·옅은 색은 720p에서 뭉개졌다
         Place(objWhy.rectTransform, new Vector2(0, 1), new Vector2(40, -100), new Vector2(344, 30));
     }
 
@@ -607,7 +607,7 @@ public partial class UIManager
             // 방공호: 며칠차인지와 발전기 전력. 큰 숫자는 영문 글꼴이라 '일차'는 머리글에 적는다.
             // 머리글은 짧게 둔다: 오른쪽 큰 숫자('10 / 100')가 왼쪽으로 122까지 오므로 '방공호 · 일차'(139.5에서 끝남)처럼 길면 끝 글자가 숫자에 가려진다
             float power = Mathf.Clamp(s.Power, 0, 100);
-            SetTimeTexts("home", "일차", $"{s.Turn} / {GameState.MaxTurns}", power <= 0 ? "전력 0% · 정전! 방폭문이 열렸다" : $"발전기 전력 {power:0}%");
+            SetTimeTexts("home", "일차", $"{s.Turn} / {GameState.MaxTurns}", power <= 0 ? "전력 0% · 정전! 방폭문이 열렸다" : $"발전기 전력 {power:0.#}%");
             timeLabel.color = PaleDim;
             timeValue.color = Pale;
             timeIcon.color = Accent;

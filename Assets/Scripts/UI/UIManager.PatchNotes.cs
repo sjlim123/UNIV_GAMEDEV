@@ -253,7 +253,7 @@ public partial class UIManager
             var c = badge == "현재" ? AddedColor : ChangedColor;
             var chip = Box(rt, "Badge", new Color(c.r, c.g, c.b, 0.16f), new Color(c.r, c.g, c.b, 0.6f));
             Place(chip, new Vector2(1, 0.5f), new Vector2(-14, 0), new Vector2(62, 28));
-            var bt = NewText(chip, badge, 15, TextAnchor.MiddleCenter, c, FontSemiBold);
+            var bt = NewText(chip, badge, 16, TextAnchor.MiddleCenter, c, FontSemiBold);
             Stretch(bt.rectTransform);
         }
     }

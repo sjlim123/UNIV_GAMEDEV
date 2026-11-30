@@ -52,7 +52,7 @@ public class ShelterExit : Interactable
                     var dest = choices[0];
                     var rec = s.Record(dest.Id, false);
                     bool spent = dest.Rewards != null && dest.BlurbSpent != null && rec != null && rec.clears >= dest.Rewards.Length - 1;
-                    ui.Line(c, dest.Name + $"   <size=18><color=#8a8270>제한시간 {Destinations.TimeLimit(dest) / 60:0}분 · {(spent ? dest.BlurbSpent : dest.Blurb)}</color></size>", 22, UIManager.Accent);
+                    ui.Line(c, dest.Name + $"   <size=18><color=#bdb8a8>제한시간 {Destinations.TimeLimit(dest) / 60:0}분 · {(spent ? dest.BlurbSpent : dest.Blurb)}</color></size>", 22, UIManager.Accent);
                     if (!string.IsNullOrEmpty(dest.Risk)) ui.Line(c, "    " + string.Format(dest.Risk, $"{Destinations.TimeLimit(dest) / 60:0}"), 18, UIManager.Danger);
                     InfoLines(ui, c, s, dest);
                     ui.Line(c, "");
@@ -72,7 +72,7 @@ public class ShelterExit : Interactable
                     bool fresh = dest != Destinations.City && (rec == null || rec.visits == 0);
                     bool spent = dest.Rewards != null && dest.BlurbSpent != null && rec != null && rec.clears >= dest.Rewards.Length - 1;
                     var row = ui.Row(c);
-                    ui.RowLabel(row, dest.Name + (fresh ? "  <size=16><color=#d8a523>새 목적지</color></size>" : "") + $"   <size=17><color=#8a8270>제한시간 {Destinations.TimeLimit(dest) / 60:0}분 · {(spent ? dest.BlurbSpent : dest.Blurb)}</color></size>");
+                    ui.RowLabel(row, dest.Name + (fresh ? "  <size=16><color=#d8a523>새 목적지</color></size>" : "") + $"   <size=17><color=#bdb8a8>제한시간 {Destinations.TimeLimit(dest) / 60:0}분 · {(spent ? dest.BlurbSpent : dest.Blurb)}</color></size>");
                     ui.RowButton(row, "출발한다", () => depart(dest), true, 150);
                     // 위험 안내의 {0}에는 그 목적지의 제한시간(분)을 넣는다 (Destinations.TimeLimit, 이름 줄의 분과 같다)
                     if (!string.IsNullOrEmpty(dest.Risk)) ui.Line(c, "    " + string.Format(dest.Risk, $"{Destinations.TimeLimit(dest) / 60:0}"), 18, UIManager.Danger);

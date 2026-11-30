@@ -26,7 +26,7 @@ public partial class Generator : Interactable
     float surge, fanSpeed, smokeAcc, sputterTimer, misfire, startBlend, gate = 1f;
     bool wasPowered;
 
-    public override string Prompt => $"발전기 (전력 {GameManager.Instance.State.Power:0}%) - 연료 넣기";
+    public override string Prompt => $"발전기 (전력 {GameManager.Instance.State.Power:0.#}%) - 연료 넣기";
     public override bool CanInteract => !pouring; // 붓는 동안은 다시 누를 수 없다 (Generator.Pour.cs)
 
     public Transform filler;           // 연료 주입구 구멍 (방공호 씬을 만들 때 채운다. 비어 있으면 예전 코드 발전기의 뚜껑 자리)
@@ -62,7 +62,7 @@ public partial class Generator : Interactable
         var gm = GameManager.Instance;
         var s = gm.State;
         s.Power = Mathf.Min(100, s.Power + GameBalance.Data.fuelPower);
-        gm.UI.ShowMessage($"연료를 부었다. 전력 {s.Power:0}%");
+        gm.UI.ShowMessage($"연료를 부었다. 전력 {s.Power:0.#}%");
         surge = 0.45f;
         // 철창 안 불티가 확 날리고 배기관에서 검은 연기가 뭉게뭉게 솟는다
         if (embers != null) embers.Emit(26);

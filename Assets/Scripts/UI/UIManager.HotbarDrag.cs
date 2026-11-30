@@ -25,7 +25,7 @@ public partial class UIManager
         // ('핫바'라는 머리글은 두지 않는다 — 칸 번호만으로 충분하다)
         if (!CompactItemCards)
         {
-            var tip = NewText(glass, "끌어다 칸에 놓기 · 칸 밖으로 끌면 빠짐 · Shift+클릭 = 빠른 장착·해제", 15, TextAnchor.MiddleRight, Dim);
+            var tip = NewText(glass, "끌어다 칸에 놓기 · 칸 밖으로 끌면 빠짐 · Shift+클릭 = 빠른 장착·해제", 16, TextAnchor.MiddleRight, Dim);
             Place(tip.rectTransform, new Vector2(0, 0), new Vector2(gridX + InvGridWidth - 420, 36 + InvBarSlot + 8), new Vector2(420, 28));
         }
         for (int i = 0; i < GameState.HotbarSlots; i++)
@@ -44,7 +44,7 @@ public partial class UIManager
             glow.raycastTarget = false;
             glow.enabled = false;
             invBarGlows.Add(glow);
-            var key = NewText(v.Rect, (i + 1).ToString(), 12, TextAnchor.UpperLeft, new Color(1, 1, 1, 0.5f), FontSemiBold);
+            var key = NewText(v.Rect, (i + 1).ToString(), 14, TextAnchor.UpperLeft, new Color(1, 1, 1, 0.5f), FontSemiBold);
             Stretch(key.rectTransform, 5, 2);
             invBarKeys.Add(key);
             var count = NewText(v.Rect, "", 14, TextAnchor.LowerRight, Text, FontSemiBold);

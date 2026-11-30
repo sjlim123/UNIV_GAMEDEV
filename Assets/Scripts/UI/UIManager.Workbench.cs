@@ -507,7 +507,7 @@ public partial class UIManager
         Place(name.rectTransform, new Vector2(0.5f, 1), new Vector2(0, -118), new Vector2(textW, 28));
         var count = NewText(card, $"{have} / {need}", 28, TextAnchor.MiddleCenter, lack ? Danger : Text, FontBold);
         Place(count.rectTransform, new Vector2(0.5f, 1), new Vector2(0, -148), new Vector2(textW, 36));
-        var split = NewText(card, worn ? "착용 중 · 벗어야 쓴다" : $"창고 {s.Storage.Count(id)}  ·  소지 {s.Carried.Count(id)}", 15, TextAnchor.MiddleCenter, worn ? Danger : Dim);
+        var split = NewText(card, worn ? "착용 중 · 벗어야 쓴다" : $"창고 {s.Storage.Count(id)}  ·  소지 {s.Carried.Count(id)}", 16, TextAnchor.MiddleCenter, worn ? Danger : Dim);
         Place(split.rectTransform, new Vector2(0.5f, 1), new Vector2(0, -186), new Vector2(textW, 22));
     }
 

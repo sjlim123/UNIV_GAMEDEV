@@ -403,7 +403,7 @@ public partial class UIManager
         if (has) tip = "두 번 누르면 해제";
         else if (spare != null) { tip = $"소지품에 {ItemDatabase.Name(spare)} 있음 · 두 번 누르면 장착"; tipColor = Accent; }
         else tip = InvObtainHint(slot);
-        var t = NewText(rt, tip, 15, TextAnchor.UpperLeft, tipColor);
+        var t = NewText(rt, tip, 16, TextAnchor.UpperLeft, tipColor);
         Place(t.rectTransform, new Vector2(0, 1), new Vector2(154, -106), new Vector2(214, 40));
     }
 
@@ -462,7 +462,7 @@ public partial class UIManager
         // 긴 이름(부싯돌과 라이터 등)은 한 줄에 들어가게 글자를 줄인다 (넘침을 허용하면 두 줄로 그림 위까지 올라온다)
         name.verticalOverflow = VerticalWrapMode.Truncate;
         name.resizeTextForBestFit = true;
-        name.resizeTextMinSize = 11;
+        name.resizeTextMinSize = 14;
         name.resizeTextMaxSize = 18;
         Place(name.rectTransform, new Vector2(0.5f, 1), new Vector2(0, -108), new Vector2(InvCellW - 8, 24));
         if (CompactItemCards) return;

@@ -82,7 +82,7 @@ public class StorageBox : Interactable
         ui.OpenPanel("창고", c =>
         {
             var top = ui.Row(c);
-            ui.RowLabel(top, $"소지품  <size=18><color=#8a8270>{s.Carried.Weight:0.0} / {s.CarryCapacity:0.0} kg</color></size>", UIManager.Accent);
+            ui.RowLabel(top, $"소지품  <size=18><color=#bdb8a8>{s.Carried.Weight:0.0} / {s.CarryCapacity:0.0} kg</color></size>", UIManager.Accent);
             ui.RowButton(top, "장비 빼고 모두 넣기", () =>
             {
                 foreach (var kv in s.Carried.Sorted())
@@ -114,7 +114,7 @@ public class StorageBox : Interactable
                 var def = ItemDatabase.Get(id);
                 var row = ui.Row(c);
                 ui.RowIcon(row, id);
-                ui.RowLabel(row, $"{UIManager.ColoredName(id)} x{kv.Value}   <size=18>{UIManager.RarityTag(def.Rarity)}  <color=#8a8270>{def.Description}  ·  개당 {def.Weight:0.0} kg</color></size>");
+                ui.RowLabel(row, $"{UIManager.ColoredName(id)} x{kv.Value}   <size=18>{UIManager.RarityTag(def.Rarity)}  <color=#bdb8a8>{def.Description}  ·  개당 {def.Weight:0.0} kg</color></size>");
                 if (def.IsConsumable)
                     ui.RowButton(row, "사용", () => { gm.UseItem(id, s.Storage); ui.RefreshPanel(); }, true, 80);
                 ui.RowButton(row, "꺼내기", () =>
