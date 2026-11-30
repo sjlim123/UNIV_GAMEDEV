@@ -70,7 +70,7 @@ public static class Footsteps
         }
         if (name.StartsWith("Debris") || name.StartsWith("Rubble") || name == "Chunk" || name == "Slab" || name.StartsWith("Gravel") || mat.StartsWith("M_AshPile") || mat.StartsWith("M_Scorch") || mat.StartsWith("M_Soot"))
             return Surface.Gravel;
-        if (name.StartsWith("Dirt") || name.StartsWith("Soil") || name.StartsWith("Sand") || name.StartsWith("Mud") || name.StartsWith("AshGround"))
+        if (name.StartsWith("Dirt") || name.StartsWith("Soil") || name.StartsWith("Sand") || name.StartsWith("Mud") || name.StartsWith("AshGround") || name.StartsWith("Mound")) // Mound: 폭탄 구덩이 흙 둔덕·해치 토루 (11-30)
             return Surface.Sand;
         if (mat.StartsWith("M_WetConcrete")) return Surface.Stone;
         if (name == "Floor" || mat.StartsWith("M_WoodPlanks")) return Surface.Interior;

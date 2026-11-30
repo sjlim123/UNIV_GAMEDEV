@@ -145,8 +145,9 @@ public static partial class GameSceneBuilder
             for (int s = 0; s < segments; s++)
             {
                 int a = rIdx * (segments + 1) + s, b = a + segments + 1;
-                tris.Add(a); tris.Add(b); tris.Add(a + 1);
-                tris.Add(a + 1); tris.Add(b); tris.Add(b + 1);
+                // 위에서 볼 때 시계 방향 (Unity의 앞면). 11-29 전에는 반대로 감겨 둔덕이 위에서 안 보이고 충돌체도 뚫렸다 (CraterMound가 예전 맵을 고친다)
+                tris.Add(a); tris.Add(a + 1); tris.Add(b);
+                tris.Add(a + 1); tris.Add(b + 1); tris.Add(b);
             }
         var m = new Mesh { name = key };
         m.SetVertices(verts);

@@ -610,7 +610,7 @@ public static partial class GameSceneBuilder
             for (int s = 0; s < segments; s++)
             {
                 int a = r * (segments + 1) + s, b = a + segments + 1;
-                tris.Add(a); tris.Add(b); tris.Add(a + 1); // 겉면이 앞면이 되는 감기 (KBowlMesh와 같음)
+                tris.Add(a); tris.Add(b); tris.Add(a + 1); // 겉면이 앞면이 되는 감기 (줄이 위로 쌓이는 옆면. 안→밖으로 펼친 KBowlMesh는 11-30부터 반대 순서)
                 tris.Add(a + 1); tris.Add(b); tris.Add(b + 1);
             }
         // 위 뚜껑
@@ -769,7 +769,7 @@ public static partial class GameSceneBuilder
                 }
                 for (int s = 0; s < sides; s++)
                 {
-                    int r0 = center + 1 + s, r1 = r0 + 1; // 위 뚜껑은 KBowlMesh와 같은 감기 (가운데, s, s+1), 아래는 반대
+                    int r0 = center + 1 + s, r1 = r0 + 1; // 위 뚜껑 (가운데, s, s+1), 아래는 반대. 주의(11-30 검토): 이 위 뚜껑은 아래를 보게 감겨 있다 (위에서 보면 뚫려 보임) — 고치려면 맵을 다시 만들어야 해서 아직 그대로
                     if (y > 0) { tris.Add(center); tris.Add(r0); tris.Add(r1); } else { tris.Add(center); tris.Add(r1); tris.Add(r0); }
                 }
             }
@@ -797,7 +797,7 @@ public static partial class GameSceneBuilder
             for (int s = 0; s < segs; s++)
             {
                 int a = r * (segs + 1) + s, b = a + segs + 1;
-                tris.Add(a); tris.Add(b); tris.Add(a + 1); // 겉면이 앞면이 되는 감기 (KBowlMesh와 같음)
+                tris.Add(a); tris.Add(b); tris.Add(a + 1); // 겉면이 앞면이 되는 감기 (줄이 위로 쌓이는 옆면. 안→밖으로 펼친 KBowlMesh는 11-30부터 반대 순서)
                 tris.Add(a + 1); tris.Add(b); tris.Add(b + 1);
             }
         var m = new Mesh { name = "KSphere" + segs + "x" + rings, hideFlags = HideFlags.HideAndDontSave };
