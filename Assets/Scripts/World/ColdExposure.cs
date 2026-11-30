@@ -1,0 +1,57 @@
+using UnityEngine;
+
+// 한파 날 체온 (2026-11-30, 날씨·추위 3단계, 수치는 임시): Weather가 한파일 때 날씨 오브젝트에 붙는다.
+// 지붕 없는 바깥에 있으면 체온이 줄고, 건물 안(머리 위에 무언가 있으면)에서는 다시 오른다.
+// 체온이 0이면 일정 간격으로 체력이 준다. 탐험마다 100에서 시작한다 (방공호는 따뜻하다). HUD 날씨 명판이 체온을 보여 준다
+public class ColdExposure : MonoBehaviour
+{
+    public static ColdExposure Instance { get; private set; }
+
+    public const float DrainPerSecond = 0.6f;   // 바깥: 약 2분 50초면 0
+    public const float RecoverPerSecond = 2f;   // 건물 안
+    public const float FreezeInterval = 3f, FreezeDamage = 3f; // 0일 때: 3초마다 체력 -3 (붉은 밤과 같은 세기)
+
+    public float Heat { get; private set; } = 100f;
+    public bool Indoors { get; private set; }
+    // 체온이 줄어드는 속도 배율 (방한 외투 등이 낮춘다. 4단계)
+    public static float DrainMul = 1f;
+
+    float freezeTimer, roofTimer;
+    bool warnedLow, warnedZero;
+
+    void Awake() => Instance = this;
+    void OnDestroy() { if (Instance == this) Instance = null; }
+
+    void Update()
+    {
+        var gm = GameManager.Instance;
+        var pc = PlayerController.Instance;
+        if (gm == null || pc == null || gm.IsGameOver || gm.IsTransitioning) return;
+        float dt = Time.deltaTime;
+
+        roofTimer -= dt;
+        if (roofTimer <= 0) { roofTimer = 0.25f; Indoors = HasRoof(pc.transform); }
+
+        if (Indoors) Heat = Mathf.Min(100f, Heat + RecoverPerSecond * dt);
+        else Heat = Mathf.Max(0f, Heat - DrainPerSecond * DrainMul * dt);
+
+        if (Heat > 60f) { warnedLow = false; warnedZero = false; }
+        if (!warnedLow && Heat <= 50f) { warnedLow = true; gm.UI.ShowMessage("몸이 식고 있다. 건물 안으로 들어가 몸을 녹이자.", 4f); }
+        if (Heat <= 0f)
+        {
+            if (!warnedZero) { warnedZero = true; gm.UI.ShowMessage("몸이 얼어붙는다! 체력이 계속 줄어든다.", 4f); }
+            freezeTimer += dt;
+            if (freezeTimer >= FreezeInterval) { freezeTimer = 0; gm.Damage(FreezeDamage, "추위를 끝내 버티지 못했다."); }
+        }
+        else freezeTimer = 0;
+    }
+
+    // 머리 위 25 m 안에 플레이어가 아닌 무언가(지붕·천장·윗층)가 있으면 실내로 본다
+    static bool HasRoof(Transform player)
+    {
+        var from = player.position + Vector3.up * 1.9f;
+        foreach (var h in Physics.RaycastAll(from, Vector3.up, 25f, ~0, QueryTriggerInteraction.Ignore))
+            if (!h.collider.transform.IsChildOf(player)) return true;
+        return false;
+    }
+}

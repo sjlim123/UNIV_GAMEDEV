@@ -18,7 +18,7 @@ public class PlayerInteractor : MonoBehaviour
             if (current != null && !current.CanInteract) current = null;
         }
 
-        gm.UI.SetPrompt(current != null ? $"[{KeyBindings.Label(GameAction.Interact)}] " + current.Prompt : "");
+        gm.UI.SetPrompt(current != null ? $"[{KeyBindings.Label(GameAction.Interact)}] " + current.Prompt : "", current != null ? current.Info : null);
         InteractOutline.Show(current);
         if (blocked || current == null || !KeyBindings.Pressed(GameAction.Interact)) return;
         current.Interact(this);

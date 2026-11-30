@@ -31,6 +31,8 @@ public class LootCache : Interactable
     // 뜯는 동안의 숫자는 20%씩만 오른다. 안내문은 글자가 바뀔 때마다 톡 튀어나오는 움직임(0.16초)을 처음부터 다시 하므로,
     // 1%씩 올리면 뜯는 내내 글자가 흐릿하게 떨린다
     public override string Prompt => prying ? $"{label} - 뜯는 중… {Mathf.FloorToInt(Mathf.Clamp01(pry / PrySeconds) * 5) * 20}%" : $"{label} - 뜯어 연다";
+    // 조준 설명 줄 (Tip이 켜져 있을 때 [F] 안내 아래에 흐리게)
+    public override string Info => IsOpen ? null : $"뜯는 데 {PrySeconds:0.#}초 · 뜯는 동안 쇳소리가 나고" + (AlarmOnOpen ? ", 열면 경보가 울린다" : "");
     public override bool CanInteract => !IsOpen;
 
     void Start()

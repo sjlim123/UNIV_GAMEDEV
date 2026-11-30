@@ -48,7 +48,7 @@ public static class Destinations
         Name = "삼일아파트 102동",
         Blurb = "폭격 맞은 동. 꼭대기 중계기함에 귀한 부품이 남아 있다.",
         BlurbSpent = "폭격 맞은 동. 중계기함은 거의 비었다. 자투리만 남았다.",
-        Risk = "! 층마다 놈들이 버티고 있다. {0}분이 빠듯하다.", // 숫자를 적어 두면 제한시간(GameBalance)을 고쳤을 때 출발 창의 윗줄과 어긋난다
+        Risk = "! 층마다 감염자들이 버티고 있다. {0}분이 빠듯하다.", // 숫자를 적어 두면 제한시간(GameBalance)을 고쳤을 때 출발 창의 윗줄과 어긋난다
         AreaLabel = "102동 수색",
         PauseLabel = "102동 수색 중",
         LoadingTitle = "삼일아파트 102동으로 가는 중",

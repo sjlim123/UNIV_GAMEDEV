@@ -13,6 +13,8 @@ public class StorageBox : Interactable
     bool busy, open;
 
     public override string Prompt => "창고 - 물건 정리";
+    // 조준 설명 줄 (Tip이 켜져 있을 때 [F] 안내 아래에 흐리게)
+    public override string Info => "탐험에 가져가지 않을 물건을 넣어 둔다";
     public override bool CanInteract => !busy && !open;
 
     public override void Interact(PlayerInteractor player)

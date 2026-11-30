@@ -23,6 +23,8 @@ public class TruckSite : Interactable
     float hintClock;
 
     public override string Prompt => GameManager.Instance.State.TruckComplete ? "트럭 - 탈출하기" : "트럭 정비소 - 재료 넣기";
+    // 조준 설명 줄 (Tip이 켜져 있을 때 [F] 안내 아래에 흐리게)
+    public override string Info => "트럭 재료를 넣으면 저장된다. 모두 모으면 트럭을 타고 탈출한다";
 
     public override void Interact(PlayerInteractor player) => GameManager.Instance.UI.OpenTruck(this);
 

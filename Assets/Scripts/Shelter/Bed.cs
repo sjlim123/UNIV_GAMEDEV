@@ -24,6 +24,8 @@ public class Bed : Interactable
     }
 
     public override string Prompt => ShelterInvasion.ZombiesInside ? "침대 - 감염자가 있어 쉴 수 없다" : "침대 - 휴식 (하루)";
+    // 조준 설명 줄 (Tip이 켜져 있을 때 [F] 안내 아래에 흐리게)
+    public override string Info => "자면 하루가 지나고 체력이 오른다";
 
     public override void Interact(PlayerInteractor player)
     {

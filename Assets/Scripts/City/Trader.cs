@@ -6,6 +6,8 @@ public class Trader : Interactable
     public Transform head;
 
     public override string Prompt => "잡상인 - 거래하기";
+    // 조준 설명 줄 (Tip이 켜져 있을 때 [F] 안내 아래에 흐리게)
+    public override string Info => "재료를 주고 먹을 것·물·배터리·구급상자 등으로 바꾼다";
 
     public override void Interact(PlayerInteractor player)
     {

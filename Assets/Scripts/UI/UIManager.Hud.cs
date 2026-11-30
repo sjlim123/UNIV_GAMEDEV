@@ -254,6 +254,7 @@ public partial class UIManager
     Image weatherIcon;
     UnityEngine.UI.Text weatherLabel;
     WeatherKind weatherShown = (WeatherKind)(-1);
+    UnityEngine.UI.Text weatherHeat;
 
     void BuildWeatherPanel(Transform h)
     {
@@ -273,6 +274,10 @@ public partial class UIManager
         weatherIcon.raycastTarget = false;
         weatherLabel = NewText(weatherPanel, "", 22, TextAnchor.MiddleLeft, Pale, FontTitle);
         Place(weatherLabel.rectTransform, new Vector2(0, 0.5f), new Vector2(60, 0), new Vector2(104, 30));
+        // 한파 날 체온 줄 (날씨 이름 아래)
+        weatherHeat = NewText(weatherPanel, "", 16, TextAnchor.MiddleLeft, PaleDim, FontSemiBold);
+        Place(weatherHeat.rectTransform, new Vector2(0, 0.5f), new Vector2(60, -13), new Vector2(110, 20));
+        weatherHeat.gameObject.SetActive(false);
         weatherPanel.gameObject.SetActive(false);
     }
 
@@ -282,9 +287,21 @@ public partial class UIManager
         if (weatherPanel.gameObject.activeSelf != show) weatherPanel.gameObject.SetActive(show);
         if (!show) return;
         var k = Weather.Current;
+        var cold = ColdExposure.Instance;
+        bool showHeat = cold != null;
+        if (weatherHeat.gameObject.activeSelf != showHeat)
+        {
+            weatherHeat.gameObject.SetActive(showHeat);
+            weatherLabel.rectTransform.anchoredPosition = new Vector2(60, showHeat ? 9 : 0);
+        }
+        if (showHeat)
+        {
+            weatherHeat.text = $"체온 {Mathf.CeilToInt(cold.Heat)}%" + (cold.Indoors ? " · 실내" : "");
+            weatherHeat.color = cold.Heat <= 0 ? Alert : cold.Heat <= 30 ? Color.Lerp(Alert, PaleDim, 0.4f) : PaleDim;
+        }
         if (k == weatherShown) return;
         weatherShown = k;
-        weatherIcon.sprite = HudIcons.Shaded(k == WeatherKind.Fog ? "fog" : k == WeatherKind.Rain ? "rain" : "sun");
+        weatherIcon.sprite = HudIcons.Shaded(k == WeatherKind.Fog ? "fog" : k == WeatherKind.Rain || k == WeatherKind.Snow ? "rain" : "sun"); // 한파 전용 그림은 아직 없다 (비 그림)
         weatherLabel.text = Weather.Name(k);
     }
 
@@ -607,6 +624,7 @@ public partial class UIManager
             // 방공호: 며칠차인지와 발전기 전력. 큰 숫자는 영문 글꼴이라 '일차'는 머리글에 적는다.
             // 머리글은 짧게 둔다: 오른쪽 큰 숫자('10 / 100')가 왼쪽으로 122까지 오므로 '방공호 · 일차'(139.5에서 끝남)처럼 길면 끝 글자가 숫자에 가려진다
             float power = Mathf.Clamp(s.Power, 0, 100);
+            if (power > 0 && power < 25) Tutorial.Hint(Tutorial.HintPower, "전력이 25% 아래로 떨어졌다. 발전기에 연료통을 넣자."); // 한 번만 (Tip 스위치를 따른다)
             SetTimeTexts("home", "일차", $"{s.Turn} / {GameState.MaxTurns}", power <= 0 ? "전력 0% · 정전! 방폭문이 열렸다" : $"발전기 전력 {power:0.#}%");
             timeLabel.color = PaleDim;
             timeValue.color = Pale;

@@ -175,7 +175,7 @@ public partial class UIManager : MonoBehaviour
         "시간이 다 되기 전에 출구로 돌아올 것.",
         "짐이 들 수 있는 무게의 80%를 넘으면 걸음이 느려진다.",
         "길바닥에는 돌뿐이다. 쓸 만한 건 건물 안에 있다.",
-        "달리면 소리가 커진다. 놈들은 소리를 듣는다.",
+        "달리면 소리가 커진다. 감염자들은 소리를 듣는다.",
         "손전등 배터리는 생각보다 빨리 닳는다.",
         "발전기 전력이 0이 되면 방폭문이 열린다.",
         "앉으면 판자로 막힌 낮은 틈을 지나갈 수 있다.",
@@ -380,6 +380,19 @@ public partial class UIManager : MonoBehaviour
         promptText = NewText(promptBox, "", 23, TextAnchor.MiddleLeft, Text);
         Stretch(promptText.rectTransform, 28, 0);
         promptText.horizontalOverflow = HorizontalWrapMode.Overflow;
+        // 띠의 윗변을 고정해 두고 설명 줄이 붙으면 아래로만 늘린다 (가운데 -95, 높이 46 → 윗변 -72)
+        promptBox.pivot = new Vector2(0.5f, 1f);
+        promptBox.anchoredPosition = new Vector2(0, -72);
+        var pr = promptText.rectTransform;
+        pr.anchorMin = new Vector2(0, 1); pr.anchorMax = new Vector2(1, 1); pr.pivot = new Vector2(0.5f, 1);
+        pr.offsetMin = new Vector2(28, -PromptH); pr.offsetMax = new Vector2(-28, 0);
+        // 조준 설명 줄: Tip이 켜져 있을 때만 [F] 안내 아래에 흐리게 한 문장 (Interactable.Info)
+        promptInfo = NewText(promptBox, "", 18, TextAnchor.MiddleLeft, Dim);
+        var ir = promptInfo.rectTransform;
+        ir.anchorMin = new Vector2(0, 1); ir.anchorMax = new Vector2(1, 1); ir.pivot = new Vector2(0.5f, 1);
+        ir.offsetMin = new Vector2(28, -PromptH - PromptInfoH + 6); ir.offsetMax = new Vector2(-28, -PromptH + 6);
+        promptInfo.horizontalOverflow = HorizontalWrapMode.Overflow;
+        promptInfo.gameObject.SetActive(false);
         promptBox.gameObject.SetActive(false);
 
         // 알림 띠: 글 길이에 맞게 줄어든다 (FitToast)
@@ -878,17 +891,27 @@ public partial class UIManager : MonoBehaviour
     // 띠 너비는 실제 글이 아니라 '숫자를 가장 넓은 숫자로 바꾸고, 글 끝의 N%는 세 자리로 채운 글'로 잰다 (PromptWidth). 그래서 '녹이는 중… 0%'부터
     // '100%'까지 띠 너비가 첫 프레임부터 같고, 글은 왼쪽 정렬이라 숫자만 제자리에서 바뀐다 (프리텐다드 숫자는 폭이 제각각이다).
     // 발전기 '(전력 60%) - 연료 넣기'처럼 %가 글 가운데 있는 글은 보는 동안 세어 올라가지 않으므로 세 자리를 잡지 않는다 (2026-11-20, 글이 띠 가운데에 오게)
-    public void SetPrompt(string text)
+    const float PromptH = 46, PromptInfoH = 30;
+    UnityEngine.UI.Text promptInfo;
+
+    public void SetPrompt(string text, string info = null)
     {
         if (string.IsNullOrEmpty(text))
         {
             promptBox.gameObject.SetActive(false);
             return;
         }
-        if (text == promptShown && promptBox.gameObject.activeSelf) return;
-        promptShown = text;
+        if (!GameSettings.Tips) info = null; // 설명 줄도 안내라서 Tip 스위치를 따른다
+        string key = text + "|" + info;
+        if (key == promptShown && promptBox.gameObject.activeSelf) return;
+        promptShown = key;
         promptText.text = text;
-        promptBox.sizeDelta = new Vector2(PromptWidth(text) + 56, 46);
+        bool hasInfo = !string.IsNullOrEmpty(info);
+        promptInfo.text = hasInfo ? info : "";
+        promptInfo.gameObject.SetActive(hasInfo);
+        float w = PromptWidth(text);
+        if (hasInfo) w = Mathf.Max(w, promptInfo.preferredWidth);
+        promptBox.sizeDelta = new Vector2(w + 56, hasInfo ? PromptH + PromptInfoH : PromptH);
         promptBox.gameObject.SetActive(true);
     }
 

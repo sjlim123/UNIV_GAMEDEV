@@ -68,9 +68,9 @@ public partial class UIManager
             AddJournalLine("  써 버린 것:  " + string.Join(", ", parts), 20, InkFaded, Font, 2, 0.3f);
         }
 
-        // 만난 놈들·몸 상태
+        // 만난 감염자들·몸 상태
         AddJournalLine("", 10, Ink, Font, 4, 0);
-        AddJournalLine("놈들", 27, Ink, FontSemiBold, 8, 0.5f);
+        AddJournalLine("감염자들", 27, Ink, FontSemiBold, 8, 0.5f);
         if (r.ZombiesKilled + r.DogsKilled == 0) AddJournalLine("  싸우지 않고 숨어 다녔다.", 23, InkFaded, Font, 4, -0.3f);
         else
         {
@@ -88,7 +88,7 @@ public partial class UIManager
         if (r.RedNight) closing = "다시는 이렇게 늦지 말자. 밖은 시간이 갈수록 위험해진다.";
         else if (r.HealthAfter < 30) closing = "죽을 뻔했다. 상처부터 돌보자.";
         else if (r.Gained.Count == 0) closing = "내일은 더 멀리 가 봐야겠다.";
-        else if (r.ZombiesKilled + r.DogsKilled >= 5) closing = "놈들이 점점 늘어난다. 무기를 손봐 두자.";
+        else if (r.ZombiesKilled + r.DogsKilled >= 5) closing = "감염자들이 점점 늘어난다. 무기를 손봐 두자.";
         else closing = "오늘도 살아서 돌아왔다. 창고에 물건을 정리하자.";
         AddJournalLine(closing, 24, Ink, Font, 6, -0.8f);
         AddJournalLine($"({r.Turn}일차 / {GameState.MaxTurns}일  ·  이번 탐색에 {r.TurnsSpent}일)", 18, InkFaded, Font, 0, 0.2f);

@@ -1,6 +1,6 @@
 using UnityEngine;
 
-public enum WeatherKind { Clear, Fog, Rain }
+public enum WeatherKind { Clear, Fog, Rain, Snow } // Snow = 한파 (35일차부터, 2026-11-30)
 
 // 도시 날씨: 탐험마다 맑음·안개·비 중 하나를 고른다 (CityDirector.Start가 Weather.Begin을 부른다).
 // 안개 농도·햇빛·하늘색을 바꾸고, 비와 안개 덩어리 입자를 플레이어 둘레에 띄운다 (카메라를 따라다닌다).
@@ -11,7 +11,28 @@ public class Weather : MonoBehaviour
     public static Weather Instance { get; private set; }
     public static WeatherKind Current { get; private set; } = WeatherKind.Clear;
 
-    public static string Name(WeatherKind k) => k == WeatherKind.Fog ? "안개" : k == WeatherKind.Rain ? "비" : "맑음";
+    public static string Name(WeatherKind k) => k == WeatherKind.Fog ? "안개" : k == WeatherKind.Rain ? "비" : k == WeatherKind.Snow ? "한파" : "맑음";
+    public const int SnowFromDay = 35; // 한파가 섞이기 시작하는 날 (사용자 11-30)
+
+    // 날씨가 바꾸는 게임 규칙 (2026-11-30, 임시 수치): 비는 빗소리에 발소리가 묻혀 감염자가 덜 듣고, 안개는 감염자도 덜 본다
+    public const float RainHearing = 0.7f, FogSight = 0.73f; // 안개 날 감염자 시야 11 m → 약 8 m
+    public static float HearingMul => Instance != null && Current == WeatherKind.Rain ? RainHearing : 1f;
+    public static float SightMul => Instance != null && Current == WeatherKind.Fog ? FogSight : 1f;
+    public static string Rule(WeatherKind k) =>
+        k == WeatherKind.Rain ? "빗소리에 발소리가 묻혀 감염자들이 덜 듣는다" :
+        k == WeatherKind.Fog ? "앞이 잘 안 보이지만 감염자들도 덜 본다" :
+        k == WeatherKind.Snow ? "눈보라가 친다. 바깥에 오래 있으면 몸이 언다" : "평소와 같다";
+
+    // 그날의 날씨: 저장마다 정한 씨앗과 날짜로 정한다 (출발 창 예보와 도착한 도시가 늘 같다). 맑음 40% · 안개 30% · 비 30%
+    public static WeatherKind ForDay(int day, int seed)
+    {
+        uint h = (uint)(day * 73856093) ^ (uint)(seed * 19349663) ^ 0x9E3779B9u;
+        h ^= h >> 16; h *= 0x7feb352d; h ^= h >> 15; h *= 0x846ca68b; h ^= h >> 16;
+        float roll = (h % 10000) / 10000f;
+        if (day >= SnowFromDay) // 35일차부터: 맑음 30% · 안개 22% · 비 20% · 한파 28%
+            return roll < 0.3f ? WeatherKind.Clear : roll < 0.52f ? WeatherKind.Fog : roll < 0.72f ? WeatherKind.Rain : WeatherKind.Snow;
+        return roll < 0.4f ? WeatherKind.Clear : roll < 0.7f ? WeatherKind.Fog : WeatherKind.Rain;
+    }
 
     ParticleSystem rain, fog;
     AudioSource rainSound;
@@ -41,8 +62,9 @@ public class Weather : MonoBehaviour
         if (forced.HasValue) { Current = forced.Value; forced = null; }
         else
         {
-            float roll = Random.value;
-            Current = roll < 0.4f ? WeatherKind.Clear : roll < 0.7f ? WeatherKind.Fog : WeatherKind.Rain;
+            var st = GameManager.Instance != null ? GameManager.Instance.State : null;
+            if (st != null) Current = ForDay(st.Turn, st.WeatherSeed); // 출발 창에 예보한 그날의 날씨
+            else { float roll = Random.value; Current = roll < 0.4f ? WeatherKind.Clear : roll < 0.7f ? WeatherKind.Fog : WeatherKind.Rain; }
         }
         Apply();
     }
@@ -115,6 +137,16 @@ public class Weather : MonoBehaviour
                 AudioCategory.Tag(rainSound, SoundCategory.Ambient);
                 rainSound.Play();
                 break;
+            case WeatherKind.Snow:
+                // 한파: 희푸른 안개, 차갑고 흐린 빛, 바람에 날리는 눈송이
+                RenderSettings.fogDensity *= 1.4f;
+                RenderSettings.fogColor = Color.Lerp(RenderSettings.fogColor, new Color(0.42f, 0.46f, 0.55f), 0.5f); // 밤이라 너무 밝지 않게
+                RenderSettings.ambientLight = RenderSettings.ambientLight * 0.9f + new Color(0.03f, 0.04f, 0.06f);
+                sun = 0.6f;
+                sunTint = new Color(0.82f, 0.9f, 1.05f);
+                rain = MakeSnow();
+                gameObject.AddComponent<ColdExposure>(); // 한파 날 체온 (3단계)
+                break;
         }
         foreach (var l in suns)
             if (l != null) { l.intensity *= sun; l.color *= sunTint; }
@@ -153,6 +185,45 @@ public class Weather : MonoBehaviour
         r.velocityScale = 0.045f;
         r.lengthScale = 1f;
         r.sharedMaterial = Resources.Load<Material>("Effects/M_WeatherRain");
+        r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        ps.Play();
+        return ps;
+    }
+
+    // 눈송이: 천천히 내리며 바람에 옆으로 날린다 (비 입자와 같은 상자에서 뿜는다)
+    ParticleSystem MakeSnow()
+    {
+        var go = new GameObject("Snow");
+        go.transform.SetParent(transform, false);
+        go.transform.localRotation = Quaternion.Euler(90, 0, 0);
+        var ps = go.AddComponent<ParticleSystem>();
+        ps.Stop();
+        var main = ps.main;
+        main.startLifetime = 9f;
+        main.startSpeed = new ParticleSystem.MinMaxCurve(1.2f, 2.2f);
+        main.startSize = new ParticleSystem.MinMaxCurve(0.05f, 0.1f);
+        main.startColor = new Color(0.9f, 0.94f, 1f, 0.9f);
+        main.simulationSpace = ParticleSystemSimulationSpace.World;
+        main.maxParticles = 6000;
+        main.prewarm = true;
+        var emission = ps.emission;
+        emission.rateOverTime = 1100f;
+        var shape = ps.shape;
+        shape.shapeType = ParticleSystemShapeType.Box;
+        shape.scale = new Vector3(34f, 34f, 0.1f);
+        var vel = ps.velocityOverLifetime;
+        vel.enabled = true;
+        vel.space = ParticleSystemSimulationSpace.World;
+        vel.x = new ParticleSystem.MinMaxCurve(1.2f, 2.6f);
+        vel.y = new ParticleSystem.MinMaxCurve(0f, 0f);
+        vel.z = new ParticleSystem.MinMaxCurve(-0.4f, 0.4f);
+        var noise = ps.noise;
+        noise.enabled = true;
+        noise.strength = 0.6f;
+        noise.frequency = 0.35f;
+        var r = go.GetComponent<ParticleSystemRenderer>();
+        r.renderMode = ParticleSystemRenderMode.Billboard;
+        r.sharedMaterial = Resources.Load<Material>("Effects/M_VfxSpark"); // 밤에도 눈송이가 보이게 밝은 입자 재질
         r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         ps.Play();
         return ps;

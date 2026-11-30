@@ -27,6 +27,8 @@ public partial class Generator : Interactable
     bool wasPowered;
 
     public override string Prompt => $"발전기 (전력 {GameManager.Instance.State.Power:0.#}%) - 연료 넣기";
+    // 조준 설명 줄 (Tip이 켜져 있을 때 [F] 안내 아래에 흐리게)
+    public override string Info => $"연료통 1개 = 전력 +{GameBalance.Data.fuelPower:0}%. 0%가 되면 방폭문이 열린다";
     public override bool CanInteract => !pouring; // 붓는 동안은 다시 누를 수 없다 (Generator.Pour.cs)
 
     public Transform filler;           // 연료 주입구 구멍 (방공호 씬을 만들 때 채운다. 비어 있으면 예전 코드 발전기의 뚜껑 자리)

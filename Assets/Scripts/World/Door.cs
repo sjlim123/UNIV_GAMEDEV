@@ -20,6 +20,8 @@ public class Door : Interactable
     public bool IsOpen => Mathf.Abs(targetAngle) > 1f;
 
     public override string Prompt => IsOpen ? "문 닫기" : "문 열기";
+    // 조준 설명 줄 (Tip이 켜져 있을 때 [F] 안내 아래에 흐리게)
+    public override string Info => "닫으면 감염자의 길을 막는다 · 여닫으면 소리가 난다";
 
     void Awake()
     {

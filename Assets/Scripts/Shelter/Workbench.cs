@@ -8,6 +8,8 @@ public class Workbench : Interactable
     public static Workbench Instance { get; private set; }
 
     public override string Prompt => "제작대 - 조합하기";
+    // 조준 설명 줄 (Tip이 켜져 있을 때 [F] 안내 아래에 흐리게)
+    public override string Info => "재료로 도구·무기·가방·트럭 부품을 만든다";
 
     public override void Interact(PlayerInteractor player) => GameManager.Instance.UI.OpenWorkbench(transform);
 

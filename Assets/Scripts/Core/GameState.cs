@@ -40,6 +40,58 @@ public class GameState
     public int TutorialStep, TutorialCount, HintsSeen;
     // 새총에 메겨 둔 돌로 더 쏠 수 있는 발 수 (0이면 다음에 쏠 때 돌 1개를 메긴다)
     public int SlingShots;
+    public int WeatherSeed; // 날짜별 날씨를 정하는 씨앗 (새 게임마다 무작위, 옛 저장은 0)
+    // 무기 부착물: 무기 종류(id)마다 칸별로 끼운 것. 같은 종류의 무기는 부착물을 함께 쓴다 (2026-11-30)
+    public readonly List<WeaponMod> Mods = new List<WeaponMod>();
+
+    public string ModOn(string weaponId, string slot)
+    {
+        foreach (var m in Mods) if (m.weapon == weaponId && m.slot == slot) return m.item;
+        return null;
+    }
+
+    // 소지품의 부착물을 무기에 끼운다. 같은 칸에 있던 것은 소지품으로 돌아온다
+    public bool AttachMod(string weaponId, string modId)
+    {
+        var w = ItemDatabase.Get(weaponId); var mod = ItemDatabase.Get(modId);
+        if (!ItemDatabase.Fits(mod, w) || Carried.Count(modId) <= 0 || Carried.Count(weaponId) + Storage.Count(weaponId) <= 0) return false;
+        Carried.Remove(modId, 1);
+        string old = ModOn(weaponId, mod.ModSlot);
+        Mods.RemoveAll(m => m.weapon == weaponId && m.slot == mod.ModSlot);
+        Mods.Add(new WeaponMod { weapon = weaponId, slot = mod.ModSlot, item = modId });
+        if (old != null) Carried.Add(old);
+        return true;
+    }
+
+    // 무기에서 부착물을 빼서 소지품에 넣는다 (들 수 없으면 그대로 둔다)
+    public bool DetachMod(string weaponId, string slot)
+    {
+        string old = ModOn(weaponId, slot);
+        if (old == null || !CanCarry(old)) return false;
+        Mods.RemoveAll(m => m.weapon == weaponId && m.slot == slot);
+        Carried.Add(old);
+        return true;
+    }
+
+    // 부착물을 더한 무기 수치
+    public float WeaponDamage(ItemDef w)
+    {
+        float d = w.Damage;
+        foreach (var slot in ItemDatabase.ModSlotsFor(w)) { var m = ModOn(w.Id, slot); if (m != null) d += ItemDatabase.Get(m).ModDamage; }
+        return d;
+    }
+    public float WeaponDelay(ItemDef w)
+    {
+        float cut = 0;
+        foreach (var slot in ItemDatabase.ModSlotsFor(w)) { var m = ModOn(w.Id, slot); if (m != null) cut += ItemDatabase.Get(m).ModDelayCut; }
+        return w.AttackDelay * Mathf.Clamp01(1 - cut);
+    }
+    public int ShotsPerStone(ItemDef sling)
+    {
+        int n = ItemDatabase.ShotsPerStone;
+        if (sling != null) foreach (var slot in ItemDatabase.ModSlotsFor(sling)) { var m = ModOn(sling.Id, slot); if (m != null) n += ItemDatabase.Get(m).ModShots; }
+        return n;
+    }
 
     // ---------- 핫바 ----------
     // 핫바 1~8번 칸에 놓은 아이템 id (비면 null). 새로 주운 아이템은 빈 칸에 저절로 들어가고,
@@ -206,6 +258,7 @@ public class GameState
     GameState(bool startingKit)
     {
         var b = GameBalance.Data;
+        if (startingKit) WeatherSeed = Random.Range(1, int.MaxValue); // 새 게임마다 날씨 순서가 다르다
         Health = b.startHealth;
         Hunger = b.startHunger;
         Thirst = b.startThirst;
@@ -245,6 +298,7 @@ public class GameState
             tutorialCount = TutorialCount,
             hintsSeen = HintsSeen,
             slingShots = SlingShots,
+            weatherSeed = WeatherSeed,
             savedAt = System.DateTime.Now.ToString("yyyy-MM-dd HH:mm"),
             gameVersion = UnityEngine.Application.version,
         };
@@ -252,6 +306,7 @@ public class GameState
         foreach (var kv in Storage.Sorted()) d.storage.Add(new ItemCount { id = kv.Key, count = kv.Value });
         foreach (var kv in Truck.Sorted()) d.truck.Add(new ItemCount { id = kv.Key, count = kv.Value });
         foreach (var id in Hotbar) d.hotbar.Add(id ?? "");
+        foreach (var m in Mods) d.mods.Add(new WeaponMod { weapon = m.weapon, slot = m.slot, item = m.item });
         foreach (var r in DestinationLog) d.destinations.Add(new DestinationRecord { id = r.id, visits = r.visits, clears = r.clears, announced = r.announced, lastBoss = r.lastBoss });
         return d;
     }
@@ -275,6 +330,7 @@ public class GameState
             TutorialCount = d.tutorialCount,
             HintsSeen = d.hintsSeen,
             SlingShots = d.slingShots,
+            WeatherSeed = d.weatherSeed,
         };
         // 이름이 바뀐 예전 아이템은 지금 아이템으로 바꾸고, 없어진 아이템은 건너뛴다
         bool legacy = d.saveFormat < 3;
@@ -299,6 +355,11 @@ public class GameState
             foreach (var r in d.destinations)
                 if (r != null && !string.IsNullOrEmpty(r.id) && s.Record(r.id, false) == null)
                     s.DestinationLog.Add(new DestinationRecord { id = r.id, visits = r.visits, clears = r.clears, announced = r.announced, lastBoss = r.lastBoss });
+        // 무기 부착물 (예전 저장에는 없다)
+        if (d.mods != null)
+            foreach (var m in d.mods)
+                if (m != null && ItemDatabase.Items.ContainsKey(m.weapon ?? "") && ItemDatabase.Fits(ItemDatabase.Get(m.item), ItemDatabase.Get(m.weapon)) && s.ModOn(m.weapon, m.slot) == null)
+                    s.Mods.Add(new WeaponMod { weapon = m.weapon, slot = m.slot, item = m.item });
         if (s.Carried.Count("flashlight") == 0) s.FlashlightOut = false;
         s.SyncHotbar();
         return s;
@@ -332,6 +393,12 @@ public class ItemCount
 
 // 탐험 목적지 한 곳의 기록 (저장 파일에 그대로 들어간다)
 [System.Serializable]
+public class WeaponMod
+{
+    public string weapon, slot, item;
+}
+
+[System.Serializable]
 public class DestinationRecord
 {
     public string id;
@@ -361,5 +428,7 @@ public class SaveData
     public List<ItemCount> carried = new List<ItemCount>();
     public List<ItemCount> storage = new List<ItemCount>();
     public List<DestinationRecord> destinations = new List<DestinationRecord>(); // 탐험 목적지 기록 (옛 저장에는 없다: 빈 목록으로 읽힌다)
+    public List<WeaponMod> mods = new List<WeaponMod>(); // 무기 부착물 (2026-11-30, 옛 저장에는 없다)
+    public int weatherSeed; // 날짜별 날씨 씨앗 (2026-11-30, 옛 저장에는 없다 = 0)
     public List<string> hotbar = new List<string>(); // 핫바 1~8번 칸 아이템 id ("" = 빈 칸)
 }

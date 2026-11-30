@@ -496,6 +496,10 @@ public partial class UIManager
             ? $"{bar + 1}번 칸" + (held ? "   ·   손에 들고 있다" : "") + (GameSettings.Tips ? "   ·   칸 Shift+클릭 = 빼기" : "")
             : GameSettings.Tips ? "없음 · 끌어다 놓기 / Shift+클릭" : "없음", bar >= 0 ? Text : Dim);
 
+        // 무기: 부착물 칸 (칸마다 끼운 것, 빼기 단추). 부착물: 끼울 수 있는 무기와 끼우기 단추 (2026-11-30)
+        if (def.IsWeapon) ModRows(s, def, ref y);
+        if (def.IsMod) ModTargets(s, def, ref y); // 끼우기 단추가 위(사용·장착 자리)에 온다, 버리기는 그대로
+
         // 위: 사용 / 장착 (장비 칸에 다른 것이 있으면 바꿔 낀다)
         if (def.IsConsumable)
             DetailButton("사용", () => UseInventoryItem(id), true, true, new Vector2(0, 0), new Vector2(0, 62), new Vector2(360, 60));
@@ -514,6 +518,63 @@ public partial class UIManager
             DetailButton($"모두 버리기 ({count})", () => DropInventoryItem(id, count), canDrop, false, new Vector2(1, 0), Vector2.zero, new Vector2(174, 52));
         }
         else DetailButton("버리기", () => DropInventoryItem(id, 1), canDrop, false, new Vector2(0, 0), Vector2.zero, new Vector2(360, 52));
+    }
+
+    // 무기 상세의 부착물 칸: '손잡이  천 감개 (간격 -10%)  [빼기]' / '머리  비어 있음'
+    void ModRows(GameState s, ItemDef weapon, ref float y)
+    {
+        foreach (var slot in ItemDatabase.ModSlotsFor(weapon))
+        {
+            string mod = s.ModOn(weapon.Id, slot);
+            float rowY = y;
+            DetailRow(ref y, ItemDatabase.ModSlotName(slot), mod != null ? $"{ColoredName(mod)}  ({ModEffect(ItemDatabase.Get(mod))})" : "비어 있음 · 제작대에서 만든다", mod != null ? Text : Dim);
+            if (mod != null)
+            {
+                string sl = slot;
+                DetailButton("빼기", () =>
+                {
+                    if (!GameManager.Instance.State.DetachMod(weapon.Id, sl)) ShowMessage("너무 무겁다. 소지품을 비우고 빼자.");
+                    RefreshInventory();
+                }, true, false, new Vector2(1, 1), new Vector2(0, rowY + 1), new Vector2(64, 28));
+            }
+        }
+    }
+
+    // 부착물 상세: 끼울 수 있는 무기 줄 + 가진 무기마다 '○○에 끼우기' 단추 (최대 두 개)
+    void ModTargets(GameState s, ItemDef mod, ref float y)
+    {
+        DetailRow(ref y, "효과", ModEffect(mod), AddedColor);
+        var targets = new List<string>();
+        foreach (var kv in s.Carried.Sorted())
+        {
+            var w = ItemDatabase.Get(kv.Key);
+            if (ItemDatabase.Fits(mod, w)) targets.Add(w.Id);
+        }
+        DetailRow(ref y, "끼우는 곳", (mod.ModSlot == "band" || mod.ModSlot == "pouch" ? "새총" : "근접 무기") + " · " + ItemDatabase.ModSlotName(mod.ModSlot) + " 칸", Text);
+        if (targets.Count == 0)
+        {
+            DetailNote("소지품에 끼울 무기가 없다", Dim, 80);
+            return;
+        }
+        int n = Mathf.Min(2, targets.Count);
+        for (int i = 0; i < n; i++)
+        {
+            string w = targets[i];
+            string old = s.ModOn(w, mod.ModSlot);
+            DetailButton($"{ItemDatabase.Name(w)}에 {(old != null ? "바꿔 " : "")}끼우기", () =>
+            {
+                GameManager.Instance.State.AttachMod(w, mod.Id);
+                RefreshInventory();
+            }, true, true, new Vector2(i == 0 ? 0 : 1, 0), new Vector2(0, 62), new Vector2(n == 1 ? 360 : 176, 60));
+        }
+    }
+
+    static string ModEffect(ItemDef mod)
+    {
+        if (mod.ModDamage > 0) return $"공격력 +{mod.ModDamage:0}";
+        if (mod.ModDelayCut > 0) return $"공격 간격 -{mod.ModDelayCut * 100:0}%";
+        if (mod.ModShots > 0) return $"돌 1개 = +{mod.ModShots}발";
+        return "";
     }
 
     // 장비 칸 상세: 장착한 것(효과·해제·벗어서 버리기) 또는 빈 칸(얻는 법·소지품의 장비 장착)

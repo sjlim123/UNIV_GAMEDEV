@@ -26,6 +26,8 @@ public class BlastDoor : Interactable
     public bool IsClosed => target <= 0f && amount <= 0f;
 
     public override string Prompt => "방폭문 - 굳게 잠겨 있다";
+    // 조준 설명 줄 (Tip이 켜져 있을 때 [F] 안내 아래에 흐리게)
+    public override string Info => "전력이 있는 동안 닫혀 있다. 전력이 0%가 되면 열려 감염자들이 들어온다";
     public override bool CanInteract => IsClosed;
 
     public override void Interact(PlayerInteractor player)

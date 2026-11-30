@@ -3,6 +3,8 @@ using UnityEngine;
 public class ShelterExit : Interactable
 {
     public override string Prompt => ShelterInvasion.ZombiesInside ? "출입구 - 감염자를 먼저 처치해야 한다" : "출입구 - 탐험 출발 (하루)";
+    // 조준 설명 줄 (Tip이 켜져 있을 때 [F] 안내 아래에 흐리게)
+    public override string Info => "나가는 데 하루, 돌아오는 데 하루가 지난다";
 
     static bool HasWeapon(GameState s)
     {
@@ -21,13 +23,13 @@ public class ShelterExit : Interactable
         ui.OpenPanel("탐험 출발", c =>
         {
             ui.Line(c, $"지금은 {s.Turn}일차 / {GameState.MaxTurns}일. 나가는 데 하루, 돌아오는 데 하루가 지난다.");
-            ui.Line(c, $"제한시간이 지나면 붉은 밤이 와서 {GameBalance.Data.redNightInterval:0}초마다 체력이 {GameBalance.Data.redNightDamage:0}씩 준다. 시간이 갈수록 놈들이 늘어난다.");
+            ui.Line(c, $"제한시간이 지나면 붉은 밤이 와서 {GameBalance.Data.redNightInterval:0}초마다 체력이 {GameBalance.Data.redNightDamage:0}씩 준다. 시간이 갈수록 감염자들이 늘어난다.");
             ui.Line(c, $"소지 무게 {s.Carried.Weight:0.0} / {s.CarryCapacity:0.0} kg", 22, UIManager.Dim);
             if (s.Carried.Count("flashlight") == 0) ui.Line(c, "! 손전등이 없다. 바깥은 칠흑같이 어둡다.", 22, UIManager.Danger);
             if (!HasWeapon(s)) ui.Line(c, "! 무기가 없다. 맨주먹으로는 버티기 힘들다.", 22, UIManager.Danger);
             if (s.Hunger < 25 || s.Thirst < 25) ui.Line(c, "! 배고픔이나 갈증이 심하다. 먼저 먹고 마시자.", 22, UIManager.Danger);
             if (s.Health < 40) ui.Line(c, "! 체력이 낮다. 침대에서 쉬거나 치료하자.", 22, UIManager.Danger);
-            if (s.Power <= 0) ui.Line(c, "! 전력이 없어 방폭문이 열려 있다. 돌아와도 놈들이 계속 들어온다.", 22, UIManager.Danger);
+            if (s.Power <= 0) ui.Line(c, "! 전력이 없어 방폭문이 열려 있다. 돌아와도 감염자들이 계속 들어온다.", 22, UIManager.Danger);
             string pace = EnemyPace.Warning(s.Turn); // 추격 속도가 오르기 며칠 전부터 경고
             if (pace != null) ui.Line(c, pace, 22, UIManager.Danger);
             string soon = Destinations.SoonLineFor(s); // 새 목적지가 열리기 며칠 전부터 알린다
@@ -91,6 +93,9 @@ public class ShelterExit : Interactable
         var b = GameBalance.Data;
         if (d == Destinations.City)
         {
+            // 오늘(도착하는 날) 날씨 예보와 그 날씨의 규칙
+            var w = Weather.ForDay(day, s.WeatherSeed);
+            ui.Line(c, $"    오늘 날씨  <color=#d8a523>{Weather.Name(w)}</color> · {Weather.Rule(w)}", 18, UIManager.Dim);
             // 도시에 무작위로 놓이는 것 중 많이 나오는 5가지
             var loot = new System.Collections.Generic.List<System.Collections.Generic.KeyValuePair<string, int>>(ItemDatabase.LootWeights);
             loot.Sort((x, y) => y.Value.CompareTo(x.Value));

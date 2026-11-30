@@ -192,13 +192,13 @@ public class Zombie : MonoBehaviour, IDamageable
             if (state != State.Chase)
             {
                 Scream();
-                Tutorial.Hint(Tutorial.HintZombie, "놈이 알아챘다. 달리면 소리가 커지고, 앉으면 조용하다. 무기를 들고 벽을 등지자.");
+                Tutorial.Hint(Tutorial.HintZombie, "감염자가 알아챘다. 달리면 소리가 커지고, 앉으면 조용하다. 무기를 들고 벽을 등지자.");
             }
             state = State.Chase;
             lastKnown = playerPos;
             lostSightTimer = 0;
         }
-        else if (state != State.Chase && player.Noise > 0 && dist < balance.zombieHearingRange * player.Noise * (IsRaider ? 1.3f : 1f))
+        else if (state != State.Chase && player.Noise > 0 && dist < balance.zombieHearingRange * player.Noise * (IsRaider ? 1.3f : 1f) * Weather.HearingMul)
         {
             state = State.Investigate;
             lastKnown = playerPos;
@@ -546,7 +546,7 @@ public class Zombie : MonoBehaviour, IDamageable
 
     bool CanSee(PlayerController p, float dist, float danger)
     {
-        float range = balance.zombieSightRange * (1 + 0.5f * danger);
+        float range = balance.zombieSightRange * (1 + 0.5f * danger) * Weather.SightMul; // 안개 날에는 감염자들도 덜 본다
         if (IsRaider) range *= 1.5f;                       // 사람은 좀비보다 눈이 밝다
         else if (Kind == ZombieKind.Ranged) range *= 1.2f; // 멀리서 노린다
         if (p.IsCrouching) range *= IsRaider ? 0.75f : 0.55f;

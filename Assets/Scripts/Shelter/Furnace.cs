@@ -34,6 +34,8 @@ public class Furnace : Interactable
     public float Progress => smelting != null ? Mathf.Clamp01(smeltTimer / SmeltSeconds) : 0f;
 
     public override string Prompt => IsSmelting ? $"화로 - 녹이는 중… {Progress * 100:0}%" : "화로 - 제련하기";
+    // 조준 설명 줄 (Tip이 켜져 있을 때 [F] 안내 아래에 흐리게)
+    public override string Info => "부싯돌과 라이터가 있으면 불을 붙여 고철을 녹이고 고기를 굽는다";
 
     public override void Interact(PlayerInteractor player) => GameManager.Instance.UI.OpenFurnace(transform);
 

@@ -37,7 +37,7 @@ public class PlayerCombat : MonoBehaviour
     void Melee(ItemDef weapon, bool lighter)
     {
         var b = GameBalance.Data;
-        cooldown = weapon != null ? weapon.AttackDelay : b.playerAttackDelay;
+        cooldown = weapon != null ? GameManager.Instance.State.WeaponDelay(weapon) : b.playerAttackDelay; // 부착물(손잡이)이 간격을 줄인다
         if (PlayerHands.Instance != null)
         {
             if (weapon != null && weapon.Weapon == WeaponKind.Swing) PlayerHands.Instance.PlaySwing();
@@ -116,7 +116,7 @@ public class PlayerCombat : MonoBehaviour
             yield break;
         }
         bool armored = target is Zombie armoredZombie && armoredZombie.ArmorLeft; // 맞기 전에 본다 (이번 타격에 조각이 떨어질 수 있다)
-        target.TakeDamage(weapon != null ? weapon.Damage : b.playerDamage, forward);
+        target.TakeDamage(weapon != null ? GameManager.Instance.State.WeaponDamage(weapon) : b.playerDamage, forward); // 부착물(머리)이 공격력을 더한다
         bool killed = IsDead(target);
         // 무기마다 다른 타격음. 쓰러뜨리면 더 무거운 마무리 소리, 가죽 갑옷을 치면 가죽 소리에 살 소리를 작게 겹친다
         var armorClip = armored && !killed ? EffectAudio.ArmorHit(weapon) : null;
@@ -210,11 +210,11 @@ public class PlayerCombat : MonoBehaviour
                 source.PlayOneShot(ProceduralAudio.Click(), 0.4f);
                 return;
             }
-            s.SlingShots = ItemDatabase.ShotsPerStone;
-            gm.UI.ShowMessage($"돌을 새총에 메겼다. ({ItemDatabase.ShotsPerStone}발)");
+            s.SlingShots = s.ShotsPerStone(sling); // 가죽 주머니를 달면 더 쏜다
+            gm.UI.ShowMessage($"돌을 새총에 메겼다. ({s.SlingShots}발)");
         }
         s.SlingShots--;
-        cooldown = sling.AttackDelay;
+        cooldown = s.WeaponDelay(sling);
         if (PlayerHands.Instance != null) PlayerHands.Instance.PlayShoot();
         ProceduralAudio.Play2D(ProceduralAudio.SlingSnap(), 0.35f, 1.5f); // 고무줄이 튕기는 짧고 높은 소리
         PlayerController.Instance.MakeNoise(0.6f);
@@ -224,6 +224,6 @@ public class PlayerCombat : MonoBehaviour
         var from = c.position + c.forward * 0.45f + c.right * 0.12f - c.up * 0.08f;
         Vector3 aim = c.position + c.forward * 40f;
         if (PlayerRaycast.SphereCast(c.position, 0.05f, c.forward, 40f, transform, QueryTriggerInteraction.Ignore, out var hit)) aim = hit.point;
-        EnemyProjectile.LaunchFromPlayer(from, (aim - from).normalized * SlingSpeed, sling.Damage, transform);
+        EnemyProjectile.LaunchFromPlayer(from, (aim - from).normalized * SlingSpeed, s.WeaponDamage(sling), transform); // 강화 고무줄이 공격력을 더한다
     }
 }

@@ -6,6 +6,7 @@ public class InspectNote : Interactable
     public enum NoteSound { Latch, Paper, None }
 
     public string prompt = "살펴본다";
+    public string info; // 조준 설명 줄 (비워 두면 없음)
     [TextArea] public string[] lines = new string[0];
     public NoteSound sound = NoteSound.Latch;
     public bool inOrder; // true: 차례대로 보여 주고 마지막 줄에 머문다. false: 무작위 (바로 앞 것과는 다르게)
@@ -13,6 +14,8 @@ public class InspectNote : Interactable
     int shown = -1; // 바로 앞에 보여 준 줄 (-1 = 아직 없음)
 
     public override string Prompt => prompt;
+    // 조준 설명 줄 (Tip이 켜져 있을 때 [F] 안내 아래에 흐리게)
+    public override string Info => string.IsNullOrEmpty(info) ? null : info;
 
     public override void Interact(PlayerInteractor player)
     {

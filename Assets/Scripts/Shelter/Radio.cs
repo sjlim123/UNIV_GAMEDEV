@@ -27,6 +27,8 @@ public class Radio : Interactable
     public bool IsPlaying => playing;
 
     public override string Prompt => playing ? "라디오 끄기" : "라디오 듣기";
+    // 조준 설명 줄 (Tip이 켜져 있을 때 [F] 안내 아래에 흐리게)
+    public override string Info => "방송에서 할 일과 삼일대피소 소식을 듣는다";
 
     // 스피커 자리와 앞면 방향 (앞면이 -Z). Tripo 라디오는 스피커 가운데에 SpeakerPoint를 둔다 (없으면 예전 코드 라디오의 그릴 자리)
     Transform speakerPoint;

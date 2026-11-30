@@ -22,6 +22,8 @@ public class SlidingDoor : Interactable
     public float Openness => openness;
     public bool IsOpen => target > 0.5f;
     public override string Prompt => IsOpen ? "철문 닫기" : "철문 열기";
+    // 조준 설명 줄 (Tip이 켜져 있을 때 [F] 안내 아래에 흐리게)
+    public override string Info => "닫아 두면 감염자의 길을 막고 발전기 소리가 새지 않는다";
 
     // 이 자리가 발전기실 안쪽인가 (문 평면 기준)
     public bool IsInside(Vector3 p) => Vector3.Dot(p - transform.position, insideDirection) > 0f;

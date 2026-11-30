@@ -5,6 +5,8 @@ public abstract class Interactable : MonoBehaviour
 {
     public abstract string Prompt { get; }
     public virtual bool CanInteract => true;
+    // 조준 설명 줄: Tip이 켜져 있으면 [F] 안내 아래에 흐리게 한 문장 (null이면 없음). 숫자는 GameBalance·상수에서 읽는다
+    public virtual string Info => null;
     public abstract void Interact(PlayerInteractor player);
 }
 

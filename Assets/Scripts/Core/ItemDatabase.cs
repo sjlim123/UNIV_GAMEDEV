@@ -73,6 +73,12 @@ public class ItemDef
     public int HealthBonus;   // 방어구: 장비 칸에 입으면 늘어나는 최대 체력
     public WeaponKind Weapon; // 무기: 핫바에서 고르면 좌클릭으로 공격한다
     public float Damage, AttackDelay;
+    // 무기 부착물 (2026-11-30): 무기의 부착물 칸 하나에 끼운다. 끼우면 소지품에서 빠져 무기에 붙는다 (GameState.Mods)
+    public string ModSlot;      // "grip" 손잡이 · "head" 머리 (근접 무기) · "band" 고무줄 · "pouch" 주머니 (새총)
+    public float ModDamage;     // 공격력 +
+    public float ModDelayCut;   // 공격 간격 -비율 (0.1 = 10% 빨라짐)
+    public int ModShots;        // 새총: 돌 1개로 쏘는 발 수 +
+    public bool IsMod => !string.IsNullOrEmpty(ModSlot);
 
     public bool IsConsumable => Heal != 0 || Hunger != 0 || Thirst != 0;
     public bool IsWeapon => Weapon != WeaponKind.None;
@@ -190,6 +196,14 @@ public static class ItemDatabase
         // 신화 (노랑)
         Add("navigation", "네비게이션", ItemCategory.Material, ItemRarity.Mythic, 0.5f, "도시를 빠져나갈 길을 찾아 준다. 반도체로 만든다. 도시 트럭 정비소에 넣는다");
 
+        // 무기 부착물 (2026-11-30, 임시 수치: 서동건 테스트 뒤 밸런싱 세션이 조정)
+        AddMod("grip_cloth", "천 감개", ItemRarity.Rare, 0.1f, "grip", "근접 무기 손잡이에 감는 천. 휘두르는 간격 -10%", delayCut: 0.1f);
+        AddMod("grip_leather", "가죽 손잡이", ItemRarity.Advanced, 0.2f, "grip", "근접 무기 손잡이에 씌우는 가죽. 휘두르는 간격 -15%", delayCut: 0.15f);
+        AddMod("head_nails", "못 박기", ItemRarity.Rare, 0.3f, "head", "근접 무기 머리에 박는 나사 묶음. 공격력 +3", damage: 3);
+        AddMod("head_plate", "철판 덧대기", ItemRarity.Advanced, 0.5f, "head", "근접 무기 머리에 덧대는 쇠판. 공격력 +5", damage: 5);
+        AddMod("band_strong", "강화 고무줄", ItemRarity.Rare, 0.1f, "band", "새총에 거는 두 겹 고무줄. 공격력 +3", damage: 3);
+        AddMod("pouch_leather", "가죽 주머니", ItemRarity.Advanced, 0.2f, "pouch", "새총 돌 주머니. 돌 1개로 2발 더 쏜다", shots: 2);
+
         // 제작대 조합법 (등급 순)
         AddRecipe("battery", 1, ("copper_wire", 2));
         AddRecipe("old_backpack", 1, ("cloth", 5), ("rope", 2), ("leather", 2));
@@ -217,6 +231,13 @@ public static class ItemDatabase
         AddRecipe("alloy_armor", 1, ("iron_armor", 1), ("alloy_plate", 5), ("hammer", 1));
         AddRecipe("motor", 1, ("circuit_board", 5), ("copper_wire", 10), ("screw", 8), ("iron_ingot", 4), ("battery", 3));
         AddRecipe("alloy_bat", 1, ("baseball_bat", 1), ("alloy_plate", 10), ("screw", 10));
+
+        AddRecipe("grip_cloth", 1, ("cloth", 3), ("rope", 1));
+        AddRecipe("grip_leather", 1, ("leather", 3), ("cloth", 1));
+        AddRecipe("head_nails", 1, ("screw", 8), ("rope", 1));
+        AddRecipe("head_plate", 1, ("iron_ingot", 3), ("screw", 4));
+        AddRecipe("band_strong", 1, ("rubber", 4), ("rope", 1));
+        AddRecipe("pouch_leather", 1, ("leather", 4), ("rope", 2));
 
         AddRecipe("engine", 1, ("circuit_board", 1), ("copper_wire", 10), ("screw", 20), ("iron_ingot", 15));
 
@@ -255,6 +276,23 @@ public static class ItemDatabase
 
     static void AddArmor(string id, string name, ItemRarity rarity, int bonus) =>
         Add(id, name, ItemCategory.Equipment, rarity, 0f, $"장비 칸에 입으면 최대 체력 +{bonus}", slot: EquipSlot.Armor).HealthBonus = bonus;
+
+    static void AddMod(string id, string name, ItemRarity rarity, float weight, string slot, string desc, float damage = 0, float delayCut = 0, int shots = 0)
+    {
+        var def = Add(id, name, ItemCategory.Equipment, rarity, weight, desc);
+        def.ModSlot = slot;
+        def.ModDamage = damage;
+        def.ModDelayCut = delayCut;
+        def.ModShots = shots;
+    }
+
+    // 무기 종류마다 부착물 칸 (근접: 손잡이·머리, 새총: 고무줄·주머니)
+    static readonly string[] MeleeModSlots = { "grip", "head" }, SlingModSlots = { "band", "pouch" }, NoModSlots = new string[0];
+    public static string[] ModSlotsFor(ItemDef weapon) =>
+        weapon == null || !weapon.IsWeapon ? NoModSlots : weapon.Weapon == WeaponKind.Sling ? SlingModSlots : MeleeModSlots;
+    public static string ModSlotName(string slot) =>
+        slot == "grip" ? "손잡이" : slot == "head" ? "머리" : slot == "band" ? "고무줄" : slot == "pouch" ? "주머니" : slot;
+    public static bool Fits(ItemDef mod, ItemDef weapon) => mod != null && mod.IsMod && System.Array.IndexOf(ModSlotsFor(weapon), mod.ModSlot) >= 0;
 
     static void AddWeapon(string id, string name, ItemRarity rarity, float weight, WeaponKind kind, float damage, float delay, string desc)
     {

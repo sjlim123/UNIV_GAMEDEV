@@ -19,6 +19,18 @@ public class PickupItem : Interactable
     bool landed;
 
     public override string Prompt => $"{ItemDatabase.Name(itemId)} x{amount} 줍기";
+    // 조준 설명 줄 (Tip이 켜져 있을 때 [F] 안내 아래에 흐리게)
+    public override string Info
+    {
+        get
+        {
+            var def = ItemDatabase.Get(itemId);
+            var s = GameManager.Instance != null ? GameManager.Instance.State : null;
+            string line = $"{def.Description} · 개당 {def.Weight:0.0} kg";
+            if (s != null && !s.CanCarry(itemId, 1)) line += " · <color=#ff8c73>무거워서 못 든다</color>";
+            return line;
+        }
+    }
 
     public override void Interact(PlayerInteractor player)
     {
