@@ -173,8 +173,15 @@ public class GameManager : MonoBehaviour
     public bool UseItem(string id, Inventory from)
     {
         var def = ItemDatabase.Get(id);
+        // 핫팩은 한파 날 체온이 있을 때만 쓴다 (헛되이 쓰지 않게)
+        if (def.Warmth > 0 && def.Heal == 0 && def.Hunger == 0 && def.Thirst == 0 && ColdExposure.Instance == null)
+        {
+            UI.ShowMessage("지금은 춥지 않다. 한파 날 바깥에서 쓰자.");
+            return false;
+        }
         if (!def.IsConsumable || !from.Remove(id)) return false;
         var s = State;
+        if (def.Warmth > 0 && ColdExposure.Instance != null) ColdExposure.Instance.Warm(def.Warmth);
         s.Health = Mathf.Clamp(s.Health + def.Heal, 1, s.MaxHealth);
         s.Hunger = Mathf.Min(100, s.Hunger + def.Hunger);
         s.Thirst = Mathf.Min(100, s.Thirst + def.Thirst);

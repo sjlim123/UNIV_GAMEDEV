@@ -13,8 +13,11 @@ public class ColdExposure : MonoBehaviour
 
     public float Heat { get; private set; } = 100f;
     public bool Indoors { get; private set; }
-    // 체온이 줄어드는 속도 배율 (방한 외투 등이 낮춘다. 4단계)
-    public static float DrainMul = 1f;
+    public const float CoatDrainMul = 0.5f; // 방한 외투를 가지고 있으면 절반 속도로 준다
+    public bool HasCoat { get; private set; }
+
+    // 핫팩 등으로 체온을 올린다
+    public void Warm(float amount) => Heat = Mathf.Min(100f, Heat + amount);
 
     float freezeTimer, roofTimer;
     bool warnedLow, warnedZero;
@@ -33,7 +36,8 @@ public class ColdExposure : MonoBehaviour
         if (roofTimer <= 0) { roofTimer = 0.25f; Indoors = HasRoof(pc.transform); }
 
         if (Indoors) Heat = Mathf.Min(100f, Heat + RecoverPerSecond * dt);
-        else Heat = Mathf.Max(0f, Heat - DrainPerSecond * DrainMul * dt);
+        HasCoat = gm.State.Carried.Count(ItemDatabase.WinterCoatId) > 0;
+        if (!Indoors) Heat = Mathf.Max(0f, Heat - DrainPerSecond * (HasCoat ? CoatDrainMul : 1f) * dt);
 
         if (Heat > 60f) { warnedLow = false; warnedZero = false; }
         if (!warnedLow && Heat <= 50f) { warnedLow = true; gm.UI.ShowMessage("몸이 식고 있다. 건물 안으로 들어가 몸을 녹이자.", 4f); }

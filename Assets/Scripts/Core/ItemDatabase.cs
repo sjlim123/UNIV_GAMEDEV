@@ -80,7 +80,8 @@ public class ItemDef
     public int ModShots;        // 새총: 돌 1개로 쏘는 발 수 +
     public bool IsMod => !string.IsNullOrEmpty(ModSlot);
 
-    public bool IsConsumable => Heal != 0 || Hunger != 0 || Thirst != 0;
+    public int Warmth;          // 한파 날 쓰면 오르는 체온 (핫팩)
+    public bool IsConsumable => Heal != 0 || Hunger != 0 || Thirst != 0 || Warmth != 0;
     public bool IsWeapon => Weapon != WeaponKind.None;
 }
 
@@ -115,6 +116,7 @@ public static class ItemDatabase
     public const int ShotsPerStone = 5;
     // 돌주머니: 가지고 있으면 돌의 무게가 0이 된다 (주머니 무게는 그대로)
     public const string StonePouchId = "stone_pouch";
+    public const string WinterCoatId = "winter_coat", HotPackId = "hot_pack"; // 한파 대비 (2026-12-01, 날씨·추위 4단계)
     // 부싯돌과 라이터: 창고나 소지품에 있어야 화로에 불을 붙인다 (닳지 않는다)
     public const string LighterId = "flint_lighter";
 
@@ -204,6 +206,10 @@ public static class ItemDatabase
         AddMod("band_strong", "강화 고무줄", ItemRarity.Rare, 0.1f, "band", "새총에 거는 두 겹 고무줄. 공격력 +3", damage: 3);
         AddMod("pouch_leather", "가죽 주머니", ItemRarity.Advanced, 0.2f, "pouch", "새총 돌 주머니. 돌 1개로 2발 더 쏜다", shots: 2);
 
+        // 한파 대비 (임시 수치: 서동건 테스트 뒤 밸런싱 세션이 조정)
+        Add(WinterCoatId, "방한 외투", ItemCategory.Equipment, ItemRarity.Advanced, 1.0f, "가지고 있으면 한파 날 체온이 절반 속도로 준다");
+        Add(HotPackId, "핫팩", ItemCategory.Health, ItemRarity.Rare, 0.1f, "한파 날 바깥에서 쓰면 체온 +50").Warmth = 50;
+
         // 제작대 조합법 (등급 순)
         AddRecipe("battery", 1, ("copper_wire", 2));
         AddRecipe("old_backpack", 1, ("cloth", 5), ("rope", 2), ("leather", 2));
@@ -238,6 +244,9 @@ public static class ItemDatabase
         AddRecipe("head_plate", 1, ("iron_ingot", 3), ("screw", 4));
         AddRecipe("band_strong", 1, ("rubber", 4), ("rope", 1));
         AddRecipe("pouch_leather", 1, ("leather", 4), ("rope", 2));
+
+        AddRecipe(WinterCoatId, 1, ("cloth", 6), ("leather", 3), ("rope", 2));
+        AddRecipe(HotPackId, 2, ("metal", 1), ("cloth", 1));
 
         AddRecipe("engine", 1, ("circuit_board", 1), ("copper_wire", 10), ("screw", 20), ("iron_ingot", 15));
 

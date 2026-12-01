@@ -29,6 +29,8 @@ public class ShelterExit : Interactable
             if (!HasWeapon(s)) ui.Line(c, "! 무기가 없다. 맨주먹으로는 버티기 힘들다.", 22, UIManager.Danger);
             if (s.Hunger < 25 || s.Thirst < 25) ui.Line(c, "! 배고픔이나 갈증이 심하다. 먼저 먹고 마시자.", 22, UIManager.Danger);
             if (s.Health < 40) ui.Line(c, "! 체력이 낮다. 침대에서 쉬거나 치료하자.", 22, UIManager.Danger);
+            if (Weather.ForDay(s.Turn + 1, s.WeatherSeed) == WeatherKind.Snow && s.Carried.Count(ItemDatabase.WinterCoatId) == 0)
+                ui.Line(c, "! 오늘 도시는 한파다. 방한 외투가 없으면 몸이 빨리 언다.", 22, UIManager.Danger);
             if (s.Power <= 0) ui.Line(c, "! 전력이 없어 방폭문이 열려 있다. 돌아와도 감염자들이 계속 들어온다.", 22, UIManager.Danger);
             string pace = EnemyPace.Warning(s.Turn); // 추격 속도가 오르기 며칠 전부터 경고
             if (pace != null) ui.Line(c, pace, 22, UIManager.Danger);

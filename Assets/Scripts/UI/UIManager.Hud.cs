@@ -296,7 +296,7 @@ public partial class UIManager
         }
         if (showHeat)
         {
-            weatherHeat.text = $"체온 {Mathf.CeilToInt(cold.Heat)}%" + (cold.Indoors ? " · 실내" : "");
+            weatherHeat.text = $"체온 {Mathf.CeilToInt(cold.Heat)}%" + (cold.Indoors ? " · 실내" : cold.HasCoat ? " · 외투" : "");
             weatherHeat.color = cold.Heat <= 0 ? Alert : cold.Heat <= 30 ? Color.Lerp(Alert, PaleDim, 0.4f) : PaleDim;
         }
         if (k == weatherShown) return;
