@@ -32,14 +32,14 @@ MonoBehaviour:
   runMultiplier: 1.8
   crouchMultiplier: 0.5
   staminaMax: 100
-  staminaRunCostPerSecond: 20
+  staminaRunCostPerSecond: 10
   staminaRegenAmount: 5
   staminaRegenInterval: 0.3
   staminaMinToRun: 15
   heavyLoadRatio: 0.9
   heavyStaminaMultiplier: 1.6
   jumpHeight: 0.9
-  jumpStaminaCost: 8
+  jumpStaminaCost: 4
   burnSeconds: 5
   burnDamage: 10
   enemyHitStun: 0.15

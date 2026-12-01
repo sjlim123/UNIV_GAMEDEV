@@ -70,7 +70,7 @@ public class GameBalance : ScriptableObject
     [Header("스태미나")]
     public float staminaMax = 100f;
     [Tooltip("달리는 동안 초당 소모량")]
-    public float staminaRunCostPerSecond = 20f;
+    public float staminaRunCostPerSecond = 10f;
     [Tooltip("Shift를 누르지 않을 때 staminaRegenInterval초마다 채워지는 양")]
     [UnityEngine.Serialization.FormerlySerializedAs("staminaRegenPerHalfSecond")]
     public float staminaRegenAmount = 5f;
@@ -86,7 +86,7 @@ public class GameBalance : ScriptableObject
     [Tooltip("점프 높이(m). 짐이 무거우면 75%만 뛴다")]
     public float jumpHeight = 0.9f;
     [Tooltip("점프 한 번에 드는 스태미나")]
-    public float jumpStaminaCost = 8f;
+    public float jumpStaminaCost = 4f;
 
     [Header("화상 (라이터로 때리면)")]
     [Tooltip("불이 붙어 있는 시간(초)")]
