@@ -27,6 +27,8 @@ public class Zombie : MonoBehaviour, IDamageable
     public const float ProjectileSpeed = 19f;
     // 공격 예비 동작 시간(초). 이 동안 때리면 공격이 끊긴다 (거대 좀비는 안 끊긴다)
     const float RangedWindup = 0.8f, HeavyWindup = 0.6f, RaiderWindup = 0.45f;
+    // 102동 보스의 예비 동작 (2026-12-01 보스전 시험: 0.6·0.45초로는 좁은 데서 피할 틈이 없었다 → 사용자 "피해도 낮추기" 안: 0.9 / 수리공 0.7)
+    const float BossWindup = 0.9f, BossTechWindup = 0.7f;
     // 새총 예비 동작 진행도: SlingGrab까지 돌을 메기며 겨누고, SlingFull까지 고무줄을 끝까지 당긴다
     const float SlingGrab = 0.3f, SlingFull = 0.85f;
     // 놓은 뒤 자세를 유지하는 시간과 팔을 내리는 시간(초)
@@ -115,6 +117,21 @@ public class Zombie : MonoBehaviour, IDamageable
     void Start()
     {
         if (!configured) Configure(ZombieKind.Normal);
+    }
+
+    // 보스 방에 들어올 때마다 보스전을 처음부터 (BossRoom): 처음 자리·처음 체력, 하던 공격·돌진·쫓기는 모두 멈춘다. 쓰러졌으면 그대로
+    public void ResetToSpot(Vector3 pos, Quaternion rot)
+    {
+        if (state == State.Dead) return;
+        health = stats != null ? stats.health : health;
+        state = State.Wander;
+        windup = 0; shooting = false; chargeT = -1; chargeCooldown = 1.5f;
+        staggerTimer = 0; hitStun = 0; hitSlow = 0; hitReact = 0; lunge = 0; attackTimer = 1f;
+        if (agent != null && agent.enabled) { agent.Warp(pos); if (agent.isOnNavMesh) agent.ResetPath(); }
+        else transform.position = pos;
+        transform.rotation = rot;
+        lastKnown = pos;
+        SetGuardPoint(pos);
     }
 
     // 이 자리 근처만 맴돈다 (2층 전리품을 지키는 좀비)
@@ -364,7 +381,7 @@ public class Zombie : MonoBehaviour, IDamageable
             case ZombieKind.BossChief:
             case ZombieKind.BossTech:
                 // 두 팔을 머리 위로 치켜든다 (통신 수리공 보스는 짧게 휘감아 낚아챈다)
-                BeginWindup(Kind == ZombieKind.BossTech ? 0.45f : HeavyWindup);
+                BeginWindup(Kind == ZombieKind.BossTech ? BossTechWindup : IsBoss ? BossWindup : HeavyWindup);
                 voice.pitch = Random.Range(0.55f, 0.65f);
                 voice.PlayOneShot(ProceduralAudio.ZombieScream(), 0.9f);
                 break;
@@ -414,7 +431,7 @@ public class Zombie : MonoBehaviour, IDamageable
         // 벽·문이 사이에 있으면 닿지 않는다
         bool hit = dist < attackRange + 0.5f && height < 1.6f && Vector3.Angle(transform.forward, to) < 75f && ReachesPlayer(player);
         // 관리소장 보스: 변이한 팔로 넓게 내려찍는다 (옆으로 비켜서도, 조금 떨어져도 맞는다)
-        if (Kind == ZombieKind.BossChief) hit = dist < attackRange + 1.6f && height < 2f && Vector3.Angle(transform.forward, to) < 115f && ReachesPlayer(player);
+        if (Kind == ZombieKind.BossChief) hit = dist < attackRange + 0.8f && height < 2f && Vector3.Angle(transform.forward, to) < 115f && ReachesPlayer(player);
         if (HeavyBody)
         {
             // 내려찍기: 빗나가도 땅이 울린다

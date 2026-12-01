@@ -374,14 +374,15 @@ public class CityDirector : MonoBehaviour
     void SpawnBoss()
     {
         if (dest != Destinations.Apt102 || zombiePrefab == null) return;
-        var cache = FindFirstObjectByType<LootCache>();
+        var room = BossRoom.Instance;
+        var cache = room != null && room.cache != null ? room.cache : FindFirstObjectByType<LootCache>();
         if (cache == null) return;
         var rec = GameManager.Instance.State.Record(dest.Id);
         var pool = new List<ZombieKind>();
         foreach (var k in Bosses) if (k.ToString() != rec.lastBoss) pool.Add(k);
         var kind = pool[Random.Range(0, pool.Count)];
-        // 중계기함 앞 4 m쯤, 상자를 등지고 선다 (같은 층 바닥에 붙게 반경을 작게)
-        var front = cache.transform.position + cache.transform.forward * 4f;
+        // 옥탑 기계실이 있으면 방이 정한 자리, 없으면 중계기함 앞 4 m쯤 (같은 층 바닥에 붙게 반경을 작게). 어느 쪽이든 상자를 등진다
+        var front = room != null && room.bossSpot != null ? room.bossSpot.position : cache.transform.position + cache.transform.forward * 4f;
         if (!NavMesh.SamplePosition(front, out var hit, 2f, NavMesh.AllAreas) && !NavMesh.SamplePosition(cache.transform.position, out hit, 3f, NavMesh.AllAreas)) return;
         var look = hit.position - cache.transform.position; look.y = 0;
         var go = Instantiate(zombiePrefab, hit.position, look.sqrMagnitude > 0.01f ? Quaternion.LookRotation(look) : Quaternion.identity);
@@ -392,6 +393,8 @@ public class CityDirector : MonoBehaviour
         others.Add(z);
         Boss = z;
         rec.lastBoss = kind.ToString();
+        if (room != null) room.Register(z);
+        else cache.guard = null; // 방이 없는 예전 씬은 예전처럼 늘 열 수 있다
     }
 
     // 자리가 정해 둔 종류 (Any·Dog는 여기까지 오지 않는다)

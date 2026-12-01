@@ -23,6 +23,9 @@ public class LootCache : Interactable
     public Renderer ledBulb;                            // (없어도 된다) led와 함께 켜고 끄는 전구 메시
 
     public bool IsOpen { get; private set; }
+    // 지키는 놈 (102동 옥탑 기계실의 보스, BossRoom.Register). 살아 있는 동안은 뜯을 수 없다. null이면 늘 열 수 있다
+    public Zombie guard;
+    bool Guarded => guard != null && !guard.IsDead;
 
     AudioSource hum;
     bool prying, ledOn;
@@ -30,9 +33,9 @@ public class LootCache : Interactable
 
     // 뜯는 동안의 숫자는 20%씩만 오른다. 안내문은 글자가 바뀔 때마다 톡 튀어나오는 움직임(0.16초)을 처음부터 다시 하므로,
     // 1%씩 올리면 뜯는 내내 글자가 흐릿하게 떨린다
-    public override string Prompt => prying ? $"{label} - 뜯는 중… {Mathf.FloorToInt(Mathf.Clamp01(pry / PrySeconds) * 5) * 20}%" : $"{label} - 뜯어 연다";
+    public override string Prompt => Guarded ? $"{label} - 놈이 지키고 있다" : prying ? $"{label} - 뜯는 중… {Mathf.FloorToInt(Mathf.Clamp01(pry / PrySeconds) * 5) * 20}%" : $"{label} - 뜯어 연다";
     // 조준 설명 줄 (Tip이 켜져 있을 때 [F] 안내 아래에 흐리게)
-    public override string Info => IsOpen ? null : $"뜯는 데 {PrySeconds:0.#}초 · 뜯는 동안 쇳소리가 나고" + (AlarmOnOpen ? ", 열면 경보가 울린다" : "");
+    public override string Info => IsOpen ? null : Guarded ? "놈을 쓰러뜨려야 뜯을 수 있다" : $"뜯는 데 {PrySeconds:0.#}초 · 뜯는 동안 쇳소리가 나고" + (AlarmOnOpen ? ", 열면 경보가 울린다" : "");
     public override bool CanInteract => !IsOpen;
 
     void Start()
@@ -54,6 +57,7 @@ public class LootCache : Interactable
     public override void Interact(PlayerInteractor player)
     {
         if (IsOpen || prying || !Application.isPlaying) return;
+        if (Guarded) { GameManager.Instance?.UI.ShowMessage("놈을 먼저 쓰러뜨려야 한다.", 2f); return; }
         var pc = PlayerController.Instance;
         if (pc == null) return;
         prying = true;

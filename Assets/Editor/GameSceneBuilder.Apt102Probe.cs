@@ -804,6 +804,24 @@ public static partial class GameSceneBuilder
             if (list.Count == 0) { Fail("B1.cache", "LootCache가 없다"); return; }
             var c = list[0];
             var bad = new List<string>();
+            var bossRoom = UnityEngine.Object.FindFirstObjectByType<BossRoom>();
+            if (bossRoom == null) bad.Add("옥탑 기계실(BossRoom)이 없다");
+            else
+            {
+                // 옥탑 기계실 (2026-12-01): 상자·자리 셋·철문 둘이 이어져 있어야 한다
+                if (bossRoom.cache != c) bad.Add("BossRoom.cache가 이 LootCache가 아니다");
+                if (!c.transform.IsChildOf(bossRoom.transform)) bad.Add("중계기함이 기계실 아래에 있지 않다 (" + PathOf(c.transform) + ")");
+                if (bossRoom.insideSpot == null || bossRoom.outsideSpot == null || bossRoom.bossSpot == null) bad.Add("BossRoom의 자리(inside/outside/boss) 가운데 빈 것이 있다");
+                else
+                {
+                    if (Flat(bossRoom.outsideSpot.position, ArenaPoints[2].p) > 1f) bad.Add("outsideSpot " + V(bossRoom.outsideSpot.position) + "이 옥상 철문 앞이 아니다");
+                    foreach (var sp in new[] { bossRoom.insideSpot, bossRoom.outsideSpot, bossRoom.bossSpot })
+                        if (!NavMesh.SamplePosition(sp.position, out _, 0.6f, NavMesh.AllAreas)) bad.Add(sp.name + " " + V(sp.position) + " 0.6m 안에 내비메시가 없다");
+                }
+                int ins = 0, outs = 0;
+                foreach (var d in InScene<BossRoomDoor>()) { if (d.room != bossRoom) bad.Add("철문 " + PathOf(d.transform) + "의 room이 비었거나 다르다"); else if (d.inside) ins++; else outs++; if (d.GetComponent<Collider>() == null) bad.Add("철문 " + PathOf(d.transform) + "에 콜라이더가 없어 쓸 수 없다"); }
+                if (ins != 1 || outs != 1) bad.Add("기계실 철문 안 " + ins + "개·밖 " + outs + "개 (기대 1·1)");
+            }
             if (c.name != "Body" || c.transform.parent == null || c.transform.parent.name != "RelayCabinet") bad.Add("LootCache가 RelayCabinet/Body가 아니라 " + PathOf(c.transform) + "에 붙어 있다");
             if (c.destinationId != Destinations.Apt102Id) bad.Add("destinationId '" + c.destinationId + "' (기대 '" + Destinations.Apt102Id + "')");
             if (c.door == null) bad.Add("door 비어 있음");
@@ -825,12 +843,14 @@ public static partial class GameSceneBuilder
                     // 보상은 이 자리에서 바닥으로 붙는다 (PickupItem.Spawn). 구멍 위거나 떠 있으면 아래층으로 떨어진다
                     if (!Physics.Raycast(dp.position + Vector3.up * 0.2f, Vector3.down, out var hit, 1f, AllLayers, QueryTriggerInteraction.Ignore))
                         bad.Add("dropPoints[" + i + "] " + V(dp.position) + " 아래 0.8m 안에 바닥이 없다 (보상이 구멍으로 떨어진다)");
-                    else if (hit.collider.name != "Rubble_Roof")
-                        bad.Add("dropPoints[" + i + "] " + V(dp.position) + " 아래가 옥상 바닥이 아니라 " + PathOf(hit.collider.transform) + "이다");
+                    else if (hit.collider.name != "Rubble_Roof" && !(bossRoom != null && hit.collider.transform.IsChildOf(bossRoom.transform)))
+                        bad.Add("dropPoints[" + i + "] " + V(dp.position) + " 아래가 옥상 바닥·옥탑 기계실 바닥이 아니라 " + PathOf(hit.collider.transform) + "이다");
                 }
             var col = c.GetComponentInChildren<Collider>(true);
+            // 2026-12-01: 중계기함은 옥탑 기계실(BossRoom) 안 북쪽 벽에 있다. 그 앞 1.6m에 서서 조준해 본다 (방이 없는 예전 씬이면 옥상 중계기함 앞)
+            var aimFrom = bossRoom != null ? c.transform.parent.position + c.transform.parent.forward * 1.6f : ArenaPoints[2].p;
             if (col == null) bad.Add("콜라이더가 없어 조준할 수 없다");
-            else if (AimSpot(ArenaPoints[2].p, out var stand))
+            else if (AimSpot(aimFrom, out var stand))
             {
                 string blocked = AimBlocked(stand, col, c);
                 if (blocked != null) bad.Add("중계기함 앞 " + V(stand) + "에 서서 조준할 수 없다: " + blocked);
@@ -1572,8 +1592,15 @@ public static partial class GameSceneBuilder
             foreach (var kv in islandArea)
             {
                 if (kv.Value <= 1f) { small++; smallArea += kv.Value; continue; }
-                big++;
                 var mid = islandCentre[kv.Key] / kv.Value;
+                // 옥탑 기계실 (보스 방, 2026-12-01)은 철문으로 순간 이동해 들어가는 일부러 떼어 놓은 섬이다. 바닥 높이에 있으면 통과
+                var room = UnityEngine.Object.FindFirstObjectByType<BossRoom>();
+                if (room != null && room.bossSpot != null && Flat(mid, room.bossSpot.position) < 10f && Mathf.Abs(mid.y - room.bossSpot.position.y) < 0.5f)
+                {
+                    Pass("B8.island", "옥탑 기계실 섬 " + F(kv.Value) + "m² (조각 " + islandParts[kv.Key] + "개), 가운데 " + V(mid) + " (철문으로 드나드는 보스 방)");
+                    continue;
+                }
+                big++;
                 // 무엇의 윗면인지 적어 준다 (소품 지붕이면 그 위를 잘라 내면 되고, 방 바닥이면 길이 끊긴 것이다)
                 string under = Physics.Raycast(mid + Vector3.up * 0.6f, Vector3.down, out var below, 1.6f, AllLayers, QueryTriggerInteraction.Ignore) ? PathOf(below.collider.transform) : "(바로 아래 콜라이더 없음)";
                 Fail("B8.island", "외딴 내비메시 " + F(kv.Value) + "m² (조각 " + islandParts[kv.Key] + "개), 가운데 " + V(mid) + ", 아래는 " + under + ": 경사로 발치에서 닿지 않고 옥상 싸움터도 아니다 (잘라 내는 볼륨이 빠졌거나 길이 끊겼다)");

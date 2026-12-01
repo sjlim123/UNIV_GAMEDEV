@@ -141,10 +141,11 @@ public class GameBalance : ScriptableObject
     public EnemyStats heavyZombie = new EnemyStats("거대 감염자", 300, 30, 8, 3f, 15);
     public EnemyStats dog = new EnemyStats("들개", 80, 8, 13, 2f, 1);
     public EnemyStats raider = new EnemyStats("약탈자", 100, 15, 10, 1f, 3);
-    // 102동 보스 (2026-11-28): 옥상 중계기함을 지키는 하나. 임시 수치 (거대 감염자 300 / 30 / 8 / 3을 기준으로)
-    public EnemyStats bossFire = new EnemyStats("불탄 소방관", 900, 30, 9, 2.6f, 67);
-    public EnemyStats bossChief = new EnemyStats("관리소장", 1100, 40, 7, 3f, 67);
-    public EnemyStats bossTech = new EnemyStats("통신 수리공", 800, 28, 10, 2.2f, 67);
+    // 102동 보스 (2026-11-28): 옥탑 기계실에서 통신 중계기함을 지키는 하나. 임시 수치
+    // 2026-12-01 보스전 시험 뒤 (사용자 "피해도 낮추기"): 체력 900/1100/800 → 550/650/500 (합금 방망이 25~33번), 피해 30/40/28 → 22/28/20 (4~5번 맞아야 쓰러진다)
+    public EnemyStats bossFire = new EnemyStats("불탄 소방관", 550, 22, 9, 2.6f, 67);
+    public EnemyStats bossChief = new EnemyStats("관리소장", 650, 28, 7, 3f, 67);
+    public EnemyStats bossTech = new EnemyStats("통신 수리공", 500, 20, 10, 2.2f, 67);
     [Tooltip("좀비가 배회할 때 속도(m/s)")]
     public float zombieWanderSpeed = 0.7f;
     public float zombieSightRange = 11f;
