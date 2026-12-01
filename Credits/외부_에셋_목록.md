@@ -1,6 +1,6 @@
 # 벙커랩 (BUNKER LAB) — 외부 에셋 목록
 
-갱신: 2026-11-30 · 항목 76개
+갱신: 2026-12-01 · 항목 77개
 
 > 게임에 쓰인 외부(직접 만들지 않은) 에셋 전부. 이 JSON이 원본이고, 같은 폴더의 .md와 .pdf는 build_credits.py로 만든다. 새 에셋을 쓰면 여기에 한 항목을 더하고 스크립트를 다시 돌린다. CC0는 출처 표기 의무가 없고 SIL OFL은 글꼴 파일을 그대로 넣을 때 라이선스 문서를 같이 두면 된다.
 
@@ -94,6 +94,7 @@
 | 74 | 3D 모델 | 102동 보스 세 명 (피폭된 소방관·아파트 관리소장·옥상 통신 수리공, boss_fire·boss_chief·boss_tech) — Tripo AI 웹 스튜디오로 글→그림→3D 모델→리토폴로지→자동 리깅<br><small>그림: Nano Banana Pro, T 포즈 템플릿, 구독 무료 그림 횟수 (0크레딧). 16장 중 사용자 결정 '1번 10번', 관리소장은 목을 고쳐 다시 뽑은 '14번'. 소방관 (그림 1): H3.5 프리뷰 고정밀 (4K · 30만), 삼각형 287,542, 작업 3a1d6216-b8bf-4686-9e2a-66e7a5069452 60크레딧 → 리토폴로지 쿼드 48,902 10 → 자동 리깅 Unity Humanoid 뼈 67개 20, 관리소장 (그림 14): 삼각형 294,852, 작업 4164244e-2325-4e5c-86c3-fbd9824a6e7b 60 → 쿼드 51,031 10 → 리깅 20, 통신 수리공 (그림 10): 삼각형 283,416, 작업 3ae603a2-4155-4709-9463-bc091d60e027 60 → 쿼드 50,190 10 → 리깅 20. 합계 270크레딧. 가중치를 30만 메시로 옮기고 품질 4단계, 소방관 등 공기통은 가슴뼈에만 붙임. Blender 점검 통과 (비침 0 px, 덮치기·팔 들기 찢어짐 없음)</small> | Tripo AI (Holymolly Ltd)로 생성, 적 모델링 세션 | Tripo-유료 | `Assets/ThirdParty/Tripo/Enemies/boss_fire·boss_chief·boss_tech/ (만든 방법: Assets/ThirdParty/Tripo/Enemies/SOURCE_boss_apt102.md), Assets/Resources/Enemies/Boss/` | 102동 옥상 중계기함을 지키는 보스 (갈 때마다 하나) — CharacterModels.Skinned.cs (TripoBoss), Zombie.cs (BossFire·BossChief·BossTech), ZombieTripoBuild.BuildBoss. 유료 구독 중에 웹 스튜디오 구독 크레딧으로 만듦 | 2026-11-28 | 사용 |
 | 75 | 3D 모델 | 아이템 1차 10종 (손전등·배터리·물병 뚜껑·통조림·붕대·연료통·천·막대기·고철·돌, item_<id>) — Tripo AI 웹 스튜디오로 글→그림→3D 모델<br><small>그림: Nano Banana Pro, 구독 무료 그림 횟수 (0크레딧). 예전 게임 아이템의 색·모양을 잇는 후보 중 사용자 선택 (붕대·물은 사용자 참고 그림을 따름), 모델: H3.5 프리뷰 고정밀 (4K · 6만), 하나에 60크레딧. 쓰는 것 10개 = 600크레딧 (손전등 8cb74049 · 배터리 433a4f2e · 뚜껑 7ae0257e · 통조림 54691455 · 붕대 b1f2bb96 · 연료통 b30d4fd3 · 천 db2a1c16 · 막대기 cb761482 · 고철 6e0afd5a · 돌 083ebd94). 사용자가 되돌린 첫 모델 7개(420크레딧)는 쓰지 않음, 품질 4단계, 통조림·배터리 라벨과 붕대 띠 글씨는 코드로 그려 표면에 붙임, 물병은 투명 병을 코드로 두고 뚜껑만 Tripo. Blender 점검 통과 (구멍 0, 비침 0 px)</small> | Tripo AI (Holymolly Ltd)로 생성, 맵 모델링 세션 | Tripo-유료 | `Assets/ThirdParty/Tripo/Models/item_<id>/ (만든 방법: 폴더마다 SOURCE.md), Assets/Resources/Items/<id>.prefab` | 아이템 10종의 바닥·손·아이콘 모델 — ItemVisuals.Build → ItemVisuals.Tripo.cs (TripoBuild), GameSceneBuilder.TripoItems.cs. 유료 구독 중에 웹 스튜디오 구독 크레딧으로 만듦 | 2026-11-29 | 사용 |
 | 76 | 3D 모델 | 아이템 2차 11종 (야구 배트·나사 배트·합금 방망이·단검·새총·망치·생고기·구운 고기·구급상자·라이터+부싯돌·돌주머니, item_<id>) — Tripo AI 웹 스튜디오로 글→그림→3D 모델<br><small>그림: Nano Banana Pro, 구독 무료 그림 횟수 (0크레딧). 지금 게임 모델의 색·모양을 잇는 설명문 24개 × 4장 중 사용자 선택 ('추천대로 생성'), 모델: H3.5 프리뷰 고정밀 (4K · 6만), 하나에 60크레딧, 12개 = 720크레딧 (라이터와 부싯돌은 모델 둘). 작업 번호는 폴더마다 SOURCE.md, 품질 4단계, 구급상자 앞 표지판 글씨는 코드로, 부싯돌은 라이터의 바닥용 부품. Blender 점검 통과 (구멍 0, 비침 0 px)</small> | Tripo AI (Holymolly Ltd)로 생성, 맵 모델링 세션 | Tripo-유료 | `Assets/ThirdParty/Tripo/Models/item_<id>/ (만든 방법: 폴더마다 SOURCE.md), Assets/Resources/Items/<id>.prefab` | 아이템 11종의 바닥·손·아이콘 모델 — ItemVisuals.Build → ItemVisuals.Tripo.cs, GameSceneBuilder.TripoItems.cs. 유료 구독 중에 웹 스튜디오 구독 크레딧으로 만듦 | 2026-11-30 | 사용 |
+| 77 | 3D 모델 | 아이템 3차 10종 (낡은 가방·일반 가방·고급 가방·가죽 방어구·철 방어구·합금 갑옷·밧줄·구리선·고무·가죽, item_<id>) — Tripo AI 웹 스튜디오로 글→그림→3D 모델<br><small>그림: Nano Banana Pro, 구독 무료 그림 횟수 (0크레딧). 지금 게임 모델의 색·모양을 잇는 설명문 20개 × 4장 중 사용자 선택, 모델: H3.5 프리뷰 고정밀 (4K · 6만), 하나에 60크레딧, 10개 = 600크레딧. 작업 번호는 폴더마다 SOURCE.md, 품질 4단계, 가방 아이콘은 지금 PNG 그대로. Blender 점검 통과 (구멍 0, 비침 0 px)</small> | Tripo AI (Holymolly Ltd)로 생성, 맵 모델링 세션 | Tripo-유료 | `Assets/ThirdParty/Tripo/Models/item_<id>/ (만든 방법: 폴더마다 SOURCE.md), Assets/Resources/Items/<id>.prefab` | 아이템 10종의 바닥·손·아이콘 모델 — ItemVisuals.Build → ItemVisuals.Tripo.cs, GameSceneBuilder.TripoItems.cs. 유료 구독 중에 웹 스튜디오 구독 크레딧으로 만듦 | 2026-12-01 | 사용 |
 
 ## 출처 링크
 
@@ -173,6 +174,7 @@
 - 102동 보스 세 명 (피폭된 소방관·아파트 관리소장·옥상 통신 수리공, boss_fire·boss_chief·boss_tech) — Tripo AI 웹 스튜디오로 글→그림→3D 모델→리토폴로지→자동 리깅 — https://studio.tripo3d.ai/
 - 아이템 1차 10종 (손전등·배터리·물병 뚜껑·통조림·붕대·연료통·천·막대기·고철·돌, item_<id>) — Tripo AI 웹 스튜디오로 글→그림→3D 모델 — https://studio.tripo3d.ai/
 - 아이템 2차 11종 (야구 배트·나사 배트·합금 방망이·단검·새총·망치·생고기·구운 고기·구급상자·라이터+부싯돌·돌주머니, item_<id>) — Tripo AI 웹 스튜디오로 글→그림→3D 모델 — https://studio.tripo3d.ai/
+- 아이템 3차 10종 (낡은 가방·일반 가방·고급 가방·가죽 방어구·철 방어구·합금 갑옷·밧줄·구리선·고무·가죽, item_<id>) — Tripo AI 웹 스튜디오로 글→그림→3D 모델 — https://studio.tripo3d.ai/
 
 ## 메모
 

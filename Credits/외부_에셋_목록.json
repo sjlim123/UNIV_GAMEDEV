@@ -1,6 +1,6 @@
 {
   "title": "벙커랩 (BUNKER LAB) — 외부 에셋 목록",
-  "updated": "2026-11-30",
+  "updated": "2026-12-01",
   "note": "게임에 쓰인 외부(직접 만들지 않은) 에셋 전부. 이 JSON이 원본이고, 같은 폴더의 .md와 .pdf는 build_credits.py로 만든다. 새 에셋을 쓰면 여기에 한 항목을 더하고 스크립트를 다시 돌린다. CC0는 출처 표기 의무가 없고 SIL OFL은 글꼴 파일을 그대로 넣을 때 라이선스 문서를 같이 두면 된다.",
   "licenses": {
     "CC0": {
@@ -1240,6 +1240,22 @@
       "location": "Assets/ThirdParty/Tripo/Models/item_<id>/ (만든 방법: 폴더마다 SOURCE.md), Assets/Resources/Items/<id>.prefab",
       "used_for": "아이템 11종의 바닥·손·아이콘 모델 — ItemVisuals.Build → ItemVisuals.Tripo.cs, GameSceneBuilder.TripoItems.cs. 유료 구독 중에 웹 스튜디오 구독 크레딧으로 만듦",
       "added": "2026-11-30",
+      "status": "사용",
+      "source": "https://studio.tripo3d.ai/"
+    },
+    {
+      "kind": "3D 모델",
+      "name": "아이템 3차 10종 (낡은 가방·일반 가방·고급 가방·가죽 방어구·철 방어구·합금 갑옷·밧줄·구리선·고무·가죽, item_<id>) — Tripo AI 웹 스튜디오로 글→그림→3D 모델",
+      "items": [
+        "그림: Nano Banana Pro, 구독 무료 그림 횟수 (0크레딧). 지금 게임 모델의 색·모양을 잇는 설명문 20개 × 4장 중 사용자 선택",
+        "모델: H3.5 프리뷰 고정밀 (4K · 6만), 하나에 60크레딧, 10개 = 600크레딧. 작업 번호는 폴더마다 SOURCE.md",
+        "품질 4단계, 가방 아이콘은 지금 PNG 그대로. Blender 점검 통과 (구멍 0, 비침 0 px)"
+      ],
+      "author": "Tripo AI (Holymolly Ltd)로 생성, 맵 모델링 세션",
+      "license": "Tripo-유료",
+      "location": "Assets/ThirdParty/Tripo/Models/item_<id>/ (만든 방법: 폴더마다 SOURCE.md), Assets/Resources/Items/<id>.prefab",
+      "used_for": "아이템 10종의 바닥·손·아이콘 모델 — ItemVisuals.Build → ItemVisuals.Tripo.cs, GameSceneBuilder.TripoItems.cs. 유료 구독 중에 웹 스튜디오 구독 크레딧으로 만듦",
+      "added": "2026-12-01",
       "status": "사용",
       "source": "https://studio.tripo3d.ai/"
     }
