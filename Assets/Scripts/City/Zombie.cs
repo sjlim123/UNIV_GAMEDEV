@@ -15,6 +15,10 @@ public class Zombie : MonoBehaviour, IDamageable
 {
     // 속도·시야·피해 등은 GameBalance 에셋에서 조정한다
     public float attackRange = 1.6f;
+    // 공격 속도 배율 (1 = 보통). 102동 보스전 2웨이브의 원거리 감염자는 0.75 (사용자 12-01 "보스전 한정으로 원거리 공격자의 공격속도 75%"): 예비 동작과 다음 공격까지의 틈이 1/0.75배로 길어진다
+    public float attackSpeed = 1f;
+    // 쓰러져도 아무것도 떨어뜨리지 않는다 (보스전 웨이브: 나갔다 들어오면 다시 나오므로 줍기 되풀이를 막는다)
+    public bool noLoot;
 
     // 관절 (Configure가 몸을 지을 때 채운다): 몸통·머리·턱·어깨·팔꿈치·엉덩이·무릎
     public Transform body, head, armL, armR, legL, legR, foreL, foreR, shinL, shinR, jaw;
@@ -371,7 +375,7 @@ public class Zombie : MonoBehaviour, IDamageable
 
     void StartAttack(Vector3 playerPos, float dist, float danger)
     {
-        attackTimer = stats.attackDelay;
+        attackTimer = stats.attackDelay / Mathf.Max(0.1f, attackSpeed);
         shooting = false;
         switch (Kind)
         {
@@ -381,7 +385,7 @@ public class Zombie : MonoBehaviour, IDamageable
                 slingDrawn = false;
                 slingSnap = -1;
                 aimPoint = playerPos + Vector3.up * 1.2f;
-                BeginWindup(RangedWindup);
+                BeginWindup(RangedWindup / Mathf.Max(0.1f, attackSpeed));
                 ProceduralAudio.PlayAt3D(ProceduralAudio.Rustle(), transform.position + Vector3.up * size, 0.7f, Random.Range(0.85f, 1.05f));
                 break;
             case ZombieKind.Heavy:
@@ -815,7 +819,7 @@ public class Zombie : MonoBehaviour, IDamageable
         var impulse = (flat * 90f + Vector3.up * 12f) * Mathf.Max(0.6f, size);
         var parts = Ragdoll.Human(rig, impulse);
         BodyImpact.Attach(parts, false, size); // 몸통·팔다리가 바닥에 닿는 순간 쿵·툭 소리와 바닥 먼지
-        DropLoot();
+        if (!noLoot) DropLoot();
 
         // 몸이 바닥에 늘어진 뒤 그 자리에 피가 번진다
         float settle = 0;

@@ -525,7 +525,7 @@ public static partial class GameSceneBuilder
         BuildAptTower(geo, points, dyn, Vector3.zero, 0f, r);
         // 옥상 무대 위로 떨어지는 재. 탑 기준 좌표로 잡아 탑을 옮겨도 따라간다
         var tower = geo.Find("Tower");
-        Apt102BossRoom(geo); // 옥탑 기계실 = 보스 방, 중계기함을 그 안으로 (GameSceneBuilder.Apt102BossRoom.cs, 난수를 쓰지 않는다)
+        Apt102BossRoom(geo, points); // 옥탑 기계실 = 보스 방, 중계기함을 그 안으로 (GameSceneBuilder.Apt102BossRoom.cs, 난수를 쓰지 않는다)
         var roofAsh = new Vector3(10.6f, 25.5f, 0f);
         int dynCount = dyn.childCount;
         AptTAsh(dyn, tower != null ? tower.TransformPoint(roofAsh) : roofAsh, new Vector3(4.5f, 1f, 10.5f), 20f, 250);

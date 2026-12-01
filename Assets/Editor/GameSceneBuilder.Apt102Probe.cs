@@ -281,11 +281,8 @@ public static partial class GameSceneBuilder
             new Post("G5b", SpawnKind.Raider, 0, 3.8f, 14.0f, 1.2f, 300f),
             new Post("G6", SpawnKind.Leather, 0, 6.5f, 16.8f, 3.9f, 180f),
             new Post("G7", SpawnKind.Normal, 0, 9.4f, 19.6f, -3.6f, 270f),
-            new Post("G8", SpawnKind.Heavy, 0, 9.4f, 22.4f, -1.8f, 0f),
-            new Post("G9", SpawnKind.Ranged, 0, 11.4f, 22.4f, -2.0f, 0f),
             new Post("G4", SpawnKind.Leather, 1, -6.5f, 11.2f, 3.9f, 180f),
             new Post("G5c", SpawnKind.Ranged, 1, -3.2f, 14.0f, 4.0f, 150f),
-            new Post("G8b", SpawnKind.Leather, 1, 10.6f, 22.4f, 3.6f, 180f),
             new Post("D1", SpawnKind.Dog, 0, -10.5f, 0f, 14.0f, 90f),
             new Post("D2", SpawnKind.Dog, 0, 11.0f, 0f, 18.6f, 200f),
         };
@@ -817,6 +814,10 @@ public static partial class GameSceneBuilder
                     if (Flat(bossRoom.outsideSpot.position, ArenaPoints[2].p) > 1f) bad.Add("outsideSpot " + V(bossRoom.outsideSpot.position) + "이 옥상 철문 앞이 아니다");
                     foreach (var sp in new[] { bossRoom.insideSpot, bossRoom.outsideSpot, bossRoom.bossSpot })
                         if (!NavMesh.SamplePosition(sp.position, out _, 0.6f, NavMesh.AllAreas)) bad.Add(sp.name + " " + V(sp.position) + " 0.6m 안에 내비메시가 없다");
+                    // 웨이브 자리 다섯 (1웨이브 감염자 둘, 2웨이브 원거리 감염자 셋, 12-01): 모두 기계실 바닥 내비메시 위
+                    if (bossRoom.waveSpots == null || bossRoom.waveSpots.Length != 5) bad.Add("BossRoom.waveSpots " + (bossRoom.waveSpots == null ? 0 : bossRoom.waveSpots.Length) + "개 (기대 5)");
+                    else foreach (var sp in bossRoom.waveSpots)
+                        if (sp == null || !NavMesh.SamplePosition(sp.position, out var wh, 0.6f, NavMesh.AllAreas) || Mathf.Abs(wh.position.y - bossRoom.bossSpot.position.y) > 0.3f) bad.Add("웨이브 자리 " + (sp == null ? "(빈 칸)" : V(sp.position)) + "가 기계실 바닥 내비메시 위가 아니다");
                 }
                 int ins = 0, outs = 0;
                 foreach (var d in InScene<BossRoomDoor>()) { if (d.room != bossRoom) bad.Add("철문 " + PathOf(d.transform) + "의 room이 비었거나 다르다"); else if (d.inside) ins++; else outs++; if (d.GetComponent<Collider>() == null) bad.Add("철문 " + PathOf(d.transform) + "에 콜라이더가 없어 쓸 수 없다"); }
@@ -1050,7 +1051,7 @@ public static partial class GameSceneBuilder
                 float turn = Mathf.Abs(Mathf.DeltaAngle(z.transform.eulerAngles.y, post.yaw));
                 if (turn > 2f) Warn("B2.guard", post.name + ": 보는 쪽 yaw " + F(z.transform.eulerAngles.y) + " (설계 " + F(post.yaw) + ")");
             }
-            if (good == Posts.Length) Pass("B2.guard", "지킴이 15곳 (G1 G2 G3a G3b G4 G5a G5b G5c G6 G7 G8 G8b G9 D1 D2) 종류·tier·자리·upstairs·guaranteed가 표와 같다");
+            if (good == Posts.Length) Pass("B2.guard", "지킴이 12곳 (G1 G2 G3a G3b G4 G5a G5b G5c G6 G7 D1 D2. 옥상 G8·G9·G8b는 12-01에 빠지고 싸움은 옥탑 기계실 웨이브로) 종류·tier·자리·upstairs·guaranteed가 표와 같다");
 
             // --- 수 ---
             int guaranteed = 0, tier0 = 0, tier1 = 0, dogs = 0, roam = 0;
@@ -1072,9 +1073,9 @@ public static partial class GameSceneBuilder
                     if (!z.name.StartsWith("Roam")) odd.Add(z.name + " (배회 자리 이름은 Roam1~Roam6)");
                 }
             }
-            if (guaranteed != 15 || tier0 != 12 || tier1 != 3 || dogs != 2 || roam != 6 || odd.Count > 0)
-                Fail("B2.count", "지킴이 " + guaranteed + " (기대 15: tier 0 " + tier0 + "/12, 그 가운데 들개 " + dogs + "/2, tier 1 " + tier1 + "/3), 배회 자리 " + roam + " (기대 6)" + (odd.Count > 0 ? " · " + Some(odd, 6) : ""));
-            else Pass("B2.count", "ZombieSpawnPoint " + zs.Count + "개: 지킴이 15 (tier 0 12곳 가운데 들개 2, tier 1 3곳), 배회 자리 6");
+            if (guaranteed != 12 || tier0 != 10 || tier1 != 2 || dogs != 2 || roam != 6 || odd.Count > 0) // 12-01: 옥상 G8·G9(tier 0)·G8b(tier 1)가 빠졌다
+                Fail("B2.count", "지킴이 " + guaranteed + " (기대 12: tier 0 " + tier0 + "/10, 그 가운데 들개 " + dogs + "/2, tier 1 " + tier1 + "/2), 배회 자리 " + roam + " (기대 6)" + (odd.Count > 0 ? " · " + Some(odd, 6) : ""));
+            else Pass("B2.count", "ZombieSpawnPoint " + zs.Count + "개: 지킴이 12 (tier 0 10곳 가운데 들개 2, tier 1 2곳), 배회 자리 6");
 
             // --- 무거운 감염자는 옥상에만 ---
             var low = new List<string>();

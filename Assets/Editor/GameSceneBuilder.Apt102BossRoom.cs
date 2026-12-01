@@ -13,8 +13,16 @@ public static partial class GameSceneBuilder
     static readonly Vector3 BossRoomCentre = new Vector3(200f, 22.4f, 0f);
     const float BossRoomHalfX = 8f, BossRoomHalfZ = 6f, BossRoomHeight = 4.2f;
 
-    static void Apt102BossRoom(Transform geo)
+    static void Apt102BossRoom(Transform geo, Transform points)
     {
+        // 옥상 지킴이 셋(G8 거대, G9 원거리, G8b 가죽)을 없앤다 (사용자 12-01 "옥상에서 없앰": 싸움은 기계실 웨이브 셋으로 몰아준다).
+        // 탑이 다 지은 뒤 지우므로 탑의 난수는 그대로다
+        foreach (var gname in new[] { "G8", "G9", "G8b" })
+        {
+            var gp = points != null ? points.Find(gname) : null;
+            if (gp != null) Object.DestroyImmediate(gp.gameObject);
+            else Debug.LogWarning("[GameSceneBuilder] Apt102: 옥상 지킴이 " + gname + "이 없다 (이미 빠졌거나 이름이 바뀌었다)");
+        }
         var tower = geo.Find("Tower");
         if (tower == null) { Debug.LogError("[GameSceneBuilder] Apt102: 탑이 없어 옥탑 기계실을 짓지 않습니다"); return; }
         var cab = tower.Find("RelayCabinet");
@@ -71,6 +79,10 @@ public static partial class GameSceneBuilder
         br.insideSpot = Group("InsideSpot", room, new Vector3(c.x, y + 0.05f, z0 + 1.4f));                     // 철문 안쪽, 북쪽을 본다
         br.outsideSpot = Group("OutsideSpot", room, tower.TransformPoint(new Vector3(9.5f, y + 0.05f, -3.9f)));   // 옥상 철문 앞, 북쪽을 본다 (방 묶음이 두 자리를 다 든다)
         br.bossSpot = Group("BossSpot", room, new Vector3(c.x, y + 0.05f, c.z + 2.8f), 180f);                  // 중계기함 앞, 남쪽(문)을 본다
+        // 웨이브 자리 (사용자 12-01: 1웨이브 감염자 둘 → 2웨이브 원거리 감염자 셋 → 3웨이브 보스). 모두 방 북쪽, 문(남쪽)을 본다
+        var waveAt = new[] { new Vector3(-4f, 0, 4.5f), new Vector3(4f, 0, 4.6f), new Vector3(-6.4f, 0, 5f), new Vector3(0f, 0, 4.4f), new Vector3(6.8f, 0, 2.4f) };
+        br.waveSpots = new Transform[waveAt.Length];
+        for (int i = 0; i < waveAt.Length; i++) br.waveSpots[i] = Group("WaveSpot" + i, room, new Vector3(c.x + waveAt[i].x, y + 0.05f, c.z + waveAt[i].z), 180f);
 
         // 통신 중계기함을 기계실 북쪽 벽으로 (남쪽을 본다). 앞의 보상 자리·문짝·불빛 연결은 그대로 따라온다
         cab.SetParent(room, true);
