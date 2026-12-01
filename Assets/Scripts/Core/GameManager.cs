@@ -160,9 +160,12 @@ public class GameManager : MonoBehaviour
     public void Damage(float amount, string cause)
     {
         if (IsGameOver || IsTransitioning) return;
+        if (CameraMotion.Guarded) return; // 보스 등장·붉은 밤 같은 카메라 연출 중(과 직후 0.6초)에는 피해를 받지 않는다
+        var from = UIManager.LastHitFrom; // FlashDamage가 비우기 전에 읽는다 (적의 공격일 때만 있다)
         State.Health -= amount;
         UI.FlashDamage(Mathf.Clamp01(amount / 30f));
-        if (PlayerController.Instance != null) PlayerController.Instance.Shake(0.35f);
+        if (from.HasValue) CameraMotion.HitFrom(from.Value, Mathf.Clamp(amount / 15f, 0.6f, 1.6f)); // 맞은 쪽에서 밀려나는 방향으로 고개가 튄다
+        if (PlayerController.Instance != null) PlayerController.Instance.Shake(from.HasValue ? 0.2f : 0.35f);
         if (State.Health <= 0)
         {
             State.Health = 0;

@@ -44,6 +44,8 @@ public class PlayerCombat : MonoBehaviour
             else if (weapon != null && weapon.Weapon == WeaponKind.Stab) PlayerHands.Instance.PlaySlash(); // 단검: 대각선 베기를 번갈아
             else PlayerHands.Instance.PlayPunch(); // 주먹·라이터 들이대기
         }
+        // 휘두르는 쪽으로 카메라가 살짝 기운다 (방망이 크게, 단검·주먹 작게)
+        CameraMotion.Roll(weapon != null && weapon.Weapon == WeaponKind.Swing ? -3f : weapon != null && weapon.Weapon == WeaponKind.Stab ? 2f : -1.5f);
         // 휘두르는 소리는 무기마다 다르다. 방망이는 뒤로 젖혔다가 내려칠 때 바람 소리가 나도록 조금 늦게 낸다
         var swing = EffectAudio.MeleeSwing(weapon);
         if (weapon != null && weapon.Weapon == WeaponKind.Swing) StartCoroutine(OneShotLater(swing, 0.4f, 0.1f));
@@ -127,6 +129,9 @@ public class PlayerCombat : MonoBehaviour
         }
         else source.PlayOneShot(EffectAudio.MeleeHit(weapon, killed), 1f);
         if (PlayerController.Instance != null) PlayerController.Instance.Shake(killed ? 0.55f : 0.18f); // 처치 때는 크게 흔들린다
+        // 타격감: 맞히면 아주 잠깐 멈칫, 처치하면 더 길게 멈칫하고 시야가 잠깐 조였다 풀린다
+        CameraMotion.HitStop(killed ? 0.07f : 0.035f);
+        if (killed) CameraMotion.FovPunch(-5f);
         HitEffects.PlayerHit(targetObj, point, forward, killed);
         if (lighter && !killed)
         {

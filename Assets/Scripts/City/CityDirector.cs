@@ -146,6 +146,7 @@ public class CityDirector : MonoBehaviour
     void StartRedNight(GameManager gm)
     {
         IsRedNight = true;
+        CameraMotion.LookUp(1.4f); // 붉은 밤이 오는 순간 하늘을 올려다본다 (연출 중에는 피해 없음)
         TimeLeft = 0;
         baseFog = RenderSettings.fogColor;
         baseAmbient = RenderSettings.ambientLight;

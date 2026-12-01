@@ -41,6 +41,7 @@ public class Zombie : MonoBehaviour, IDamageable
     AudioSource voice, feet;
     GameBalance balance;
     EnemyStats stats;
+    bool bossIntroShown; // 보스 등장 연출은 한 번만
     PlayerFlashlight playerLight;
     float health, lostSightTimer, attackTimer, groanTimer, wanderTimer, lookTimer, staggerTimer, repathTimer, doorTimer, animPhase, lunge;
     float windup, windupLength, stepDistance, baseAttackRange, size = 1f;
@@ -208,6 +209,13 @@ public class Zombie : MonoBehaviour, IDamageable
         {
             if (state != State.Chase)
             {
+                // 보스를 처음 마주치면 카메라가 보스를 바라보고 이름이 뜬다 (그동안 조작을 막고 피해를 받지 않는다)
+                if (IsBoss && !bossIntroShown)
+                {
+                    bossIntroShown = true;
+                    CameraMotion.Cinematic(transform.position + Vector3.up * 1.5f * size, 1.6f, 10f);
+                    GameManager.Instance.UI.ShowMessage($"<size=30>{stats.displayName}</size>", 2.5f);
+                }
                 Scream();
                 Tutorial.Hint(Tutorial.HintZombie, "감염자가 알아챘다. 달리면 소리가 커지고, 앉으면 조용하다. 무기를 들고 벽을 등지자.");
             }
