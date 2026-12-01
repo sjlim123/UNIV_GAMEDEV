@@ -611,7 +611,7 @@ public static class UIStyle
         }
     }
 
-    static Sprite ring, dot, vignette;
+    static Sprite ring, dot, vignette, aimRing;
 
     // 가운데는 투명하고 가장자리로 갈수록 짙어지는 화면 테두리 (붉은 밤)
     public static Sprite Vignette
@@ -640,6 +640,8 @@ public static class UIStyle
     public static Sprite Ring => ring != null ? ring : ring = Circle("UIRing", 64, 3.2f);
     // 점 조준점: 꽉 찬 원
     public static Sprite Dot => dot != null ? dot : dot = Circle("UIDot", 32, 0f);
+    // 점 조준점이 쓸 수 있는 것을 볼 때 두르는 고리: 작게 쓰므로 Ring보다 두껍게 (지름의 10%)
+    public static Sprite AimRing => aimRing != null ? aimRing : aimRing = Circle("UIAimRing", 64, 6.4f);
 
     // thickness가 0이면 꽉 찬 원, 아니면 그 두께의 고리
     static Sprite Circle(string name, int size, float thickness)

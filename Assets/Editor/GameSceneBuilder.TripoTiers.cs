@@ -175,6 +175,33 @@ public static partial class GameSceneBuilder
         p = cp; n = cn; u = cu;
     }
 
+    // 길이 0인 법선 고치기: 줄이다 남은 아주 가는(넓이 0에 가까운) 면의 꼭짓점은 법선이 0이 되어, 셰이더가 정규화하면 NaN이 되고
+    // 빛 번짐(블룸)이 그 한 점을 하얀 덩어리로 키워 화면이 번쩍였다 (11-27 '사진 플래시' 버그). 그 꼭짓점을 쓰는 면들의 넓이 가중 법선,
+    // 그것도 0이면 같은 면의 다른 꼭짓점 법선 평균, 그래도 없으면 위(+Y)로 채운다. 고친 꼭짓점 수를 돌려준다
+    public static int TtFixZeroNormals(IList<Vector3> p, IList<Vector3> n, IList<int> tris)
+    {
+        var bad = new List<int>();
+        for (int i = 0; i < n.Count; i++) { float l = n[i].sqrMagnitude; if (float.IsNaN(l) || l < 1e-8f) bad.Add(i); }
+        if (bad.Count == 0) return 0;
+        var face = new Vector3[n.Count]; var nb = new Vector3[n.Count];
+        for (int i = 0; i + 2 < tris.Count; i += 3)
+        {
+            int a = tris[i], b = tris[i + 1], c = tris[i + 2];
+            var fn = Vector3.Cross(p[b] - p[a], p[c] - p[a]);
+            face[a] += fn; face[b] += fn; face[c] += fn;
+            foreach (int v in new[] { a, b, c })
+                foreach (int o in new[] { a, b, c })
+                    if (o != v && n[o].sqrMagnitude >= 1e-8f) nb[v] += n[o];
+        }
+        // Vector3.normalized는 길이 1e-5 아래를 0으로 돌려주므로 (가는 면의 법선이 바로 그 크기) 길이로 직접 나눈다
+        foreach (int i in bad)
+        {
+            float lf = face[i].magnitude, ln = nb[i].magnitude;
+            n[i] = lf > 1e-12f ? face[i] / lf : ln > 1e-6f ? nb[i] / ln : Vector3.up;
+        }
+        return bad.Count;
+    }
+
     // 면 목록으로 메시 파일을 쓴다 (있으면 고쳐 쓴다). 쓰인 꼭짓점만 넣는다
     static Mesh TtSaveMesh(string path, string name, List<Vector3> p, List<Vector3> n, List<Vector2> u, List<int> tris)
     {
@@ -185,6 +212,7 @@ public static partial class GameSceneBuilder
         mesh.Clear();
         mesh.name = name;
         mesh.indexFormat = p.Count > 65535 ? UnityEngine.Rendering.IndexFormat.UInt32 : UnityEngine.Rendering.IndexFormat.UInt16;
+        TtFixZeroNormals(p, n, t);
         mesh.SetVertices(p); mesh.SetNormals(n); mesh.SetUVs(0, u); mesh.SetTriangles(t, 0);
         mesh.RecalculateBounds();
         mesh.UploadMeshData(false);
@@ -423,6 +451,7 @@ public static partial class GameSceneBuilder
             mesh.Clear();
             mesh.name = id + suf;
             mesh.indexFormat = p2.Count > 65535 ? UnityEngine.Rendering.IndexFormat.UInt32 : UnityEngine.Rendering.IndexFormat.UInt16;
+            TtFixZeroNormals(p2, n2, t2);
             mesh.SetVertices(p2); mesh.SetNormals(n2); mesh.SetUVs(0, u2); mesh.SetTriangles(t2, 0);
             mesh.RecalculateBounds();
             mesh.UploadMeshData(false);

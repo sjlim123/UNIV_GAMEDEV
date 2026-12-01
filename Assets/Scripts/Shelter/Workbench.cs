@@ -2,7 +2,7 @@ using System.Collections;
 using UnityEngine;
 
 // 제작대: F로 제작 창을 연다 (화면은 UIManager.Workbench.cs). 조합 규칙은 여기에 모아 둔다 (화로도 함께 쓴다).
-// 무언가 만들면 상 위의 망치가 들렸다 내려찍히며 쾅 소리와 먼지가 난다
+// 무언가 만들면 상 위의 망치가 약 2.5초 동안 땅땅 두드리다 마지막에 쾅 내려찍히며 먼지가 난다
 public class Workbench : Interactable
 {
     public static Workbench Instance { get; private set; }
@@ -98,49 +98,82 @@ public class Workbench : Interactable
 
     Vector3 HitPoint => hammerHead != null ? hammerHead.position + Vector3.up * 0.02f : transform.TransformPoint(new Vector3(0, 0.94f, 0));
 
-    // 제작 연출: 망치가 들렸다 내려찍힌다. 이미 휘두르는 중이면(연달아 만들 때) 소리와 먼지만
+    // 제작 연출 (약 2.5초): 망치로 네 번 가볍게 두드리고 더 높이 들어 한 번 세게 내려찍는다. 두드릴 때마다 땅 소리와 불꽃, 마지막엔 먼지까지.
+    // (전에는 한 번 내려찍고 0.45초에 끝나 너무 짧다는 피드백, 11-27) 이미 두드리는 중이면(연달아 만들 때) 처음부터 다시 센다
+    const int LightStrikes = 4;
+    const float LightRaise = 0.26f, LightDrop = 0.09f, LightBounce = 0.1f, HeavyRaise = 0.42f, HeavyDrop = 0.1f, HeavyBounce = 0.2f;
+    public const float CraftSeconds = LightStrikes * (LightRaise + LightDrop + LightBounce) + HeavyRaise + HeavyDrop + HeavyBounce; // ≈ 2.5초
+    int strikesLeft;
+
     public void PlayCraftFx()
     {
-        if (hammer == null || hammering) { Hit(); return; }
+        strikesLeft = LightStrikes + 1;
+        if (hammering) return;
+        if (hammer == null) { StartCoroutine(StrikesWithoutHammer()); return; }
         StartCoroutine(HammerRoutine());
     }
 
     IEnumerator HammerRoutine()
     {
         hammering = true;
-        const float lift = 48f, raise = 0.22f, drop = 0.09f;
-        for (float t = 0; t < raise; t += Time.deltaTime)
+        while (strikesLeft > 0)
         {
-            float k = t / raise;
-            Swing(lift * (1 - (1 - k) * (1 - k)));
-            yield return null;
+            bool heavy = strikesLeft == 1;
+            float lift = heavy ? 62f : 30f, raise = heavy ? HeavyRaise : LightRaise, drop = heavy ? HeavyDrop : LightDrop, bounce = heavy ? HeavyBounce : LightBounce;
+            for (float t = 0; t < raise; t += Time.deltaTime)
+            {
+                float k = t / raise;
+                Swing(lift * (1 - (1 - k) * (1 - k)));
+                yield return null;
+            }
+            for (float t = 0; t < drop; t += Time.deltaTime)
+            {
+                float k = t / drop;
+                Swing(lift * (1 - k * k));
+                yield return null;
+            }
+            Swing(0);
+            Hit(heavy);
+            strikesLeft--;
+            // 맞고 살짝 튄다
+            for (float t = 0; t < bounce; t += Time.deltaTime)
+            {
+                Swing((heavy ? 5f : 3f) * Mathf.Sin(t / bounce * Mathf.PI));
+                yield return null;
+            }
+            Swing(0);
         }
-        for (float t = 0; t < drop; t += Time.deltaTime)
+        hammering = false;
+    }
+
+    // 망치 모델이 없을 때: 같은 박자로 소리와 효과만
+    IEnumerator StrikesWithoutHammer()
+    {
+        hammering = true;
+        while (strikesLeft > 0)
         {
-            float k = t / drop;
-            Swing(lift * (1 - k * k));
-            yield return null;
+            bool heavy = strikesLeft == 1;
+            yield return new WaitForSeconds(heavy ? HeavyRaise + HeavyDrop : LightRaise + LightDrop);
+            Hit(heavy);
+            strikesLeft--;
+            yield return new WaitForSeconds(heavy ? HeavyBounce : LightBounce);
         }
-        Swing(0);
-        Hit();
-        // 맞고 살짝 튄다
-        for (float t = 0; t < 0.14f; t += Time.deltaTime)
-        {
-            Swing(5f * Mathf.Sin(t / 0.14f * Mathf.PI));
-            yield return null;
-        }
-        Swing(0);
         hammering = false;
     }
 
     void Swing(float angle) => hammer.rotation = Quaternion.AngleAxis(angle, hammerAxis);
 
-    void Hit()
+    void Hit(bool heavy)
     {
         var p = HitPoint;
-        Vfx.BenchHit(p);
-        ProceduralAudio.PlayAt(EffectAudio.HammerHit(), p, 0.9f, Random.Range(0.92f, 1.08f), 1f, 25f);
-        if (PlayerController.Instance != null) PlayerController.Instance.Shake(0.25f);
+        if (heavy) Vfx.BenchHit(p);
+        else
+        {
+            Vfx.SparkBurst(p + Vector3.up * 0.02f, Vector3.up, 4, 1f, 2.4f, 0.9f, 0.7f);
+            Vfx.Flash(p + Vector3.up * 0.03f, 0.12f, 0.06f, new Color(1f, 0.8f, 0.5f));
+        }
+        ProceduralAudio.PlayAt(EffectAudio.HammerHit(), p, heavy ? 0.9f : 0.6f, Random.Range(heavy ? 0.9f : 1f, heavy ? 1f : 1.12f), 1f, 25f);
+        if (PlayerController.Instance != null) PlayerController.Instance.Shake(heavy ? 0.25f : 0.08f);
     }
 
     // 전력이 없으면 작업등과 공구를 쓸 수 없다
@@ -202,11 +235,15 @@ public class Workbench : Interactable
             s.FurnaceBuilt = true;
             gm.UI.ShowMessage($"{UIManager.ColoredName(recipe.ResultId)}{PlayerHotbar.Eul(ItemDatabase.Name(recipe.ResultId))} 거실 벽 앞에 설치했다. 부싯돌과 라이터가 있으면 불을 붙일 수 있다.", 4f);
             PlayHammer(soundAt);
-            // 망치질 뒤에 화로가 쿵 내려앉는다
+            // 망치질 뒤에 화로가 쿵 내려앉는다 (화로는 0.5초 뒤에 나타나 떨어지므로, 마지막 내려찍기에 맞춰 그만큼 기다렸다 시작한다)
             if (Furnace.Instance != null)
             {
-                Furnace.Instance.RefreshBuilt();
-                Furnace.Instance.PlayInstall();
+                if (Instance != null) Instance.StartCoroutine(InstallFurnaceAfter(CraftSeconds - 0.5f));
+                else
+                {
+                    Furnace.Instance.RefreshBuilt();
+                    Furnace.Instance.PlayInstall();
+                }
             }
             return true;
         }
@@ -214,6 +251,14 @@ public class Workbench : Interactable
         gm.UI.ShowMessage($"{UIManager.ColoredName(recipe.ResultId)} x{recipe.ResultCount} 제작 완료" + (toHand ? "" : " (무거워서 창고에 넣었다)") + "  <size=18><color=#a8a294>" + used + "</color></size>", 3f);
         PlayHammer(soundAt);
         return true;
+    }
+
+    static IEnumerator InstallFurnaceAfter(float delay)
+    {
+        yield return new WaitForSeconds(delay);
+        if (Furnace.Instance == null) yield break;
+        Furnace.Instance.RefreshBuilt();
+        Furnace.Instance.PlayInstall();
     }
 
     // 제작대가 씬에 있으면 망치질 연출, 없으면 소리만

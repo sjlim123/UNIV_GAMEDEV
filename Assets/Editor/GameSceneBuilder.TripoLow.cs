@@ -824,6 +824,7 @@ public static partial class GameSceneBuilder
         if (isNew) mesh = new Mesh();
         mesh.Clear();
         mesh.name = id + suf;
+        TtFixZeroNormals(m.pos, m.nrm, m.tri); // 길이 0 법선 → NaN → 화면 번쩍임 (11-27)
         mesh.SetVertices(m.pos); mesh.SetNormals(m.nrm); mesh.SetUVs(0, uv); mesh.SetTriangles(m.tri, 0);
         mesh.RecalculateBounds();
         if (isNew) AssetDatabase.CreateAsset(mesh, $"{dir}/{id}{suf}.asset");

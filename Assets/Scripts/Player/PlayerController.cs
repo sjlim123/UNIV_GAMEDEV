@@ -18,6 +18,7 @@ public class PlayerController : MonoBehaviour
     CharacterController cc;
     Camera cam;
     AudioSource stepSource;
+    const float FootstepVolume = 0.9f; // 플레이어 발소리 전체 크기 (11-27 피드백: 10% 줄임)
     float pitch, verticalVelocity, bobTimer, stepDistance, shake, extraNoise;
     float staminaRegenTimer;
     bool exhausted; // 스테미너를 다 쓰면 일정량 찰 때까지 달릴 수 없다
@@ -231,8 +232,7 @@ public class PlayerController : MonoBehaviour
                 Stamina -= cost;
                 float height = balance.jumpHeight * (IsHeavy ? 0.75f : 1f);
                 verticalVelocity = Mathf.Sqrt(2f * 9.81f * Mathf.Max(0.05f, height));
-                stepSource.pitch = Random.Range(0.9f, 1.1f);
-                stepSource.PlayOneShot(ProceduralAudio.JumpEffort(), 0.45f);
+                // 뛰는 순간의 '훅' 소리는 어색하다는 피드백(11-27)으로 뺐다: 점프는 착지할 때만 소리가 난다 (적이 듣는 소음은 그대로)
                 MakeNoise(0.8f);
                 landVelocity -= 0.25f; // 몸을 웅크렸다 뛰는 느낌
             }
@@ -282,10 +282,11 @@ public class PlayerController : MonoBehaviour
                 stepDistance = 0;
                 stepSource.pitch = Random.Range(0.92f, 1.08f);
                 // 발밑 바닥에 맞는 실제 녹음 발소리 (Footsteps). 웅덩이를 밟으면 물 발소리 (물결과 물방울은 PuddleFx가 낸다)
+                // FootstepVolume: 발소리가 조금 크다는 피드백(11-27)으로 전체를 10% 줄였다
                 if (PuddleFx.Step(transform.position, IsCrouching ? 0.35f : IsRunning ? 1f : 0.6f, false, transform.forward))
-                    stepSource.PlayOneShot(Footsteps.Clip(Footsteps.Surface.Water), IsCrouching ? 0.3f : IsRunning ? 0.9f : 0.6f);
+                    stepSource.PlayOneShot(Footsteps.Clip(Footsteps.Surface.Water), (IsCrouching ? 0.3f : IsRunning ? 0.9f : 0.6f) * FootstepVolume);
                 else
-                    stepSource.PlayOneShot(Footsteps.Clip(Footsteps.SurfaceUnder(transform.position, transform)), IsCrouching ? 0.18f : IsRunning ? 0.85f : 0.5f);
+                    stepSource.PlayOneShot(Footsteps.Clip(Footsteps.SurfaceUnder(transform.position, transform)), (IsCrouching ? 0.18f : IsRunning ? 0.85f : 0.5f) * FootstepVolume);
             }
         }
         else bobTimer = Mathf.Lerp(bobTimer, Mathf.Round(bobTimer / Mathf.PI) * Mathf.PI, dt * 5);

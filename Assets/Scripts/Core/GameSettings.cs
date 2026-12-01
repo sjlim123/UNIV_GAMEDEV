@@ -21,7 +21,8 @@ public static class GameSettings
     public static readonly string[] CrosshairColorNames = { "흰색", "초록", "노랑", "빨강", "하늘색" };
     public static readonly Color[] CrosshairColors =
     {
-        new Color(1f, 1f, 1f), new Color(0.45f, 1f, 0.45f), new Color(1f, 0.88f, 0.3f), new Color(1f, 0.35f, 0.3f), new Color(0.45f, 0.85f, 1f),
+        // 흰색은 게임 분위기에 맞게 조금 바랜 뼈색 (11-27)
+        new Color(0.925f, 0.886f, 0.808f), new Color(0.45f, 1f, 0.45f), new Color(1f, 0.88f, 0.3f), new Color(1f, 0.35f, 0.3f), new Color(0.45f, 0.85f, 1f),
     };
     public static readonly string[] CrosshairSizeNames = { "작게", "보통", "크게" };
 
@@ -141,6 +142,13 @@ public static class GameSettings
         VolumeEnemy = PlayerPrefs.GetFloat("set_volEnemy", 1f);
         VolumeUI = PlayerPrefs.GetFloat("set_volUI", 1f);
         CrosshairStyle = Mathf.Clamp(PlayerPrefs.GetInt("set_crossStyle", 0), 0, CrosshairStyleNames.Length - 1);
+        // 11-27: 조준점을 서바이벌 게임 같은 작은 점으로 새로 그렸다. 예전에 고른 모양은 한 번만 새 점으로 바꾼다 (그 뒤에는 고른 대로)
+        if (PlayerPrefs.GetInt("set_crossV2", 0) == 0)
+        {
+            CrosshairStyle = 0;
+            PlayerPrefs.SetInt("set_crossStyle", 0);
+            PlayerPrefs.SetInt("set_crossV2", 1);
+        }
         CrosshairColor = Mathf.Clamp(PlayerPrefs.GetInt("set_crossColor", 0), 0, CrosshairColors.Length - 1);
         CrosshairSize = Mathf.Clamp(PlayerPrefs.GetInt("set_crossSize", 1), 0, CrosshairSizeNames.Length - 1);
     }
@@ -386,6 +394,8 @@ public static class GameSettings
         {
             cam.fieldOfView = Fov;
             var data = cam.GetUniversalAdditionalCameraData();
+            // 계산이 깨진 점(NaN)을 검게 지운다: 그대로 두면 빛 번짐(블룸)이 한 점을 화면만 한 하얀 덩어리로 키워 번쩍인다 (11-27 '사진 플래시' 버그)
+            data.stopNaN = true;
             bool msaaChoice = AntiAlias >= 3;
             data.antialiasing = SharpenExp ? AntialiasingMode.TemporalAntiAliasing
                 : AntiAlias == 1 ? AntialiasingMode.FastApproximateAntialiasing

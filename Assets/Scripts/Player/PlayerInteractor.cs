@@ -6,6 +6,11 @@ public class PlayerInteractor : MonoBehaviour
     public Camera cam;
     public float range = 2.6f;
 
+    // 지금 조준선에 있는 쓸 수 있는 것 (없으면 null). 점 조준점이 이것을 보면 고리를 두른다 (UIManager.Crosshair)
+    public static Interactable Current { get; private set; }
+
+    void OnDisable() => Current = null;
+
     void Update()
     {
         var gm = GameManager.Instance;
@@ -17,6 +22,7 @@ public class PlayerInteractor : MonoBehaviour
             current = hit.collider.GetComponentInParent<Interactable>();
             if (current != null && !current.CanInteract) current = null;
         }
+        Current = current;
 
         gm.UI.SetPrompt(current != null ? $"[{KeyBindings.Label(GameAction.Interact)}] " + current.Prompt : "", current != null ? current.Info : null);
         InteractOutline.Show(current);
