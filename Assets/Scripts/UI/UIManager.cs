@@ -690,6 +690,7 @@ public partial class UIManager : MonoBehaviour
         var s = gm.State;
 
         UpdateLoading();
+        UpdateBossCard(); // 보스 이름 카드 (UIManager.BossCard.cs)
         WatchItemDrag(); // 끌던 그림이 남지 않도록 버튼이 떼어졌는지 매 프레임 본다
         UpdateTipKnob();
         bool inField = PlayerController.Instance != null && !gm.IsGameOver && boxTarget < 0.5f; // 죽거나 엔딩이면, 그리고 출입 연출 동안은 HUD를 치운다

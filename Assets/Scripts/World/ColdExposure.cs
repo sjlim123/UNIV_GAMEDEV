@@ -14,6 +14,9 @@ public class ColdExposure : MonoBehaviour
     public static float FreezeDamage => GameBalance.Data.coldFreezeDamage;
 
     public float Heat { get; private set; } = 100f;
+    // 체온 0%면 스태미나가 이 배율로 느리게 찬다 (임시 수치, 2026-12-01). PlayerController가 읽는다
+    public const float FrozenStaminaRegenMul = 0.5f;
+    public static float StaminaRegenMul => Instance != null && Instance.Heat <= 0f ? FrozenStaminaRegenMul : 1f;
     public bool Indoors { get; private set; }
     public static float CoatDrainMul => GameBalance.Data.coatColdDrainMultiplier; // 방한 외투를 가지고 있으면 이 배율로 준다 (0.5 = 절반)
     public bool HasCoat { get; private set; }
@@ -45,7 +48,7 @@ public class ColdExposure : MonoBehaviour
         if (!warnedLow && Heat <= 50f) { warnedLow = true; gm.UI.ShowMessage("몸이 식고 있다. 건물 안으로 들어가 몸을 녹이자.", 4f); }
         if (Heat <= 0f)
         {
-            if (!warnedZero) { warnedZero = true; gm.UI.ShowMessage("몸이 얼어붙는다! 체력이 계속 줄어든다.", 4f); }
+            if (!warnedZero) { warnedZero = true; gm.UI.ShowMessage("몸이 얼어붙는다! 체력이 계속 줄고 숨이 잘 돌아오지 않는다.", 4f); }
             freezeTimer += dt;
             if (freezeTimer >= FreezeInterval) { freezeTimer = 0; gm.Damage(FreezeDamage, "추위를 끝내 버티지 못했다."); }
         }

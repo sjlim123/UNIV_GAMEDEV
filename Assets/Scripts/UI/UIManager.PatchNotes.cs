@@ -293,8 +293,16 @@ public partial class UIManager
             hl.childControlHeight = true;
             hl.childForceExpandWidth = false;
             hl.childForceExpandHeight = false;
-            var dot = NewText(line, "•", 24, TextAnchor.UpperCenter, color, FontBold);
-            dot.gameObject.AddComponent<LayoutElement>().preferredWidth = 14;
+            // 글머리 점: 글자(•)로 그리면 글꼴 높이 때문에 둘째 줄 옆에 붙었다 → 첫 줄 높이(26) 칸 가운데에 작은 원 그림
+            var dotBox = NewRect("Dot", line);
+            var dle = dotBox.gameObject.AddComponent<LayoutElement>();
+            dle.preferredWidth = dle.minWidth = 14;
+            dle.preferredHeight = dle.minHeight = 26;
+            var dot = NewRect("Mark", dotBox).gameObject.AddComponent<Image>();
+            Place(dot.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(7, 7));
+            dot.sprite = UIStyle.Dot;
+            dot.color = color;
+            dot.raycastTarget = false;
             var t = NewText(line, item, 21, TextAnchor.UpperLeft, Text);
             t.lineSpacing = 1.2f;
             t.gameObject.AddComponent<LayoutElement>().flexibleWidth = 1;

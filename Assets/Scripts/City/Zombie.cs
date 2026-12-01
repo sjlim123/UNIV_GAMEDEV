@@ -91,6 +91,7 @@ public class Zombie : MonoBehaviour, IDamageable
     public void Alert(Vector3 position)
     {
         if (state == State.Dead) return;
+        if (state != State.Chase) BossIntro(); // 보스 방이 곧장 쫓게 해도 등장 연출은 나온다 (BossRoom 3웨이브)
         lastKnown = position;
         lostSightTimer = 0;
         state = State.Chase;
@@ -213,13 +214,7 @@ public class Zombie : MonoBehaviour, IDamageable
         {
             if (state != State.Chase)
             {
-                // 보스를 처음 마주치면 카메라가 보스를 바라보고 이름이 뜬다 (그동안 조작을 막고 피해를 받지 않는다)
-                if (IsBoss && !bossIntroShown)
-                {
-                    bossIntroShown = true;
-                    CameraMotion.Cinematic(transform.position + Vector3.up * 1.5f * size, 1.6f, 10f);
-                    GameManager.Instance.UI.ShowMessage($"<size=30>{stats.displayName}</size>", 2.5f);
-                }
+                BossIntro();
                 Scream();
                 Tutorial.Hint(Tutorial.HintZombie, "감염자가 알아챘다. 달리면 소리가 커지고, 앉으면 조용하다. 무기를 들고 벽을 등지자.");
             }
@@ -665,6 +660,15 @@ public class Zombie : MonoBehaviour, IDamageable
         voice.pitch = VoicePitch();
         voice.PlayOneShot(ProceduralAudio.ZombieGroan(), chasing ? 1f : 0.85f);
         mouth = 1;
+    }
+
+    // 보스를 처음 마주치면 카메라가 보스를 바라보고 이름 카드가 뜬다 (그동안 조작을 막고 피해를 받지 않는다, CameraMotion)
+    void BossIntro()
+    {
+        if (!IsBoss || bossIntroShown) return;
+        bossIntroShown = true;
+        CameraMotion.Cinematic(transform.position + Vector3.up * 1.5f * size, 1.6f, 10f);
+        GameManager.Instance.UI.ShowBossCard(stats.displayName, "삼일아파트 102동 · 보스");
     }
 
     void Scream()

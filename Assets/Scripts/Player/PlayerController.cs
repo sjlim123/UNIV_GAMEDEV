@@ -169,7 +169,7 @@ public class PlayerController : MonoBehaviour
             staminaRegenTimer = 0;
             return;
         }
-        staminaRegenTimer += dt;
+        staminaRegenTimer += dt * ColdExposure.StaminaRegenMul; // 한파에 체온 0%면 절반 속도로 찬다
         while (staminaRegenTimer >= balance.staminaRegenInterval)
         {
             staminaRegenTimer -= balance.staminaRegenInterval;
