@@ -628,7 +628,7 @@ public static partial class GameSceneBuilder
         }
         for (int s = 0; s < segments; s++)
         {
-            tris.Add(c); tris.Add(c + 1 + s); tris.Add(c + 2 + s);
+            tris.Add(c); tris.Add(c + 2 + s); tris.Add(c + 1 + s); // 위를 보는 감기 (12-01 전에는 아래를 봐서 밑동·기둥 윗면이 위에서 뚫려 보였다)
         }
         var m = new Mesh { name = key };
         m.SetVertices(verts);
@@ -769,8 +769,8 @@ public static partial class GameSceneBuilder
                 }
                 for (int s = 0; s < sides; s++)
                 {
-                    int r0 = center + 1 + s, r1 = r0 + 1; // 위 뚜껑 (가운데, s, s+1), 아래는 반대. 주의(11-30 검토): 이 위 뚜껑은 아래를 보게 감겨 있다 (위에서 보면 뚫려 보임) — 고치려면 맵을 다시 만들어야 해서 아직 그대로
-                    if (y > 0) { tris.Add(center); tris.Add(r0); tris.Add(r1); } else { tris.Add(center); tris.Add(r1); tris.Add(r0); }
+                    int r0 = center + 1 + s, r1 = r0 + 1; // 위 뚜껑은 위를, 아래 뚜껑은 아래를 보게 (12-01 전에는 둘 다 반대라 기둥 끝이 뚫려 보였다. 이미 만든 맵 메시는 12-01에 직접 고침)
+                    if (y > 0) { tris.Add(center); tris.Add(r1); tris.Add(r0); } else { tris.Add(center); tris.Add(r0); tris.Add(r1); }
                 }
             }
         var m = new Mesh { name = "KCyl" + sides + (caps ? "c" : ""), hideFlags = HideFlags.HideAndDontSave };
