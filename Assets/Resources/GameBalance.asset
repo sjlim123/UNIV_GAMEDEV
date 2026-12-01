@@ -51,6 +51,7 @@ MonoBehaviour:
   flashlightSecondsPerBattery: 300
   fuelPower: 35
   expeditionSeconds: 300
+  apt102ExpeditionSeconds: 600
   redNightDamage: 3
   redNightInterval: 3
   itemSpawnChance: 0.45
@@ -62,6 +63,19 @@ MonoBehaviour:
   safeRadius: 30
   traderChance: 0.2
   raiderChance: 0.3
+  snowFromDay: 35
+  weatherClearChance: 0.4
+  weatherFogChance: 0.3
+  lateClearChance: 0.3
+  lateFogChance: 0.22
+  lateRainChance: 0.2
+  rainHearingMultiplier: 0.7
+  fogSightMultiplier: 0.73
+  coldDrainPerSecond: 0.6
+  coldRecoverPerSecond: 2
+  coldFreezeDamage: 3
+  coldFreezeInterval: 3
+  coatColdDrainMultiplier: 0.5
   zombie:
     displayName: "\uAC10\uC5FC\uC790"
     health: 100
@@ -104,6 +118,27 @@ MonoBehaviour:
     speed: 10
     attackDelay: 1
     fromTurn: 3
+  bossFire:
+    displayName: "\uBD88\uD0C4 \uC18C\uBC29\uAD00"
+    health: 550
+    damage: 22
+    speed: 9
+    attackDelay: 2.6
+    fromTurn: 67
+  bossChief:
+    displayName: "\uAD00\uB9AC\uC18C\uC7A5"
+    health: 650
+    damage: 28
+    speed: 7
+    attackDelay: 3
+    fromTurn: 67
+  bossTech:
+    displayName: "\uD1B5\uC2E0 \uC218\uB9AC\uACF5"
+    health: 500
+    damage: 20
+    speed: 10
+    attackDelay: 2.2
+    fromTurn: 67
   zombieWanderSpeed: 0.7
   zombieSightRange: 11
   zombieHearingRange: 8

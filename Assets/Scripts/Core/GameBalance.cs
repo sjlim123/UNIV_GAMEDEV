@@ -116,6 +116,8 @@ public class GameBalance : ScriptableObject
     [Header("도시 탐험")]
     [Tooltip("이 시간(초)이 지나면 붉은 밤이 된다")]
     public float expeditionSeconds = 300f;
+    [Tooltip("102동 탐험 제한시간(초). 보스가 있는 곳이라 도시보다 길다 (사용자 11-28 '10분')")]
+    [Min(1f)] public float apt102ExpeditionSeconds = 600f;
     [Tooltip("붉은 밤: redNightInterval초마다 체력이 이만큼 준다")]
     public float redNightDamage = 3f;
     public float redNightInterval = 3f;
@@ -134,6 +136,32 @@ public class GameBalance : ScriptableObject
     [Tooltip("탐험마다 약탈자가 나타날 확률")]
     [Range(0, 1)] public float raiderChance = 0.3f;
 
+    [Header("날씨 (도시만, 탐험마다 하나. 2026-11-30 임시 수치, 12-01 코드에서 옮김)")]
+    [Tooltip("한파가 섞이기 시작하는 날 (사용자 11-30)")]
+    public int snowFromDay = 35;
+    [Tooltip("한파 시작 전: 맑음·안개 확률. 나머지는 비 (둘의 합이 1을 넘으면 비가 나오지 않는다)")]
+    [Range(0, 1)] public float weatherClearChance = 0.4f;
+    [Range(0, 1)] public float weatherFogChance = 0.3f;
+    [Tooltip("한파 시작 뒤: 맑음·안개·비 확률. 나머지는 한파 (0.3·0.22·0.2이면 28%). 셋의 합이 1을 넘으면 한파가 나오지 않는다")]
+    [Range(0, 1)] public float lateClearChance = 0.3f;
+    [Range(0, 1)] public float lateFogChance = 0.22f;
+    [Range(0, 1)] public float lateRainChance = 0.2f;
+    [Tooltip("비 오는 날 감염자가 소리를 듣는 거리 배율 (빗소리에 발소리가 묻힌다)")]
+    [Range(0.1f, 1f)] public float rainHearingMultiplier = 0.7f;
+    [Tooltip("안개 낀 날 감염자 시야 배율 (0.73이면 11 m → 약 8 m)")]
+    [Range(0.1f, 1f)] public float fogSightMultiplier = 0.73f;
+
+    [Header("한파 날 체온 (탐험마다 100에서 시작. 2026-11-30 임시 수치, 12-01 코드에서 옮김)")]
+    [Tooltip("지붕 없는 바깥에서 초마다 줄어드는 체온 (0.6이면 100 → 0까지 약 2분 47초)")]
+    public float coldDrainPerSecond = 0.6f;
+    [Tooltip("건물 안에서 초마다 오르는 체온")]
+    public float coldRecoverPerSecond = 2f;
+    [Tooltip("체온이 0이면 coldFreezeInterval초마다 체력이 이만큼 준다")]
+    public float coldFreezeDamage = 3f;
+    [Min(0.1f)] public float coldFreezeInterval = 3f;
+    [Tooltip("방한 외투를 가지고 있으면 체온이 주는 속도에 곱하는 배율 (0.5 = 절반). 바꾸면 ItemDatabase의 방한 외투 설명('절반 속도')도 고친다")]
+    [Range(0, 1)] public float coatColdDrainMultiplier = 0.5f;
+
     [Header("적 (피 / 데미지 / 속도 / 딜레이 / 등장 턴)")]
     public EnemyStats zombie = new EnemyStats("감염자", 100, 12, 8, 1.6f, 1);
     public EnemyStats leatherZombie = new EnemyStats("가죽 감염자", 200, 20, 10, 1.6f, 5);
@@ -143,6 +171,7 @@ public class GameBalance : ScriptableObject
     public EnemyStats raider = new EnemyStats("약탈자", 100, 15, 10, 1f, 3);
     // 102동 보스 (2026-11-28): 옥탑 기계실에서 통신 중계기함을 지키는 하나. 임시 수치
     // 2026-12-01 보스전 시험 뒤 (사용자 "피해도 낮추기"): 체력 900/1100/800 → 550/650/500 (합금 방망이 25~33번), 피해 30/40/28 → 22/28/20 (4~5번 맞아야 쓰러진다)
+    // 2026-12-01부터 보스 셋의 값도 GameBalance.asset에 저장돼 있다 (값 그대로). 바꿀 때는 인스펙터에서 고쳐 저장하고, 아래 기본값도 같은 값으로 맞춘다 (기본값만 고치면 반영되지 않는다)
     public EnemyStats bossFire = new EnemyStats("불탄 소방관", 550, 22, 9, 2.6f, 67);
     public EnemyStats bossChief = new EnemyStats("관리소장", 650, 28, 7, 3f, 67);
     public EnemyStats bossTech = new EnemyStats("통신 수리공", 500, 20, 10, 2.2f, 67);
@@ -181,6 +210,17 @@ public class GameBalance : ScriptableObject
     public float RunSpeed => WalkSpeed * runMultiplier;
     public float CrouchSpeed => WalkSpeed * crouchMultiplier;
     public float ToMetersPerSecond(float designSpeed) => designSpeed * speedUnit;
+
+#if UNITY_EDITOR
+    // 날씨 확률은 차례로 더해 고르므로(Weather.Pick) 합이 1을 넘으면 뒤쪽 날씨가 말없이 사라진다. 값을 고치지 않고 경고만 한다
+    void OnValidate()
+    {
+        if (weatherClearChance + weatherFogChance > 1.0001f)
+            Debug.LogWarning("[GameBalance] 한파 전 맑음 + 안개 확률이 1을 넘는다: 비가 나오지 않는다", this);
+        if (lateClearChance + lateFogChance + lateRainChance > 1.0001f)
+            Debug.LogWarning("[GameBalance] 한파 뒤 맑음 + 안개 + 비 확률이 1을 넘는다: 한파가 나오지 않는다", this);
+    }
+#endif
 
     static GameBalance current;
 

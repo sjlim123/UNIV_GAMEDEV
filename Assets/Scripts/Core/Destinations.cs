@@ -12,7 +12,7 @@ public sealed class Destination
     public string Arrival, ExitTo;                 // 도착 안내문, 돌아갈 곳을 가리키는 말 ("해치로" / "골목으로")
     public int UnlockTurn;                         // 열리는 날 (0 = 처음부터 열려 있다)
     public string SoonLine, UnlockNotice;          // SoonLine의 {0} = 남은 날 수
-    public float TimeLimitSeconds;                 // 탐험 제한시간(초). 0이면 GameBalance.expeditionSeconds (도시 5분)
+    public System.Func<GameBalance, float> TimeLimitFrom; // 탐험 제한시간(초)을 GameBalance의 어느 값에서 읽는가. null이면 expeditionSeconds (도시 5분)
     public int LateTierTurn;                       // tier가 1 이상인 지킴이 자리는 이 날부터 선다 (0 = 그런 자리가 없는 맵)
     public ItemCount[][] Rewards;                  // LootCache에 든 것. 지금까지 연 횟수로 줄을 고르고 마지막 줄을 되풀이한다. null = 없음
 }
@@ -58,7 +58,7 @@ public static class Destinations
         UnlockTurn = 67, // 임시 수치
         SoonLine = "· 삼일아파트 102동 쪽 불길이 잦아들고 있다. {0}일 뒤면 다가갈 수 있다.",
         UnlockNotice = "<color=#d8a523>새 목적지</color>  삼일아파트 102동. 불길이 잦아들었다. 출입구에서 갈 곳을 고른다.",
-        TimeLimitSeconds = 600f, // 보스가 있는 곳이라 10분 (사용자 11-28)
+        TimeLimitFrom = b => b.apt102ExpeditionSeconds, // 보스가 있는 곳이라 10분 (사용자 11-28, 값은 GameBalance)
         LateTierTurn = 77, // 임시 수치
         Rewards = new[]
         {
@@ -74,7 +74,12 @@ public static class Destinations
     public static Destination Default => City;
 
     // 목적지의 탐험 제한시간(초). 목적지가 따로 정하지 않았으면 GameBalance 값
-    public static float TimeLimit(Destination d) => d != null && d.TimeLimitSeconds > 0 ? d.TimeLimitSeconds : GameBalance.Data.expeditionSeconds;
+    // (목적지 값이 0 이하이면 도시 값: 코드 상수였을 때와 같은 규칙)
+    public static float TimeLimit(Destination d)
+    {
+        float t = d != null && d.TimeLimitFrom != null ? d.TimeLimitFrom(GameBalance.Data) : 0f;
+        return t > 0 ? t : GameBalance.Data.expeditionSeconds;
+    }
 
     static ItemCount Item(string id, int count) => new ItemCount { id = id, count = count };
 

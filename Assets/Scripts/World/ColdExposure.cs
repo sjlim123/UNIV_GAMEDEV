@@ -7,13 +7,15 @@ public class ColdExposure : MonoBehaviour
 {
     public static ColdExposure Instance { get; private set; }
 
-    public const float DrainPerSecond = 0.6f;   // 바깥: 약 2분 50초면 0
-    public const float RecoverPerSecond = 2f;   // 건물 안
-    public const float FreezeInterval = 3f, FreezeDamage = 3f; // 0일 때: 3초마다 체력 -3 (붉은 밤과 같은 세기)
+    // 수치는 GameBalance (2026-12-01 코드 상수에서 옮김, 임시 수치)
+    public static float DrainPerSecond => GameBalance.Data.coldDrainPerSecond;     // 바깥: 0.6이면 약 2분 47초면 0
+    public static float RecoverPerSecond => GameBalance.Data.coldRecoverPerSecond; // 건물 안
+    public static float FreezeInterval => GameBalance.Data.coldFreezeInterval;     // 0일 때: 3초마다 체력 -3 (붉은 밤과 같은 세기)
+    public static float FreezeDamage => GameBalance.Data.coldFreezeDamage;
 
     public float Heat { get; private set; } = 100f;
     public bool Indoors { get; private set; }
-    public const float CoatDrainMul = 0.5f; // 방한 외투를 가지고 있으면 절반 속도로 준다
+    public static float CoatDrainMul => GameBalance.Data.coatColdDrainMultiplier; // 방한 외투를 가지고 있으면 이 배율로 준다 (0.5 = 절반)
     public bool HasCoat { get; private set; }
 
     // 핫팩 등으로 체온을 올린다

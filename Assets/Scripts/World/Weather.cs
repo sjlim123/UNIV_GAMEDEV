@@ -12,10 +12,11 @@ public class Weather : MonoBehaviour
     public static WeatherKind Current { get; private set; } = WeatherKind.Clear;
 
     public static string Name(WeatherKind k) => k == WeatherKind.Fog ? "안개" : k == WeatherKind.Rain ? "비" : k == WeatherKind.Snow ? "한파" : "맑음";
-    public const int SnowFromDay = 35; // 한파가 섞이기 시작하는 날 (사용자 11-30)
+    public static int SnowFromDay => GameBalance.Data.snowFromDay; // 한파가 섞이기 시작하는 날 (사용자 11-30, 값은 GameBalance)
 
-    // 날씨가 바꾸는 게임 규칙 (2026-11-30, 임시 수치): 비는 빗소리에 발소리가 묻혀 감염자가 덜 듣고, 안개는 감염자도 덜 본다
-    public const float RainHearing = 0.7f, FogSight = 0.73f; // 안개 날 감염자 시야 11 m → 약 8 m
+    // 날씨가 바꾸는 게임 규칙 (2026-11-30, 임시 수치. 값은 GameBalance): 비는 빗소리에 발소리가 묻혀 감염자가 덜 듣고, 안개는 감염자도 덜 본다
+    public static float RainHearing => GameBalance.Data.rainHearingMultiplier;
+    public static float FogSight => GameBalance.Data.fogSightMultiplier; // 0.73이면 안개 날 감염자 시야 11 m → 약 8 m
     public static float HearingMul => Instance != null && Current == WeatherKind.Rain ? RainHearing : 1f;
     public static float SightMul => Instance != null && Current == WeatherKind.Fog ? FogSight : 1f;
     public static string Rule(WeatherKind k) =>
@@ -23,16 +24,26 @@ public class Weather : MonoBehaviour
         k == WeatherKind.Fog ? "앞이 잘 안 보이지만 감염자들도 덜 본다" :
         k == WeatherKind.Snow ? "눈보라가 친다. 바깥에 오래 있으면 몸이 언다" : "평소와 같다";
 
-    // 그날의 날씨: 저장마다 정한 씨앗과 날짜로 정한다 (출발 창 예보와 도착한 도시가 늘 같다). 맑음 40% · 안개 30% · 비 30%
+    // 그날의 날씨: 저장마다 정한 씨앗과 날짜로 정한다 (출발 창 예보와 도착한 도시가 늘 같다).
+    // 확률은 GameBalance: 한파 전 맑음 40% · 안개 30% · 비 30%, 35일차부터 맑음 30% · 안개 22% · 비 20% · 한파 28%
     public static WeatherKind ForDay(int day, int seed)
     {
         uint h = (uint)(day * 73856093) ^ (uint)(seed * 19349663) ^ 0x9E3779B9u;
         h ^= h >> 16; h *= 0x7feb352d; h ^= h >> 15; h *= 0x846ca68b; h ^= h >> 16;
         float roll = (h % 10000) / 10000f;
-        if (day >= SnowFromDay) // 35일차부터: 맑음 30% · 안개 22% · 비 20% · 한파 28%
-            return roll < 0.3f ? WeatherKind.Clear : roll < 0.52f ? WeatherKind.Fog : roll < 0.72f ? WeatherKind.Rain : WeatherKind.Snow;
-        return roll < 0.4f ? WeatherKind.Clear : roll < 0.7f ? WeatherKind.Fog : WeatherKind.Rain;
+        var b = GameBalance.Data;
+        if (day >= b.snowFromDay) return Pick(roll, b.lateClearChance, b.lateFogChance, b.lateRainChance);
+        return Pick(roll, b.weatherClearChance, b.weatherFogChance, 1f); // 한파 전에는 나머지가 모두 비
     }
+
+    // 확률을 더해 가며 고른다 (맑음 → 안개 → 비 → 나머지는 한파). 경계는 roll과 같은 0.0001 눈금에 맞춘다:
+    // 더한 값의 소수 오차(0.4 + 0.3 = 0.70000005)로 경계에 걸린 날의 날씨가 바뀌지 않게 (코드 상수였을 때와 결과가 같다)
+    static WeatherKind Pick(float roll, float clear, float fog, float rain)
+    {
+        float c = Snap(clear), f = Snap(clear + fog), r = Snap(clear + fog + rain);
+        return roll < c ? WeatherKind.Clear : roll < f ? WeatherKind.Fog : roll < r ? WeatherKind.Rain : WeatherKind.Snow;
+    }
+    static float Snap(float x) => Mathf.Round(x * 10000f) / 10000f;
 
     ParticleSystem rain, fog;
     AudioSource rainSound;
@@ -64,7 +75,7 @@ public class Weather : MonoBehaviour
         {
             var st = GameManager.Instance != null ? GameManager.Instance.State : null;
             if (st != null) Current = ForDay(st.Turn, st.WeatherSeed); // 출발 창에 예보한 그날의 날씨
-            else { float roll = Random.value; Current = roll < 0.4f ? WeatherKind.Clear : roll < 0.7f ? WeatherKind.Fog : WeatherKind.Rain; }
+            else { var b = GameBalance.Data; Current = Pick(Random.value, b.weatherClearChance, b.weatherFogChance, 1f); }
         }
         Apply();
     }
