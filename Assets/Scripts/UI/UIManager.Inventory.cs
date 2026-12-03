@@ -683,7 +683,7 @@ public partial class UIManager
     void DetailHeader(string name, Color nameColor, ItemRarity? rarity, string meta)
     {
         var d = invDetail;
-        var n = NewText(d, name, 32, TextAnchor.MiddleCenter, nameColor, FontBold);
+        var n = NewText(d, name, 32, TextAnchor.MiddleCenter, nameColor, FontTitle); // 상세 이름은 제목 글꼴 (F1)
         Place(n.rectTransform, new Vector2(0.5f, 1), new Vector2(0, -176), new Vector2(InvDetailW, 42));
 
         var row = NewRect("Meta", d);

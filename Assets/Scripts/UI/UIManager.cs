@@ -43,8 +43,9 @@ public partial class UIManager : MonoBehaviour
     // 창 판 바탕 (메뉴 버튼 판보다 조금 어둡다)
     static readonly Color WindowFill = new Color(0.045f, 0.046f, 0.05f, 0.97f);
 
-    // 글꼴 (모두 SIL OFL 1.1, Assets/Resources/Fonts): Pretendard 본문 Regular·버튼 SemiBold·큰 제목 Bold,
-    // Do Hyeon(HUD 라벨), Share Tech Mono(숫자·시간, 라틴만). 손글씨 Nanum Pen Script는 쓰는 곳이 없어 2026-11-20에 뺐다
+    // 글꼴 (모두 SIL OFL 1.1, Assets/Resources/Fonts). 글씨체 통일 F1 (사용자 12-03): 제목·메뉴·창 제목·버튼(FontTitle)과 알림·일차(FontNotice)는
+    // 나눔명조, 본문·설명은 Pretendard(Regular·SemiBold·Bold), 숫자·시간은 Share Tech Mono(라틴만). 도현체는 화면 글씨에서 뺐다
+    // (파일은 도시 간판·달력 그림을 만드는 에디터 도구가 아직 쓴다). 손글씨 Nanum Pen Script는 2026-11-20에 뺐다
     public static Font Font { get; private set; }
     public static Font FontSemiBold { get; private set; }
     public static Font FontBold { get; private set; }
@@ -121,7 +122,7 @@ public partial class UIManager : MonoBehaviour
         Font = Resources.Load<Font>("Fonts/Pretendard-Regular") ?? fallback;
         FontSemiBold = Resources.Load<Font>("Fonts/Pretendard-SemiBold") ?? Font;
         FontBold = Resources.Load<Font>("Fonts/Pretendard-Bold") ?? FontSemiBold;
-        FontTitle = Resources.Load<Font>("Fonts/DoHyeon-Regular") ?? FontBold;
+        FontTitle = Resources.Load<Font>("Fonts/NanumMyeongjo-Regular") ?? FontBold; // F1: 제목·메뉴·버튼 = 나눔명조 (전에는 도현체)
         FontMono = Resources.Load<Font>("Fonts/ShareTechMono-Regular") ?? FontSemiBold;
         FontNotice = Resources.Load<Font>("Fonts/NanumMyeongjo-Regular") ?? Font;
 
@@ -1737,6 +1738,8 @@ public partial class UIManager : MonoBehaviour
         var t = rt.gameObject.AddComponent<UnityEngine.UI.Text>();
         t.font = font != null ? font : Font;
         t.fontSize = size;
+        // 작은 제목 글꼴(버튼·분류·줄 이름, 24 이하)은 가는 명조 획이 어두운 붓 자국에 묻히지 않게 굵게 그린다 (F1, 2026-12-03)
+        if (t.font == FontTitle && FontTitle != Font && size <= 24) t.fontStyle = FontStyle.Bold;
         t.alignment = anchor;
         t.color = color;
         t.text = text;
