@@ -83,6 +83,10 @@ public class PlayerShadowBody : MonoBehaviour
     bool backward;
     readonly float[] armSwing = new float[2];
     readonly float[] grip = new float[2];
+    // 그림자 팔이 무엇을 들고 있을 때 손목의 평소 자리 (어깨 기준: 옆, 아래, 앞). 1인칭 손의 평소 자리(armRest, 카메라 기준)와의 차이만 몸짓으로 더한다
+    static readonly Vector3 ArmHold = new Vector3(-0.04f, -0.36f, 0.3f);
+    readonly Vector3[] armRest = new Vector3[2];
+    readonly bool[] armRestSet = new bool[2];
 
     void Start()
     {
@@ -395,12 +399,23 @@ public class PlayerShadowBody : MonoBehaviour
             bool follow = hands != null && hands.ArmPose(rightArm, out e, out w, out hr);
             if (follow)
             {
-                elbow = root.InverseTransformPoint(e);
-                wrist = root.InverseTransformPoint(w);
-                handRot = Quaternion.Inverse(root.rotation) * hr;
+                // 1인칭 팔은 화면 아래에 보이게 눈(카메라) 바로 앞에 놓인다. 그 자리를 그대로 쓰면 그림자 몸이 두 손을 얼굴 앞에 든
+                // '카메라를 든' 모양이 되고, 고개를 숙이면 팔도 따라 들린다 (12-03 피드백). 그래서 카메라 기준 자리를 몸(어깨) 기준으로 옮긴다:
+                // 평소 자리는 가슴 앞 아래(ArmHold), 휘두르기·먹기 같은 몸짓은 1인칭 손이 평소 자리에서 움직인 만큼만 더하고, 고개 숙임은 조금만 따른다
+                var camT = pc.cameraRoot;
+                Vector3 wl = camT.InverseTransformPoint(w);
+                if (!armRestSet[i]) { armRest[i] = wl; armRestSet[i] = true; }
+                Vector3 gesture = wl - armRest[i];
+                armRest[i] = Vector3.Lerp(armRest[i], wl, dt * (gesture.sqrMagnitude < 0.0064f ? 2f : 0.15f)); // 몸짓 중에는 평소 자리를 거의 옮기지 않는다
+                var bodyRot = Quaternion.Euler(Mathf.Clamp(pitch, -60f, 60f) * 0.25f, 0, 0);
+                wrist = shoulder + bodyRot * (new Vector3(side * ArmHold.x, ArmHold.y, ArmHold.z) + gesture * 0.9f);
+                elbow = shoulder + new Vector3(side * 0.1f, -0.3f, -0.08f); // 팔꿈치는 몸 옆 아래로 굽힌다
+                handRot = bodyRot * (Quaternion.Inverse(camT.rotation) * hr);
+                if (!skinned) elbow = Knee(shoulder, wrist, upperArmLen, lowerArmLen, elbow - (shoulder + wrist) * 0.5f);
             }
             else
             {
+                armRestSet[i] = false;
                 // 걸으면 같은 쪽 다리와 반대로 흔든다. 달리면 팔꿈치를 굽혀 크게 흔든다
                 float ph = phase + (rightArm ? Mathf.PI : 0);
                 float run = pc.IsRunning ? 1f : 0f;
