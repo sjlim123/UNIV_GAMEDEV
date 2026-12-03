@@ -105,7 +105,7 @@ public partial class UIManager
         line.gameObject.AddComponent<Image>().color = new Color(1, 1, 1, 0.12f);
 
         // 전체 수리 진행 막대
-        var head = NewText(glass, "수리 진행", 22, TextAnchor.MiddleLeft, Accent, FontSemiBold);
+        var head = NewText(glass, "수리 진행", 22, TextAnchor.MiddleLeft, Pale, FontSemiBold);
         Place(head.rectTransform, new Vector2(0, 1), new Vector2(44, -118), new Vector2(300, 34));
         truckProgressText = NewText(glass, "", 22, TextAnchor.MiddleRight, Text, FontSemiBold);
         Place(truckProgressText.rectTransform, new Vector2(1, 1), new Vector2(-44, -118), new Vector2(600, 34));
@@ -128,7 +128,7 @@ public partial class UIManager
         truckProgressImage.sprite = UIStyle.Fill;
         truckProgressImage.type = Image.Type.Sliced;
         truckProgressImage.pixelsPerUnitMultiplier = 2;
-        truckProgressImage.color = Accent;
+        truckProgressImage.color = BracketColor;
 
         // 트럭 재료 카드 (한 줄에 3장)
         truckGrid = NewRect("Parts", glass);
@@ -152,7 +152,14 @@ public partial class UIManager
         truckBottom.sizeDelta = new Vector2(-88, 96);
 
         // HUD 알림을 대신 보여 주는 칸: 알림이 떠 있는 동안 제목 옆 안내 문구 자리를 덮는다
-        var notice = Box(glass, "Notice", new Color(0.1f, 0.09f, 0.07f, 0.96f), new Color(Accent.r, Accent.g, Accent.b, 0.55f));
+        // 알림 칸 (UI 개편 6): 테두리 없이 먹 번진 판
+        var notice = NewRect("Notice", glass);
+        var noticeImg = notice.gameObject.AddComponent<Image>();
+        noticeImg.sprite = UIStyle.InkPanel;
+        noticeImg.type = Image.Type.Sliced;
+        noticeImg.pixelsPerUnitMultiplier = 2.5f;
+        noticeImg.color = new Color(0.015f, 0.014f, 0.016f, 0.92f);
+        noticeImg.raycastTarget = false;
         Place(notice, new Vector2(0, 1), new Vector2(256, -27), new Vector2(592, 48));
         truckNoticeGroup = notice.gameObject.AddComponent<CanvasGroup>();
         truckNoticeGroup.alpha = 0;
@@ -177,7 +184,7 @@ public partial class UIManager
         truckWeight.text = $"소지품  {s.Carried.Weight:0.0} / {s.CarryCapacity:0.0} kg";
         truckProgressFill.anchorMax = new Vector2(frac, 1);
         truckProgressImage.enabled = have > 0;
-        truckProgressImage.color = complete ? AddedColor : Accent;
+        truckProgressImage.color = complete ? AddedColor : BracketColor;
         truckProgressText.text = $"부품 {have} / {need}   <color=#a8a294>·</color>   {Mathf.FloorToInt(frac * 100 + 0.001f)}%";
         truckProgressText.color = complete ? AddedColor : Text;
 
@@ -205,14 +212,16 @@ public partial class UIManager
             btn = MakeButton(truckBottom, "가진 재료 모두 넣기", DeliverAllTruckParts, any, 26);
             Place((RectTransform)btn.transform, new Vector2(1, 0.5f), Vector2.zero, new Vector2(340, 76));
         }
-        if (complete || any)
+        if (complete)
         {
+            // 탈출 버튼은 초록 그대로
             var colors = btn.colors;
-            colors.normalColor = complete ? new Color(0.22f, 0.45f, 0.24f, 0.95f) : new Color(0.5f, 0.37f, 0.14f, 0.95f);
-            colors.highlightedColor = complete ? new Color(0.3f, 0.6f, 0.32f, 1f) : new Color(0.64f, 0.48f, 0.2f, 1f);
+            colors.normalColor = new Color(0.22f, 0.45f, 0.24f, 0.95f);
+            colors.highlightedColor = new Color(0.3f, 0.6f, 0.32f, 1f);
             colors.selectedColor = colors.normalColor;
             btn.colors = colors;
         }
+        else if (any) AccentButton(btn); // 모두 넣기: 밝은 붓 자국 + 장미색 번짐 (UI 개편 6, 전에는 금색)
     }
 
     // 재료 카드: 아이콘, 이름(등급 색), 얻는 곳, 넣은 개수 / 필요 개수 (다 넣으면 초록), 작은 진행 막대, 소지 개수, 넣기 버튼
@@ -224,13 +233,19 @@ public partial class UIManager
         int carried = s.Carried.Count(id);
         bool done = have >= need;
         bool can = !done && carried > 0;
-        var frame = done ? new Color(AddedColor.r, AddedColor.g, AddedColor.b, 0.6f)
-                  : can ? new Color(Accent.r, Accent.g, Accent.b, 0.55f) : new Color(1, 1, 1, 0.12f);
-        var card = Box(truckGrid, "Part", new Color(1, 1, 1, done ? 0.07f : 0.045f), frame);
+        // 부품 카드 (UI 개편 6): 테두리 없는 어두운 칸 + 그림 (전에는 상태마다 초록·금색·흰 테두리. 상태는 숫자 색·진행 막대·버튼으로 보인다)
+        var card = NewRect("Part", truckGrid);
+        var cardImg = card.gameObject.AddComponent<Image>();
+        cardImg.sprite = UIStyle.Fill;
+        cardImg.type = Image.Type.Sliced;
+        cardImg.color = done ? new Color(0.09f, 0.1f, 0.09f, 0.92f) : new Color(0.075f, 0.072f, 0.075f, 0.92f);
+        cardImg.raycastTarget = false;
 
-        var slot = NewItemSlot(card, "Slot", 12);
-        Place(slot.Rect, new Vector2(0, 1), new Vector2(18, -18), new Vector2(110, 110));
-        SetItemSlot(slot, id);
+        var pic = NewRect("Icon", card).gameObject.AddComponent<Image>();
+        Place(pic.rectTransform, new Vector2(0, 1), new Vector2(18, -18), new Vector2(110, 110));
+        pic.sprite = ItemIcons.Get(id);
+        pic.preserveAspect = true;
+        pic.raycastTarget = false;
 
         var name = NewText(card, def.Name, 26, TextAnchor.MiddleLeft, rc, FontSemiBold);
         Place(name.rectTransform, new Vector2(0, 1), new Vector2(146, -14), new Vector2(200, 36));
@@ -260,16 +275,21 @@ public partial class UIManager
             img.sprite = UIStyle.Fill;
             img.type = Image.Type.Sliced;
             img.pixelsPerUnitMultiplier = 3;
-            img.color = done ? AddedColor : Accent;
+            img.color = done ? AddedColor : BracketColor;
         }
 
         // 아래 줄: 소지 개수 + 넣기 버튼 (다 넣었으면 '완료')
-        string carriedText = done ? "필요한 만큼 다 넣었다" : carried > 0 ? $"소지 <color=#f9c252>{carried}개</color>" : "소지 0개";
+        string carriedText = done ? "필요한 만큼 다 넣었다" : carried > 0 ? $"소지 <color=#cc4d5c>{carried}개</color>" : "소지 0개";
         var ct = NewText(card, carriedText, 19, TextAnchor.MiddleLeft, done || carried == 0 ? Dim : Text);
         Place(ct.rectTransform, new Vector2(0, 0), new Vector2(20, 14), new Vector2(240, 50));
         if (done)
         {
-            var chip = Box(card, "Done", new Color(AddedColor.r, AddedColor.g, AddedColor.b, 0.16f), new Color(AddedColor.r, AddedColor.g, AddedColor.b, 0.7f));
+            var chip = NewRect("Done", card); // 완료 칩: 테두리 없이 옅은 초록 바탕
+            var chipImg = chip.gameObject.AddComponent<Image>();
+            chipImg.sprite = UIStyle.Fill;
+            chipImg.type = Image.Type.Sliced;
+            chipImg.color = new Color(AddedColor.r, AddedColor.g, AddedColor.b, 0.2f);
+            chipImg.raycastTarget = false;
             Place(chip, new Vector2(1, 0), new Vector2(-16, 18), new Vector2(110, 42));
             var chipText = NewText(chip, "완료", 20, TextAnchor.MiddleCenter, AddedColor, FontBold);
             Stretch(chipText.rectTransform);
@@ -279,14 +299,7 @@ public partial class UIManager
             int put = Mathf.Min(carried, need - have);
             var btn = MakeButton(card, can ? $"넣기  x{put}" : "넣기", () => DeliverTruckPart(id), can, 22);
             Place((RectTransform)btn.transform, new Vector2(1, 0), new Vector2(-16, 14), new Vector2(150, 50));
-            if (can)
-            {
-                var colors = btn.colors;
-                colors.normalColor = new Color(0.5f, 0.37f, 0.14f, 0.95f);
-                colors.highlightedColor = new Color(0.64f, 0.48f, 0.2f, 1f);
-                colors.selectedColor = colors.normalColor;
-                btn.colors = colors;
-            }
+            if (can) AccentButton(btn); // 넣을 수 있으면 밝은 붓 자국 + 장미색 번짐 (UI 개편 6, 전에는 금색)
         }
     }
 

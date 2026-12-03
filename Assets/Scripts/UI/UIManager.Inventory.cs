@@ -426,7 +426,7 @@ public partial class UIManager
         Place(rt, new Vector2(0, 1), new Vector2(0, y), new Vector2(InvLeftW, 40));
         ClickArea(rt);
         BrushLayer(rt, "Frame", new Vector4(4, 2, 8, 2), sel ? WithA(RoseInk, 0.85f) : Color.clear, new Vector2(4, -3));
-        var brush = BrushLayer(rt, "Brush", new Vector4(4, 2, 8, 2), Color.white);
+        var brush = BrushLayer(rt, "Brush", new Vector4(4, 2, 8, 2), Color.white, default(Vector2), true);
         var b = rt.gameObject.AddComponent<Button>();
         b.targetGraphic = brush;
         var colors = b.colors;
@@ -908,7 +908,7 @@ public partial class UIManager
 
     // 아이템·장비 칸 (UI 개편 4): 테두리 없는 어두운 칸, 마우스를 올리면 밝아지고, 고른 칸은 핫바처럼 흰 모서리 꺾쇠로 짚는다
     // (전에는 금색 테두리 + 어두운 금색 바탕)
-    RectTransform InvCard(Transform parent, string name, bool selected, Action onClick)
+    RectTransform InvCard(Transform parent, string name, bool selected, Action onClick, float bracketOutset = 4f)
     {
         var rt = NewRect(name, parent);
         var img = rt.gameObject.AddComponent<Image>();
@@ -927,7 +927,7 @@ public partial class UIManager
         b.colors = colors;
         b.navigation = new Navigation { mode = Navigation.Mode.None };
         b.onClick.AddListener(() => onClick());
-        if (selected) CornerBrackets(rt, 4f, 16f, 2f, BracketColor).SetActive(true);
+        if (selected) CornerBrackets(rt, bracketOutset, 16f, 2f, BracketColor).SetActive(true);
         return rt;
     }
 

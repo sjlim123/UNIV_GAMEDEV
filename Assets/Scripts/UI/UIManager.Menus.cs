@@ -293,8 +293,8 @@ public partial class UIManager
         var rt = NewRect("PlateButton", parent);
         var area = ClickArea(rt);
         var rose = BrushLayer(rt, "RedGlow", new Vector4(6, 4, 10, 4), WithA(RoseInk, 0f), new Vector2(5, -4));
-        BrushLayer(rt, "Brush", new Vector4(6, 4, 10, 4), BrushDark);
-        var light = BrushLayer(rt, "BrushLight", new Vector4(6, 4, 10, 4), WithA(BrushLight, 0f));
+        BrushLayer(rt, "Brush", new Vector4(6, 4, 10, 4), BrushDark, default(Vector2), true);
+        var light = BrushLayer(rt, "BrushLight", new Vector4(6, 4, 10, 4), WithA(BrushLight, 0f), default(Vector2), true);
         var b = rt.gameObject.AddComponent<Button>();
         b.targetGraphic = area;
         b.transition = Selectable.Transition.None;
@@ -331,7 +331,7 @@ public partial class UIManager
         Place(rt, new Vector2(0, 1), pos, new Vector2(SlabW, SlabH));
         var area = ClickArea(rt); // 누름을 받는 투명 바탕
         var rose = BrushLayer(rt, "Rose", new Vector4(18, 10, 34, 10), WithA(RoseInk, 0f), new Vector2(6, -5));
-        var light = BrushLayer(rt, "Brush", new Vector4(14, 10, 30, 10), WithA(BrushLight, 0f));
+        var light = BrushLayer(rt, "Brush", new Vector4(14, 10, 30, 10), WithA(BrushLight, 0f), default(Vector2), true);
 
         var b = rt.gameObject.AddComponent<Button>();
         b.targetGraphic = area;
@@ -344,6 +344,7 @@ public partial class UIManager
 
         var t = NewText(rt, label, 28, TextAnchor.MiddleLeft, Text, FontTitle);
         Stretch(t.rectTransform, 22, 0);
+        rt.gameObject.AddComponent<UIHoverBold>().Set(t, b); // 밝은 붓이 깔릴 때만 굵게
         t.gameObject.AddComponent<Shadow>().effectColor = new Color(0, 0, 0, 0.55f);
         var tg = NewText(rt, tag, 13, TextAnchor.MiddleRight, PaleDim, FontMono);
         Stretch(tg.rectTransform, 30, 0);
@@ -390,7 +391,7 @@ public partial class UIManager
         var area = ClickArea(rt);
         Stain(rt, "RoseStain", new Vector2(1, 0.5f), new Vector2(10, 0), new Vector2(330, 96), WithA(RoseInk, 0.2f));
         var rose = BrushLayer(rt, "Rose", new Vector4(-90, 6, 14, 6), WithA(RoseInk, 0f), new Vector2(6, -5));
-        var light = BrushLayer(rt, "Brush", new Vector4(-90, 6, 10, 6), WithA(BrushLight, 0f));
+        var light = BrushLayer(rt, "Brush", new Vector4(-90, 6, 10, 6), WithA(BrushLight, 0f), default(Vector2), true);
         var under = NewRect("Underline", rt);
         Place(under, new Vector2(1, 0), new Vector2(-24, 2), new Vector2(250, 7));
         var ui = under.gameObject.AddComponent<Image>();
@@ -407,6 +408,7 @@ public partial class UIManager
         BrushPressFlash(b);
 
         labelText = NewText(rt, label, 40, TextAnchor.MiddleRight, Text, FontTitle);
+        rt.gameObject.AddComponent<UIHoverBold>().Set(labelText, b); // 밝은 붓이 깔릴 때만 굵게
         Stretch(labelText.rectTransform, 28, 0);
         labelText.rectTransform.offsetMax = new Vector2(-30, 0);
         var rs = labelText.gameObject.AddComponent<Shadow>();

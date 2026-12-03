@@ -220,7 +220,7 @@ public partial class UIManager
         var rt = NewRect("Version", patchVersionList);
         ClickArea(rt);
         BrushLayer(rt, "Frame", new Vector4(4, 2, 8, 2), selected ? WithA(RoseInk, 0.85f) : Color.clear, new Vector2(5, -4));
-        var img = BrushLayer(rt, "Brush", new Vector4(4, 2, 8, 2), Color.white);
+        var img = BrushLayer(rt, "Brush", new Vector4(4, 2, 8, 2), Color.white, default(Vector2), true);
         var b = rt.gameObject.AddComponent<Button>();
         UIPress.Attach(b, 1.01f);
         BrushPressFlash(b);

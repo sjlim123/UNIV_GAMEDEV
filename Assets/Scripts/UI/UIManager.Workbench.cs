@@ -295,7 +295,8 @@ public partial class UIManager
         Place(count.rectTransform, new Vector2(1, 0), new Vector2(-8, 2), new Vector2(240, 30));
     }
 
-    // 왼쪽 목록의 조합법 카드: 등급 테두리 아이콘 + 이름(등급 색) + 제작 가능 여부. 만들 수 없으면 흐리게
+    // 왼쪽 목록의 조합법 카드 (UI 개편 6: 소지품 칸과 같은 테두리 없는 어두운 칸, 고른 카드는 흰 모서리 꺾쇠 — 스크롤 목록이라 칸 안쪽에):
+    // 그림 + 이름(등급 색) + 제작 가능 여부. 만들 수 없으면 흐리게
     void RecipeCard(Recipe recipe, GameState s, bool ready, bool selected, Action onClick)
     {
         var def = ItemDatabase.Get(recipe.ResultId);
@@ -306,19 +307,7 @@ public partial class UIManager
         bool installed = Workbench.AlreadyInstalled(s, recipe);
         bool craftable = enough && ready && !busy && !installed;
 
-        var rt = Box(workbenchList, "Recipe", Color.white, selected ? new Color(Accent.r, Accent.g, Accent.b, 0.75f) : new Color(1, 1, 1, 0.08f));
-        var b = rt.gameObject.AddComponent<Button>();
-        UIPress.Attach(b, 1.015f);
-        b.targetGraphic = rt.GetComponent<Image>();
-        var colors = b.colors;
-        colors.normalColor = selected ? new Color(0.36f, 0.27f, 0.1f, 0.7f) : new Color(1, 1, 1, 0.04f);
-        colors.highlightedColor = selected ? colors.normalColor : new Color(1, 1, 1, 0.1f);
-        colors.pressedColor = new Color(Accent.r, Accent.g, Accent.b, 0.3f);
-        colors.selectedColor = colors.normalColor;
-        colors.fadeDuration = 0.08f;
-        b.colors = colors;
-        b.navigation = new Navigation { mode = Navigation.Mode.None };
-        b.onClick.AddListener(() => onClick());
+        var rt = InvCard(workbenchList, "Recipe", selected, onClick, -3f);
         var le = rt.gameObject.AddComponent<LayoutElement>();
         le.minHeight = le.preferredHeight = 92;
 
@@ -328,10 +317,12 @@ public partial class UIManager
         group.alpha = craftable || active ? 1f : 0.5f;
         group.blocksRaycasts = false;
 
-        var slot = NewItemSlot(body, "Card", 7);
-        Place(slot.Rect, new Vector2(0, 0.5f), new Vector2(12, 0), new Vector2(68, 68));
-        SetItemSlot(slot, def.Id);
-        if (recipe.ResultCount > 1) SlotBadge(slot, "x" + recipe.ResultCount, 16);
+        var pic = NewRect("Icon", body).gameObject.AddComponent<Image>();
+        Place(pic.rectTransform, new Vector2(0, 0.5f), new Vector2(14, 0), new Vector2(66, 66));
+        pic.sprite = ItemIcons.Get(def.Id);
+        pic.preserveAspect = true;
+        pic.raycastTarget = false;
+        if (recipe.ResultCount > 1) InvBadge(pic.rectTransform, "x" + recipe.ResultCount, 16, TextAnchor.LowerRight, Pale);
 
         var name = NewText(body, def.Name, 24, TextAnchor.MiddleLeft, rc, FontSemiBold);
         if (CompactItemCards)
@@ -363,14 +354,27 @@ public partial class UIManager
         var def = ItemDatabase.Get(recipe.ResultId);
         var rc = ItemRarityInfo.Color(def.Rarity);
 
-        var big = NewItemSlot(d, "Result", 24);
-        Place(big.Rect, new Vector2(0, 1), Vector2.zero, new Vector2(196, 196));
-        SetItemSlot(big, def.Id);
-        if (recipe.ResultCount > 1) SlotBadge(big, "x" + recipe.ResultCount, 30);
+        // 큰 그림 (소지품 상세와 같이 256px로 따로 찍은 그림, 뒤에 옅은 빛. UI 개편 6)
+        var glow = NewRect("Glow", d).gameObject.AddComponent<Image>();
+        Place(glow.rectTransform, new Vector2(0, 1), new Vector2(-30, 26), new Vector2(256, 248));
+        glow.sprite = UIStyle.Glow;
+        glow.color = new Color(1, 1, 1, 0.05f);
+        glow.raycastTarget = false;
+        var bigPic = NewRect("Result", d).gameObject.AddComponent<Image>();
+        Place(bigPic.rectTransform, new Vector2(0, 1), Vector2.zero, new Vector2(196, 196));
+        bigPic.sprite = ItemIcons.GetLarge(def.Id);
+        bigPic.preserveAspect = true;
+        bigPic.raycastTarget = false;
+        if (recipe.ResultCount > 1) InvBadge(bigPic.rectTransform, "x" + recipe.ResultCount, 30, TextAnchor.LowerRight, Pale);
 
-        var name = NewText(d, def.Name, 42, TextAnchor.MiddleLeft, rc, FontBold);
+        var name = NewText(d, def.Name, 42, TextAnchor.MiddleLeft, rc, FontTitle);
         Place(name.rectTransform, new Vector2(0, 1), new Vector2(226, -2), new Vector2(640, 56));
-        var chip = Box(d, "Rarity", new Color(rc.r, rc.g, rc.b, 0.16f), new Color(rc.r, rc.g, rc.b, 0.7f));
+        var chip = NewRect("Rarity", d); // 등급 칩: 테두리 없이 옅은 등급 색 바탕
+        var chipImg = chip.gameObject.AddComponent<Image>();
+        chipImg.sprite = UIStyle.Fill;
+        chipImg.type = Image.Type.Sliced;
+        chipImg.color = new Color(rc.r, rc.g, rc.b, 0.2f);
+        chipImg.raycastTarget = false;
         Place(chip, new Vector2(0, 1), new Vector2(228, -66), new Vector2(84, 32));
         var chipText = NewText(chip, ItemRarityInfo.Name(def.Rarity), 16, TextAnchor.MiddleCenter, rc, FontSemiBold);
         Stretch(chipText.rectTransform);
@@ -393,7 +397,7 @@ public partial class UIManager
         line.gameObject.AddComponent<Image>().color = new Color(1, 1, 1, 0.1f);
 
         // 필요 재료 카드 (한 줄에 4장)
-        var head = NewText(d, "필요 재료   <size=17><color=#a8a294>보유 / 필요</color></size>", 22, TextAnchor.MiddleLeft, Accent, FontSemiBold);
+        var head = NewText(d, "필요 재료   <size=17><color=#a8a294>보유 / 필요</color></size>", 22, TextAnchor.MiddleLeft, Pale, FontSemiBold);
         Place(head.rectTransform, new Vector2(0, 1), new Vector2(0, -240), new Vector2(440, 34));
         var note = NewText(d, furnaceMode ? "부싯돌과 라이터로 불을 붙인다 · 창고 재료를 먼저 쓴다" : "창고에 있는 재료를 먼저 쓴다", 17, TextAnchor.MiddleRight, Dim);
         Place(note.rectTransform, new Vector2(1, 1), new Vector2(0, -240), new Vector2(420, 34));
@@ -452,13 +456,9 @@ public partial class UIManager
                 colors.highlightedColor = new Color(0.72f, 0.33f, 0.12f, 1f);
                 colors.pressedColor = new Color(0.85f, 0.42f, 0.16f, 1f);
             }
-            else
-            {
-                colors.normalColor = new Color(0.5f, 0.37f, 0.14f, 0.95f);
-                colors.highlightedColor = new Color(0.64f, 0.48f, 0.2f, 1f);
-            }
             colors.selectedColor = colors.normalColor;
             btn.colors = colors;
+            if (!furnaceMode) AccentButton(btn); // 제작·설치: 밝은 붓 자국 + 장미색 번짐 (UI 개편 6. 화로 '녹이기'는 불빛 주황 그대로)
         }
     }
 
@@ -498,15 +498,33 @@ public partial class UIManager
         float textW = width - 14;
         // 장비 칸에 착용한 것은 재료로 세지 않는다 (벗어야 쓸 수 있다)
         bool worn = lack && (s.EquippedBackpack == id || s.EquippedArmor == id);
-        var card = Box(parent, "Ingredient", new Color(1, 1, 1, 0.045f), lack ? new Color(Danger.r, Danger.g, Danger.b, 0.6f) : new Color(1, 1, 1, 0.12f));
+        // 재료 카드 (UI 개편 6): 테두리 없는 어두운 칸 + 그림. 모자라면 아래에 장미색 붓줄 (전에는 빨간 테두리)
+        var card = NewRect("Ingredient", parent);
+        var cardImg = card.gameObject.AddComponent<Image>();
+        cardImg.sprite = UIStyle.Fill;
+        cardImg.type = Image.Type.Sliced;
+        cardImg.color = new Color(0.075f, 0.072f, 0.075f, 0.92f);
+        cardImg.raycastTarget = false;
+        if (lack)
+        {
+            var mark = NewRect("Lack", card);
+            Place(mark, new Vector2(0.5f, 0), new Vector2(0, 3), new Vector2(width - 24, 6));
+            var mi = mark.gameObject.AddComponent<Image>();
+            mi.sprite = UIStyle.Brush;
+            mi.type = Image.Type.Sliced;
+            mi.color = WithA(RosePoint, 0.9f);
+            mi.raycastTarget = false;
+        }
 
-        var slot = NewItemSlot(card, "Slot", 10);
-        Place(slot.Rect, new Vector2(0.5f, 1), new Vector2(0, -16), new Vector2(96, 96));
-        SetItemSlot(slot, id);
+        var pic = NewRect("Icon", card).gameObject.AddComponent<Image>();
+        Place(pic.rectTransform, new Vector2(0.5f, 1), new Vector2(0, -16), new Vector2(92, 92));
+        pic.sprite = ItemIcons.Get(id);
+        pic.preserveAspect = true;
+        pic.raycastTarget = false;
 
         var name = NewText(card, def.Name, def.Name.Length > 7 ? 17 : 20, TextAnchor.MiddleCenter, ItemRarityInfo.Color(def.Rarity), FontSemiBold);
         Place(name.rectTransform, new Vector2(0.5f, 1), new Vector2(0, -118), new Vector2(textW, 28));
-        var count = NewText(card, $"{have} / {need}", 28, TextAnchor.MiddleCenter, lack ? Danger : Text, FontBold);
+        var count = NewText(card, $"{have} / {need}", 28, TextAnchor.MiddleCenter, lack ? RosePoint : Text, FontBold);
         Place(count.rectTransform, new Vector2(0.5f, 1), new Vector2(0, -148), new Vector2(textW, 36));
         var split = NewText(card, worn ? "착용 중 · 벗어야 쓴다" : $"창고 {s.Storage.Count(id)}  ·  소지 {s.Carried.Count(id)}", 16, TextAnchor.MiddleCenter, worn ? Danger : Dim);
         Place(split.rectTransform, new Vector2(0.5f, 1), new Vector2(0, -186), new Vector2(textW, 22));

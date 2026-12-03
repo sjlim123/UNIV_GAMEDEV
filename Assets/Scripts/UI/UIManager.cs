@@ -1477,8 +1477,13 @@ public partial class UIManager : MonoBehaviour
     public static void MarkOn(Button b) => AccentButton(b);
 
     // 주요 동작 버튼 (고른 탭·기본 동작): 밝은 붓 자국 + 그 밑으로 배어 나온 장미색, 글자는 어둡게 (UI 개편 3)
-    static void AccentButton(Button b) =>
+    static void AccentButton(Button b)
+    {
         TintButton(b, BrushLight, new Color(0.95f, 0.92f, 0.86f, 0.97f), LabelOnLight, LabelOnLight, WithA(RoseInk, 0.85f));
+        // 밝은 붓 자국 위 어두운 글씨는 가는 명조 획이 흐려 보여 굵게 (사용자 12-04)
+        if (b != null && b.interactable)
+            foreach (var t in b.GetComponentsInChildren<UnityEngine.UI.Text>()) t.fontStyle = FontStyle.Bold;
+    }
 
     // 되돌릴 수 없는 동작 버튼: 짙은 장미색 붓 자국
     static void DangerButton(Button b) =>
@@ -1677,7 +1682,7 @@ public partial class UIManager : MonoBehaviour
         var rt = NewRect("Button", parent);
         ClickArea(rt);
         BrushLayer(rt, "Frame", new Vector4(4, 3, 6, 3), Color.clear, new Vector2(4, -4));
-        var brushImg = BrushLayer(rt, "Brush", new Vector4(4, 3, 6, 3), Color.white);
+        var brushImg = BrushLayer(rt, "Brush", new Vector4(4, 3, 6, 3), Color.white, default(Vector2), true);
         var b = rt.gameObject.AddComponent<Button>();
         b.targetGraphic = brushImg;
         var colors = b.colors;

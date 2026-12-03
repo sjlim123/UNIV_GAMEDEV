@@ -458,14 +458,17 @@ public static class UIStyle
 
     // 가로로 그은 마른 붓 자국 (512x96, 흰색 알파). 왼쪽은 붓을 댄 자리라 진하고 둥글게, 오른쪽 끝은 결이 갈라지며 가늘어진다.
     // 가로 9-slice(양 끝 64px)라 어떤 길이로 늘려도 끝 모양이 그대로다. 색은 Image.color (밝은 종이색·먹·장미색)
-    public static Sprite Brush => brush != null ? brush : brush = MakeBrush();
+    public static Sprite Brush => brush != null ? brush : brush = MakeBrush(true);
+    // 버튼 몸통용 붓 자국: 가장자리는 같은 붓결로 들쭉날쭉하지만 가운데는 빈틈 없이 찬다 (밑에 깐 장미색이 글자 사이로 비치지 않고 가장자리 그림자로만 보이게, 사용자 12-04)
+    public static Sprite BrushSolid => brushSolid != null ? brushSolid : brushSolid = MakeBrush(false);
+    static Sprite brushSolid;
     // 가장자리가 먹처럼 번져 흐려지는 판 (256px, 9-slice 72px). 창·알림 띠의 바탕. 테두리 선이 없다
     public static Sprite InkPanel => inkPanel != null ? inkPanel : inkPanel = MakeInkPanel();
 
-    static Sprite MakeBrush()
+    static Sprite MakeBrush(bool dryBrush)
     {
         const int w = 512, h = 96;
-        var tex = NewTex("UIBrush", w, h, TextureWrapMode.Clamp);
+        var tex = NewTex(dryBrush ? "UIBrush" : "UIBrushSolid", w, h, TextureWrapMode.Clamp);
         var px = new Color32[w * h];
         for (int y = 0; y < h; y++)
             for (int x = 0; x < w; x++)
@@ -481,14 +484,25 @@ public static class UIStyle
                 float a = Mathf.Clamp01((edge - Mathf.Abs(v)) / 0.05f + 0.5f);
                 // 붓털 결: 가로로 긴 줄무늬가 오른쪽 끝과 위아래 가장자리로 갈수록 마르며 비어 간다
                 float streak = Noise(x * 0.007f, y * 0.5f, 304) * 0.7f + Noise(x * 0.03f, y * 0.9f, 305) * 0.3f;
-                float dry = 0.7f * Mathf.SmoothStep(0.72f, 1f, u) + 0.35f * Mathf.Clamp01((Mathf.Abs(v) - 0.62f) / 0.3f);
+                float dry = dryBrush
+                    ? 0.7f * Mathf.SmoothStep(0.72f, 1f, u) + 0.35f * Mathf.Clamp01((Mathf.Abs(v) - 0.62f) / 0.3f)
+                    : 0.6f * Ramp(0.9f, 1f, u) + 0.3f * Mathf.Clamp01((Mathf.Abs(v) - 0.84f) / 0.14f); // 몸통용: 끝과 가장자리만 마른다 (Mathf.SmoothStep은 0→1 문턱이 아니라 두 값 사이 보간이라 쓰지 않는다)
                 a *= Mathf.Clamp01((streak - dry * 0.55f) / 0.1f + 0.5f);
                 // 먹의 농담 (글자가 올라가므로 가운데는 거의 고르게)
-                a *= 0.92f + 0.08f * Noise(x * 0.025f, y * 0.06f, 306);
+                a *= dryBrush ? 0.92f + 0.08f * Noise(x * 0.025f, y * 0.06f, 306) : 0.97f + 0.03f * Noise(x * 0.025f, y * 0.06f, 306);
                 if (x < 2 || x > w - 3) a = 0; // 맨 끝 두 칸은 비운다 (늘렸을 때 가장자리 픽셀이 번지지 않게)
-                px[y * w + x] = new Color32(255, 255, 255, (byte)(Mathf.Clamp01(a) * 255));
+                // 몸통용은 붓결을 빈틈(투명) 대신 밝기 차이로 남긴다: 밑의 장미색이 글자 사이로 비치지 않으면서 하얗게 번진 결은 보인다 (사용자 12-04)
+                byte shade = dryBrush ? (byte)255 : (byte)(255 * (0.84f + 0.16f * Mathf.Clamp01(streak * 1.25f)));
+                px[y * w + x] = new Color32(shade, shade, shade, (byte)(Mathf.Clamp01(a) * 255));
             }
         return Finish(tex, px, new Vector4(64, 0, 64, 0));
+    }
+
+    // 0→1 문턱 (e0 아래 0, e1 위 1, 사이는 부드럽게)
+    static float Ramp(float e0, float e1, float x)
+    {
+        float t = Mathf.Clamp01((x - e0) / (e1 - e0));
+        return t * t * (3 - 2 * t);
     }
 
     static Sprite MakeInkPanel()

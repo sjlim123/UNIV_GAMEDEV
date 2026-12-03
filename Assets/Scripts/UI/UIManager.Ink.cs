@@ -20,15 +20,16 @@ public partial class UIManager
 
     static Color WithA(Color c, float a) => new Color(c.r, c.g, c.b, a);
 
-    // 붓 자국 한 겹: 부모 크기에서 outset(왼, 아래, 오른, 위)만큼 넓히고 shift만큼 민다. 누름은 받지 않는다
-    static Image BrushLayer(RectTransform parent, string name, Vector4 outset, Color color, Vector2 shift = default(Vector2))
+    // 붓 자국 한 겹: 부모 크기에서 outset(왼, 아래, 오른, 위)만큼 넓히고 shift만큼 민다. 누름은 받지 않는다.
+    // solid면 가운데가 빈틈 없이 찬 버튼 몸통용 붓 자국 (밑의 장미색은 가장자리로만 비친다, 사용자 12-04)
+    static Image BrushLayer(RectTransform parent, string name, Vector4 outset, Color color, Vector2 shift = default(Vector2), bool solid = false)
     {
         var rt = NewRect(name, parent);
         Stretch(rt);
         rt.offsetMin = new Vector2(-outset.x, -outset.y) + shift;
         rt.offsetMax = new Vector2(outset.z, outset.w) + shift;
         var img = rt.gameObject.AddComponent<Image>();
-        img.sprite = UIStyle.Brush;
+        img.sprite = solid ? UIStyle.BrushSolid : UIStyle.Brush;
         img.type = Image.Type.Sliced;
         img.color = color;
         img.raycastTarget = false;
@@ -53,7 +54,7 @@ public partial class UIManager
         var f = button.transform.Find("PressFlash");
         if (f == null) return;
         var img = f.GetComponent<Image>();
-        img.sprite = UIStyle.Brush;
+        img.sprite = UIStyle.BrushSolid;
         img.type = Image.Type.Sliced;
     }
 
@@ -63,5 +64,34 @@ public partial class UIManager
         var img = rt.gameObject.AddComponent<Image>();
         img.color = new Color(0, 0, 0, 0);
         return img;
+    }
+}
+
+// 마우스를 올린 동안만 글씨를 굵게 (메뉴 줄·큰 주요 버튼: 밝은 붓 자국 위의 어두운 명조가 흐려 보이지 않게, 2026-12-04).
+// 누름을 받는 버튼 루트에 붙인다. 누를 수 없으면 반응하지 않는다
+public class UIHoverBold : MonoBehaviour, UnityEngine.EventSystems.IPointerEnterHandler, UnityEngine.EventSystems.IPointerExitHandler
+{
+    UnityEngine.UI.Text label;
+    Selectable gate;
+
+    public void Set(UnityEngine.UI.Text text, Selectable button)
+    {
+        label = text;
+        gate = button;
+    }
+
+    public void OnPointerEnter(UnityEngine.EventSystems.PointerEventData e)
+    {
+        if (label != null && (gate == null || gate.IsInteractable())) label.fontStyle = FontStyle.Bold;
+    }
+
+    public void OnPointerExit(UnityEngine.EventSystems.PointerEventData e)
+    {
+        if (label != null) label.fontStyle = FontStyle.Normal;
+    }
+
+    void OnDisable()
+    {
+        if (label != null) label.fontStyle = FontStyle.Normal;
     }
 }
