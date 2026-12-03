@@ -84,6 +84,7 @@ public class PlayerFlashlight : MonoBehaviour
             if (KeyBindings.Pressed(GameAction.Reload)) TrySwapBattery(s);
         }
         if (!s.FlashlightOut) on = false;
+        if (AdminMode.Items) s.FlashlightCharge = 100f; // 관리자 빌드: 배터리가 닳지 않는다 (AdminMode)
 
         if (on)
         {

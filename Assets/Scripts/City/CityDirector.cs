@@ -210,7 +210,7 @@ public class CityDirector : MonoBehaviour
         if (gm.IsGameOver || gm.IsTransitioning) return;
         float dt = Time.deltaTime;
 
-        TimeLeft -= dt;
+        if (!AdminMode.Expedition) TimeLeft -= dt; // 관리자 빌드: 제한시간이 멈춰 붉은 밤이 오지 않는다 (AdminMode)
         if (!warned && TimeLeft <= 60)
         {
             warned = true;

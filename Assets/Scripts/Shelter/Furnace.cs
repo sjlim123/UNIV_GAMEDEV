@@ -40,7 +40,7 @@ public class Furnace : Interactable
     public override void Interact(PlayerInteractor player) => GameManager.Instance.UI.OpenFurnace(transform);
 
     // 부싯돌과 라이터가 창고나 소지품에 있어야 불을 붙인다 (닳지 않는다)
-    public static bool HasLighter(GameState s) => s.Total(ItemDatabase.LighterId) > 0;
+    public static bool HasLighter(GameState s) => AdminMode.Items || s.Total(ItemDatabase.LighterId) > 0; // 관리자 빌드: 라이터 없이도 (AdminMode)
 
     // 불을 붙일 수 있고, 녹일 재료가 창고·소지품에 다 있고, 화로가 비어 있으면 녹일 수 있다. 전력은 필요 없다
     public bool CanSmelt(GameState s, Recipe recipe) => !IsSmelting && recipe != null && HasLighter(s) && Workbench.HasIngredients(s, recipe);

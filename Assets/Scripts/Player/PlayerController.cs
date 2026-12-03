@@ -168,7 +168,7 @@ public class PlayerController : MonoBehaviour
     void UpdateStamina(bool runHeld, float dt, GameBalance balance)
     {
         // 방공호 안에서는 스테미너가 줄지 않는다 (창고·제작대 사이를 뛰어다녀도 된다)
-        if (IsRunning && !GameManager.Instance.InShelter)
+        if (IsRunning && !GameManager.Instance.InShelter && !AdminMode.Vitals) // 관리자 빌드: 스테미너가 줄지 않는다 (AdminMode)
         {
             Stamina = Mathf.Max(0, Stamina - balance.staminaRunCostPerSecond * StaminaCostMultiplier * dt);
             if (Stamina <= 0) exhausted = true;
@@ -238,7 +238,7 @@ public class PlayerController : MonoBehaviour
         // 점프: 땅에 서 있고 앉지 않았을 때. 스테미너를 쓰고, 짐이 무거우면 덜 뛴다
         if (jump && grounded && !IsCrouching)
         {
-            float cost = GameManager.Instance.InShelter ? 0f : balance.jumpStaminaCost * StaminaCostMultiplier; // 방공호 안에서는 점프도 스테미너를 쓰지 않는다
+            float cost = GameManager.Instance.InShelter || AdminMode.Vitals ? 0f : balance.jumpStaminaCost * StaminaCostMultiplier; // 방공호 안에서는 점프도 스테미너를 쓰지 않는다 (관리자 빌드도)
             if (Stamina >= cost)
             {
                 Stamina -= cost;

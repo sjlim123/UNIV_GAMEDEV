@@ -208,7 +208,7 @@ public class PlayerCombat : MonoBehaviour
         var s = gm.State;
         if (s.SlingShots <= 0)
         {
-            if (!s.Carried.Remove(ItemDatabase.SlingAmmoId))
+            if (!AdminMode.Items && !s.Carried.Remove(ItemDatabase.SlingAmmoId)) // 관리자 빌드: 돌이 없어도 메긴다 (AdminMode)
             {
                 cooldown = 0.4f;
                 gm.UI.ShowMessage("새총에 쓸 돌이 없다. 돌을 주워 오자.");
@@ -218,7 +218,7 @@ public class PlayerCombat : MonoBehaviour
             s.SlingShots = s.ShotsPerStone(sling); // 가죽 주머니를 달면 더 쏜다
             gm.UI.ShowMessage($"돌을 새총에 메겼다. ({s.SlingShots}발)");
         }
-        s.SlingShots--;
+        if (!AdminMode.Items) s.SlingShots--; // 관리자 빌드: 메긴 돌이 줄지 않는다
         cooldown = s.WeaponDelay(sling);
         if (PlayerHands.Instance != null) PlayerHands.Instance.PlayShoot();
         ProceduralAudio.Play2D(ProceduralAudio.SlingSnap(), 0.35f, 1.5f); // 고무줄이 튕기는 짧고 높은 소리

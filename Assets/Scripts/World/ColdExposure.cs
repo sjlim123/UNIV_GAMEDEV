@@ -43,6 +43,7 @@ public class ColdExposure : MonoBehaviour
         if (Indoors) Heat = Mathf.Min(100f, Heat + RecoverPerSecond * dt);
         HasCoat = gm.State.Carried.Count(ItemDatabase.WinterCoatId) > 0;
         if (!Indoors) Heat = Mathf.Max(0f, Heat - DrainPerSecond * (HasCoat ? CoatDrainMul : 1f) * dt);
+        if (AdminMode.Vitals) Heat = 100f; // 관리자 빌드: 체온이 줄지 않는다 (AdminMode)
 
         if (Heat > 60f) { warnedLow = false; warnedZero = false; }
         if (!warnedLow && Heat <= 50f) { warnedLow = true; gm.UI.ShowMessage("몸이 식고 있다. 건물 안으로 들어가 몸을 녹이자.", 4f); }

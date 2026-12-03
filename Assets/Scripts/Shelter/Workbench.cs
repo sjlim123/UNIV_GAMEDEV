@@ -182,6 +182,7 @@ public class Workbench : Interactable
     // 재료는 창고와 소지품을 합쳐서 센다
     public static bool HasIngredients(GameState s, Recipe recipe)
     {
+        if (AdminMode.Items) return true; // 관리자 빌드: 재료가 없어도 만든다 (AdminMode)
         foreach (var kv in recipe.Ingredients)
             if (s.Total(kv.Key) < kv.Value) return false;
         return true;

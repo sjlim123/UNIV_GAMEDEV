@@ -230,6 +230,7 @@ public class GameState
     // 창고에서 먼저 쓰고, 모자라면 소지품에서 쓴다
     public bool ConsumeFromAnywhere(string id, int n)
     {
+        if (AdminMode.Items) return true; // 관리자 빌드: 제작·제련·연료에 재료가 들지 않는다 (AdminMode)
         if (Total(id) < n) return false;
         int fromStorage = System.Math.Min(n, Storage.Count(id));
         Storage.Remove(id, fromStorage);

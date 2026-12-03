@@ -113,7 +113,7 @@ public partial class UIManager : MonoBehaviour
 
     public bool IsPanelOpen => panel != null && panel.activeSelf;
     // 창이나 일시정지 메뉴가 열려 있으면 플레이어 조작을 막는다
-    public bool IsBlocking => IsPanelOpen || IsPaused || IsPatchNotesOpen || IsCutscenePlaying || IsWorkbenchOpen || IsInventoryOpen || IsTruckOpen || IsJournalOpen;
+    public bool IsBlocking => AdminMode.PanelOpen || IsPanelOpen || IsPaused || IsPatchNotesOpen || IsCutscenePlaying || IsWorkbenchOpen || IsInventoryOpen || IsTruckOpen || IsJournalOpen;
 
     void Awake()
     {

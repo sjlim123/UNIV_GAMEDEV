@@ -134,11 +134,12 @@ public partial class UIManager
 
         public RestPreview(GameState s)
         {
-            Hunger = Mathf.Max(0, s.Hunger - GameManager.HungerPerTurn);
-            Thirst = Mathf.Max(0, s.Thirst - GameManager.ThirstPerTurn);
-            Power = s.Power > 0 ? Mathf.Max(0, s.Power - GameManager.PowerPerTurn) : 0;
+            bool keep = AdminMode.Upkeep; // 관리자 빌드: AdvanceTurn과 같게 줄지 않는다 (AdminMode)
+            Hunger = keep ? s.Hunger : Mathf.Max(0, s.Hunger - GameManager.HungerPerTurn);
+            Thirst = keep ? s.Thirst : Mathf.Max(0, s.Thirst - GameManager.ThirstPerTurn);
+            Power = keep ? s.Power : s.Power > 0 ? Mathf.Max(0, s.Power - GameManager.PowerPerTurn) : 0;
             Starving = Hunger <= 0 || Thirst <= 0;
-            float hurt = Starving ? GameManager.StarveDamagePerTurn : 0;
+            float hurt = Starving && !AdminMode.Vitals ? GameManager.StarveDamagePerTurn : 0;
             Dies = s.Health - hurt <= 0;
             Health = Dies ? 0 : Mathf.Min(s.MaxHealth, s.Health - hurt + GameManager.RestHeal);
         }

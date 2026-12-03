@@ -100,6 +100,7 @@ public class GameManager : MonoBehaviour
     void Update()
     {
         if (State == null || IsGameOver || IsTransitioning || PlayerController.Instance == null || UI.IsPaused) { starveTimer = 0; return; }
+        if (AdminMode.Vitals) { starveTimer = 0; return; } // 관리자 빌드: 굶주림·갈증 피해 없음 (AdminMode)
         if (State.Hunger > 0 && State.Thirst > 0) { starveTimer = 0; return; }
         var b = GameBalance.Data;
         starveTimer += Time.deltaTime;
@@ -131,11 +132,14 @@ public class GameManager : MonoBehaviour
     {
         var s = State;
         s.Turn++;
-        s.Hunger = Mathf.Max(0, s.Hunger - HungerPerTurn);
-        s.Thirst = Mathf.Max(0, s.Thirst - ThirstPerTurn);
-        if (s.Power > 0) s.Power = Mathf.Max(0, s.Power - PowerPerTurn);
+        if (!AdminMode.Upkeep) // 관리자 빌드: 하루가 지나도 배고픔·갈증·전력이 줄지 않는다 (AdminMode)
+        {
+            s.Hunger = Mathf.Max(0, s.Hunger - HungerPerTurn);
+            s.Thirst = Mathf.Max(0, s.Thirst - ThirstPerTurn);
+            if (s.Power > 0) s.Power = Mathf.Max(0, s.Power - PowerPerTurn);
+        }
 
-        bool starving = s.Hunger <= 0 || s.Thirst <= 0;
+        bool starving = (s.Hunger <= 0 || s.Thirst <= 0) && !AdminMode.Vitals; // 관리자 빌드: 굶주림 피해 없음
         if (starving)
         {
             s.Health -= StarveDamagePerTurn;
@@ -162,7 +166,7 @@ public class GameManager : MonoBehaviour
         if (IsGameOver || IsTransitioning) return;
         if (CameraMotion.Guarded) return; // 보스 등장·붉은 밤 같은 카메라 연출 중(과 직후 0.6초)에는 피해를 받지 않는다
         var from = UIManager.LastHitFrom; // FlashDamage가 비우기 전에 읽는다 (적의 공격일 때만 있다)
-        State.Health -= amount;
+        if (!AdminMode.Vitals) State.Health -= amount; // 관리자 빌드: 맞은 연출은 그대로, 체력은 줄지 않는다 (AdminMode)
         UI.FlashDamage(Mathf.Clamp01(amount / 30f));
         if (from.HasValue) CameraMotion.HitFrom(from.Value, Mathf.Clamp(amount / 15f, 0.6f, 1.6f)); // 맞은 쪽에서 밀려나는 방향으로 고개가 튄다
         if (PlayerController.Instance != null) PlayerController.Instance.Shake(from.HasValue ? 0.2f : 0.35f);
@@ -182,7 +186,8 @@ public class GameManager : MonoBehaviour
             UI.ShowMessage("지금은 춥지 않다. 한파 날 바깥에서 쓰자.");
             return false;
         }
-        if (!def.IsConsumable || !from.Remove(id)) return false;
+        // 관리자 빌드: 써도 줄지 않는다 (AdminMode)
+        if (!def.IsConsumable || !(AdminMode.Items ? from.Count(id) > 0 : from.Remove(id))) return false;
         var s = State;
         if (def.Warmth > 0 && ColdExposure.Instance != null) ColdExposure.Instance.Warm(def.Warmth);
         s.Health = Mathf.Clamp(s.Health + def.Heal, 1, s.MaxHealth);
