@@ -14,6 +14,9 @@ public static partial class GameSceneBuilder
 
     static void BuildShelterSceneCore(GameObject playerPrefab, GameObject zombiePrefab) // BuildShelterScene(GameSceneBuilder.TripoShelter.cs)이 Tripo 가구 스위치를 켜고 부른다
     {
+        // 방공호 전용 벽·바닥·천장 재질과 얼룩·글자 그림 (도시·102동과 함께 쓰는 재질은 그대로 둔다, GameSceneBuilder.ShelterShellTex.cs).
+        // 씬과 메시 묶음을 새로 만들기 전에 한다: 그림을 그리다 멈춰도 예전 모습으로 끝까지 짓는다
+        ShelterShellMaterialsSafe();
         var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
         BeginMeshes(GenDir + "/ShelterMeshes.asset");
         rng = new System.Random(7);
@@ -36,19 +39,21 @@ public static partial class GameSceneBuilder
         M["oilStain"] = TexMat("M_OilStain", null, new Color(0.05f, 0.05f, 0.045f), 0.75f, 0.1f);
         M["chimneyGlass"] = TransparentMat("M_ChimneyGlass", new Color(0.62f, 0.68f, 0.7f, 0.10f), 0.7f); // 굴뚝 내열 유리 구간 (광택을 낮춰 안이 보인다; 알파는 셰이더에서 한 번만 곱하므로 0.10)
         M["doorRust"] = TexMat("M_DarkRustDoor", "rusty_metal_02", new Color(0.36f, 0.33f, 0.3f), 0.28f, 0.45f);
+        // 방공호 전용 벽·바닥·천장 재질 (맨 위에서 만들었다. 없으면 예전 재질)
+        Material sWall = SM("sWall", "wall"), sCorr = SM("sCorr", "cracked"), sFloor = SM("sFloor", "floor"), sCeil = SM("sCeil", "dirty");
 
-        // 바닥·천장
-        Box("Floor", root, new Vector3(0, -0.1f, 0), new Vector3(10.3f, 0.2f, 8.3f), M["floor"], 2.5f);
-        Box("Ceiling", root, new Vector3(0, 3.1f, 0), new Vector3(10.3f, 0.2f, 8.3f), M["dirty"], 2.5f);
-        Box("GenFloor", root, new Vector3(7.65f, -0.1f, 0), new Vector3(5f, 0.2f, 5.3f), M["floor"], 2.5f);
-        Box("GenCeiling", root, new Vector3(7.65f, 3.1f, 0), new Vector3(5f, 0.2f, 5.3f), M["dirty"], 2.5f);
-        Box("CorridorFloor", root, new Vector3(0, -0.1f, 8.15f), new Vector3(2.3f, 0.2f, 8f), M["floor"], 2.5f);
-        Box("CorridorCeiling", root, new Vector3(0, 2.7f, 8.15f), new Vector3(2.3f, 0.2f, 8f), M["dirty"], 2.5f);
+        // 바닥·천장 (물체 이름은 발소리 판정에 쓰인다: 'Floor' = 실내)
+        Box("Floor", root, new Vector3(0, -0.1f, 0), new Vector3(10.3f, 0.2f, 8.3f), sFloor, 2.5f);
+        Box("Ceiling", root, new Vector3(0, 3.1f, 0), new Vector3(10.3f, 0.2f, 8.3f), sCeil, 2.5f);
+        Box("GenFloor", root, new Vector3(7.65f, -0.1f, 0), new Vector3(5f, 0.2f, 5.3f), sFloor, 2.5f);
+        Box("GenCeiling", root, new Vector3(7.65f, 3.1f, 0), new Vector3(5f, 0.2f, 5.3f), sCeil, 2.5f);
+        Box("CorridorFloor", root, new Vector3(0, -0.1f, 8.15f), new Vector3(2.3f, 0.2f, 8f), sFloor, 2.5f);
+        Box("CorridorCeiling", root, new Vector3(0, 2.7f, 8.15f), new Vector3(2.3f, 0.2f, 8f), sCeil, 2.5f);
 
         // 벽: 거실(가운데), 발전기실(동쪽), 복도(북쪽). 복도 동쪽 벽(z=8)에는 방폭문 구멍
-        var mainWalls = RoomWalls(root, -5, -4, 10, 8, 3, t, M["wall"], Solid, new[] { DoorOp(5, 2.0f, 2.5f) }, Solid, new[] { DoorOp(4, 1.3f, 2.2f) });
-        RoomWalls(root, 5, -2.5f, 5, 5, 3, t, M["wall"], Solid, Solid, null, Solid);
-        RoomWalls(root, -1, 4, 2, 8, 2.6f, t, M["cracked"], null, Solid, Solid, new[] { DoorOp(4, 1.6f, 2.2f) });
+        var mainWalls = RoomWalls(root, -5, -4, 10, 8, 3, t, sWall, Solid, new[] { DoorOp(5, 2.0f, 2.5f) }, Solid, new[] { DoorOp(4, 1.3f, 2.2f) });
+        RoomWalls(root, 5, -2.5f, 5, 5, 3, t, sWall, Solid, Solid, null, Solid);
+        RoomWalls(root, -1, 4, 2, 8, 2.6f, t, sCorr, null, Solid, Solid, new[] { DoorOp(4, 1.6f, 2.2f) });
         BuildGenRoomDoor(mainWalls[3], 4f - t / 2, 1.3f, 2.2f, t); // 발전기실 입구(동쪽 벽 z 0, 폭 1.3·높이 2.2)의 미닫이 철문
 
         // 천장 배관
@@ -125,6 +130,10 @@ public static partial class GameSceneBuilder
         invasion.zombiePrefab = zombiePrefab;
         invasion.door = blastDoor;
         invasion.spawnPoints = new[] { zombieEntry };
+
+        // 껍데기 꾸밈: 걸레받이·천장 보·개구부 테두리·얼룩·스텐실 글자·옛 통로 끝 (콜라이더 없음, GameSceneBuilder.ShelterShell.cs).
+        // 잔해 덩어리를 더하므로 Tripo 작은 소품 패스보다 먼저 부른다
+        ShelterShellPass(root, t);
 
         // 작은 소품(천장 전등·벽 비상등·보급 상자·배전함·물통·옛 통로 잔해)의 겉모습을 Tripo 모델로 (콜라이더·불빛 그대로, GameSceneBuilder.TripoShelterProps.cs)
         Debug.Log("[GameSceneBuilder] Shelter: Tripo 작은 소품 — " + TripoShelterProps(root, t));
@@ -427,7 +436,9 @@ public static partial class GameSceneBuilder
             float a = i * 90f * Mathf.Deg2Rad;
             Prim(PrimitiveType.Cylinder, "Bolt", chimney, new Vector3(Mathf.Cos(a) * 0.1f, 2.974f, Mathf.Sin(a) * 0.1f), new Vector3(0.018f, 0.008f, 0.018f), dark);
         }
-        Prim(PrimitiveType.Cylinder, "Soot", chimney, new Vector3(0, 2.994f, 0), new Vector3(0.6f, 0.002f, 0.6f), M["oilStain"]);
+        // 굴뚝 둘레 천장의 그을음: 가장자리가 흐린 얼룩 판 (껍데기 재질이 없으면 예전 원판)
+        if (M.TryGetValue("sStain", out var sootMat) && sootMat != null) ShellPatch("Soot", chimney, new Vector3(0, 2.995f, 0), Vector3.down, Vector3.forward, 1.0f, 1.0f, sootMat, ShellCellSoot);
+        else Prim(PrimitiveType.Cylinder, "Soot", chimney, new Vector3(0, 2.994f, 0), new Vector3(0.6f, 0.002f, 0.6f), M["oilStain"]);
         // 굴뚝 안의 연기: 관 아래에서 천장까지 0.5m/s로 오르며 유리 구간을 지난다
         var smokeGo = new GameObject("ChimneySmoke");
         smokeGo.transform.SetParent(chimney, false);
@@ -495,7 +506,8 @@ public static partial class GameSceneBuilder
         Prim(PrimitiveType.Cylinder, "Cable", vibe, new Vector3(0.62f, 0.62f, 0.22f), new Vector3(0.02f, 0.13f, 0.02f), dark, new Vector3(45, 0, 0));
         Prim(PrimitiveType.Cylinder, "Cable", vibe, new Vector3(0.66f, 0.6f, 0.2f), new Vector3(0.016f, 0.14f, 0.016f), dark, new Vector3(50, 10, 0));
         // 바닥의 기름 자국
-        Stain("OilStain", g, new Vector3(-0.2f, 0.006f, 0.25f), 0.45f, 0.3f, M["oilStain"], 311);
+        if (M.TryGetValue("sOil", out var oilMat) && oilMat != null) ShellPatch("OilStain", g, new Vector3(-0.2f, 0.006f, 0.25f), Vector3.up, Vector3.forward, 1.15f, 0.95f, oilMat, ShellCellOil);
+        else Stain("OilStain", g, new Vector3(-0.2f, 0.006f, 0.25f), 0.45f, 0.3f, M["oilStain"], 311);
 
         // 불티: 철창 안에서 앞·위로 조금씩 튀어 나온다 (Generator가 뿜는 양을 바꾼다)
         var psGo = new GameObject("Embers");
@@ -833,21 +845,22 @@ public static partial class GameSceneBuilder
     {
         const float h = 2.6f;
         var g = Group("OldTunnel", root, Vector3.zero);
-        var mat = M["cracked"];
+        var mat = SM("sTunnel", "cracked"); // 옛 통로 벽: 칠 없는 맨 콘크리트 (방공호 전용 재질)
+        Material tFloor = SM("sFloor", "floor"), tCeil = SM("sCeil", "dirty"), tVoid = SM("sVoid", "tire");
         // A: 문(x=1)에서 동쪽으로 x=6까지 (z 7~9),  B: 동쪽 끝에서 북쪽으로 z=13까지 (x 4~6)
-        Box("FloorA", g, new Vector3(3.65f, -0.1f, 8f), new Vector3(5f, 0.2f, 2.3f), M["floor"], 2.5f);
-        Box("CeilingA", g, new Vector3(3.65f, h + 0.1f, 8f), new Vector3(5f, 0.2f, 2.3f), M["dirty"], 2.5f);
-        Box("FloorB", g, new Vector3(5f, -0.1f, 11.15f), new Vector3(2.3f, 0.2f, 4f), M["floor"], 2.5f);
-        Box("CeilingB", g, new Vector3(5f, h + 0.1f, 11.15f), new Vector3(2.3f, 0.2f, 4f), M["dirty"], 2.5f);
+        Box("FloorA", g, new Vector3(3.65f, -0.1f, 8f), new Vector3(5f, 0.2f, 2.3f), tFloor, 2.5f);
+        Box("CeilingA", g, new Vector3(3.65f, h + 0.1f, 8f), new Vector3(5f, 0.2f, 2.3f), tCeil, 2.5f);
+        Box("FloorB", g, new Vector3(5f, -0.1f, 11.15f), new Vector3(2.3f, 0.2f, 4f), tFloor, 2.5f);
+        Box("CeilingB", g, new Vector3(5f, h + 0.1f, 11.15f), new Vector3(2.3f, 0.2f, 4f), tCeil, 2.5f);
         Wall(g, "WallAS", new Vector3(1f, 0, 7f), 0, 5.15f, h, t, mat, Solid);
         Wall(g, "WallAN", new Vector3(1f, 0, 9f), 0, 5.15f, h, t, mat, new[] { DoorOp(4f, 1.7f, h) });
         Wall(g, "WallE", new Vector3(6f, 0, 6.85f), -90, 6.3f, h, t, mat, Solid);
         Wall(g, "WallBW", new Vector3(4f, 0, 9.15f), -90, 4f, h, t, mat, Solid);
         // 끝벽의 무너진 구멍. 턱(0.6m)이 높아 플레이어는 넘어갈 수 없다
         Wall(g, "WallBN", new Vector3(3.85f, 0, 13f), 0, 2.3f, h, t, mat, new[] { new Op(1.15f, 1.1f, 0.6f, 1.9f) });
-        Box("Dark", g, new Vector3(5f, 1.1f, 13.75f), new Vector3(1.6f, 2.2f, 0.3f), M["tire"], 1f, false);
-        Box("DarkL", g, new Vector3(4.3f, 1.1f, 13.45f), new Vector3(0.1f, 2.2f, 0.6f), M["tire"], 1f, false);
-        Box("DarkR", g, new Vector3(5.7f, 1.1f, 13.45f), new Vector3(0.1f, 2.2f, 0.6f), M["tire"], 1f, false);
+        Box("Dark", g, new Vector3(5f, 1.1f, 13.75f), new Vector3(1.6f, 2.2f, 0.3f), tVoid, 1f, false);
+        Box("DarkL", g, new Vector3(4.3f, 1.1f, 13.45f), new Vector3(0.1f, 2.2f, 0.6f), tVoid, 1f, false);
+        Box("DarkR", g, new Vector3(5.7f, 1.1f, 13.45f), new Vector3(0.1f, 2.2f, 0.6f), tVoid, 1f, false);
         Box("DebrisSlope", g, new Vector3(5f, 0.75f, 13.4f), new Vector3(1f, 0.25f, 0.6f), M["dirty"], 1.5f, false, new Vector3(-25, 0, 0));
 
         // 잔해·배관 (콜라이더 없음: 좁은 통로의 내비메시를 막지 않게)
