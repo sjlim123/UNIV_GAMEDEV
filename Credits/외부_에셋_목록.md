@@ -1,6 +1,6 @@
 # 벙커랩 (BUNKER LAB) — 외부 에셋 목록
 
-갱신: 2026-12-03 · 항목 81개
+갱신: 2026-12-03 · 항목 82개
 
 > 게임에 쓰인 외부(직접 만들지 않은) 에셋 전부. 이 JSON이 원본이고, 같은 폴더의 .md와 .pdf는 build_credits.py로 만든다. 새 에셋을 쓰면 여기에 한 항목을 더하고 스크립트를 다시 돌린다. CC0는 출처 표기 의무가 없고 SIL OFL은 글꼴 파일을 그대로 넣을 때 라이선스 문서를 같이 두면 된다.
 
@@ -99,6 +99,7 @@
 | 79 | 3D 모델 | 102동 비상구 유도등 (apt_exit_sign_01) — Tripo AI 웹 스튜디오로 글→그림→3D 모델<br><small>H3.5 프리뷰 고정밀 (텍스처 4K · 폴리곤 6만 설정, 울트라 메시), 삼각형 55,716개, 색 텍스처 4K 원본 → 2048로 줄여 넣음, 작업 52f9a4c3-33f5-4b71-b9e7-3af539a91e88, 70크레딧 (그림은 Nano Banana Pro, 구독 무료 횟수). 사용자가 찍은 유도등 사진을 참고해 글로 설명 (제조사 로고는 넣지 않음, 그림은 표준 비상구 그림), 품질 4단계: 낮음 296 · 중간 800 · 높음 4,000 · 매우 높음 55,716 (텍스처 256 · 512 · 1024 · 2048). 재질이 스스로 빛난다</small> | Tripo AI (Holymolly Ltd)로 생성, 적 모델링 세션 | Tripo-유료 | `Assets/ThirdParty/Tripo/Models/apt_exit_sign_01/ (만든 방법: SOURCE.md)` | 삼일아파트 102동 옥탑 기계실(보스 방) 철문 위의 유도등 1개 (콜라이더 없는 장식). Max 플랜 유료 구독 중에 웹 스튜디오 구독 크레딧으로 만듦 | 2026-12-03 | 사용 |
 | 80 | 효과음 | 몹·전투·상호작용 소리 212개 (감염된 군인·원거리·거대·약탈자·102동 보스 셋·기본 감염자·들개 목소리, 몹 행동·전투, 상호작용·플레이어·환경) — Higgsfield Seed Audio 1.0으로 글에서 만든 소리<br><small>모델 seed_audio (ByteDance Seed Audio 1.0, Higgsfield), 44.1 kHz WAV, 한 개 0.7크레딧, 224개 생성 약 157크레딧 (2026-12-03). 그중 쇠 타격·새총 돌-쇠 12개는 이미 있는 소리와 겹쳐 쓰지 않음, 몹 목소리 96개 (Enemy/): 종류마다 신음·발견·덤빌 때·맞을 때·죽을 때(거대·보스는 포효, 약탈자는 중얼거림·수상함·휘두르기 준비), 기본 감염자 죽음·킁킁, 들개 발소리·헐떡임·이빨·죽음·낑낑. 사람 목소리는 말이 없는 소리만, 몹 행동·전투 50개 (Action/): 발 끌기, 보스 발걸음, 내려찍기, 팔 휘두름, 돌진·몸통·벽 충돌, 낚아채기·끌기, 돌 날아가는 소리, 장비 끈 끊김·떨어짐, 문 두드림, 물어뜯기, 시체 타격, 처치 쿵, 물건 떨어짐, 불 꺼짐, 상호작용·플레이어·환경 66개 (Interact/): 보관함, 상자 비틀기, 줍기(쇠·음식·천), 장비·가방·무기 꺼내기, 손전등·배터리·핫팩·새총, 제작창, 발전기 뚜껑, 침대, 상인 중얼거림, 트럭 시동, 기계실 철문, 보스 등장·웨이브 효과음, 죽음 효과음, 플레이어 아픔·웅크리기·떨림, 눈보라·안개·기계실 반복음, 전등 지직, 벽시계, 라디오 다이얼, 종이 창, 다듬기: 모노, 앞의 빈 부분을 자르고 소리마다 정한 길이로, 끝을 부드럽게 줄임, 반복음은 끝을 처음에 섞어 이음새 없이, 크기는 게임에 있는 같은 종류 소리와 같게 (원본은 저장소 밖)</small> | Higgsfield AI (Seed Audio 1.0)로 생성, 효과 세션 | Higgsfield | `Assets/Resources/Audio/Enemy/, Action/, Interact/` | 몹 종류별 목소리·발소리·특수 공격, 들개, 전투·물건 소리, 상호작용·플레이어·날씨 소리 — EffectAudio.Enemy.cs (EnemyVoice·Dog·Action·Interact). 파일이 없으면 예전 소리 | 2026-12-03 | 사용 |
 | 81 | 3D 모델 | 아이템 4차 9종 (철주괴·나사·전자기판·반도체·합금판·바퀴·모터·엔진·네비게이션, item_<id>) + 화로는 방공호 화로 모델 다시 쓰기 — Tripo AI 웹 스튜디오로 글→그림→3D 모델<br><small>그림: Nano Banana Pro, 구독 무료 그림 횟수 (0크레딧). 지금 게임 모델의 색·모양을 잇는 설명문 20개 × 4장 중 사용자 선택 (추천대로 생성), 모델: H3.5 프리뷰 고정밀 (4K · 6만), 하나에 70크레딧 (울트라 메시 품질 켬), 9개 = 630크레딧. 작업 번호는 폴더마다 SOURCE.md, 품질 4단계, 화로(item_furnace)는 shelter_furnace_01과 같은 FBX를 복사해 새 크레딧 0. Blender 점검 통과 (구멍 0, 비침 0 px)</small> | Tripo AI (Holymolly Ltd)로 생성, 맵 모델링 세션 | Tripo-유료 | `Assets/ThirdParty/Tripo/Models/item_<id>/ (만든 방법: 폴더마다 SOURCE.md), Assets/Resources/Items/<id>.prefab` | 아이템 10종(화로 포함)의 바닥·손·아이콘 모델 — ItemVisuals.Build → ItemVisuals.Tripo.cs, GameSceneBuilder.TripoItems.cs. 유료 구독 중에 웹 스튜디오 구독 크레딧으로 만듦 | 2026-12-03 | 사용 |
+| 82 | 3D 모델 | 102동 옥탑 기계실(보스 방) 5종 (FRP 물탱크 apt_frp_water_tank_01 · 승강기 권상기 apt_elevator_hoist_01 · 배전반·제어반 apt_control_panel_01 · 기계실 철문 apt_machine_room_door_01 · 천장 형광등 apt_fluorescent_lamp_01) — Tripo AI 웹 스튜디오로 글→그림→3D 모델<br><small>그림: Nano Banana Pro, 구독 무료 그림 횟수 (0크레딧). 모델마다 설명문 2개 × 4장 = 40장 중 하나씩 (글자·로고 없음), 모델: H3.5 프리뷰 고정밀 (텍스처 4K · 폴리곤 6만, 울트라 메시), 하나에 70크레딧 × 5 = 350크레딧. 작업 번호는 폴더마다 SOURCE.md, 품질 4단계, 색 텍스처 4K 원본 → 2048. Blender 점검 통과 (구멍 0, 비침 0 px, 떠 있는 조각 0). 형광등은 관만 스스로 빛난다</small> | Tripo AI (Holymolly Ltd)로 생성, 맵 모델링 세션 | Tripo-유료 | `Assets/ThirdParty/Tripo/Models/apt_{frp_water_tank,elevator_hoist,control_panel,machine_room_door,fluorescent_lamp}_01/ (만든 방법: 폴더마다 SOURCE.md)` | 삼일아파트 102동 옥탑 기계실(보스 방)의 물탱크 2·권상기 1·제어반 2·철문 2(기계실 안쪽·옥상)·형광등 3 — 상자의 겉모습만 바꾸고 충돌 상자는 그대로 (GameSceneBuilder.TripoBossRoom.cs). Max 플랜 유료 구독 중에 웹 스튜디오 구독 크레딧으로 만듦 | 2026-12-04 | 사용 |
 
 ## 출처 링크
 
@@ -183,6 +184,7 @@
 - 102동 비상구 유도등 (apt_exit_sign_01) — Tripo AI 웹 스튜디오로 글→그림→3D 모델 — https://studio.tripo3d.ai/
 - 몹·전투·상호작용 소리 212개 (감염된 군인·원거리·거대·약탈자·102동 보스 셋·기본 감염자·들개 목소리, 몹 행동·전투, 상호작용·플레이어·환경) — Higgsfield Seed Audio 1.0으로 글에서 만든 소리 — https://higgsfield.ai/
 - 아이템 4차 9종 (철주괴·나사·전자기판·반도체·합금판·바퀴·모터·엔진·네비게이션, item_<id>) + 화로는 방공호 화로 모델 다시 쓰기 — Tripo AI 웹 스튜디오로 글→그림→3D 모델 — https://studio.tripo3d.ai/
+- 102동 옥탑 기계실(보스 방) 5종 (FRP 물탱크 apt_frp_water_tank_01 · 승강기 권상기 apt_elevator_hoist_01 · 배전반·제어반 apt_control_panel_01 · 기계실 철문 apt_machine_room_door_01 · 천장 형광등 apt_fluorescent_lamp_01) — Tripo AI 웹 스튜디오로 글→그림→3D 모델 — https://studio.tripo3d.ai/
 
 ## 메모
 

@@ -1321,6 +1321,22 @@
       "added": "2026-12-03",
       "status": "사용",
       "source": "https://studio.tripo3d.ai/"
+    },
+    {
+      "kind": "3D 모델",
+      "name": "102동 옥탑 기계실(보스 방) 5종 (FRP 물탱크 apt_frp_water_tank_01 · 승강기 권상기 apt_elevator_hoist_01 · 배전반·제어반 apt_control_panel_01 · 기계실 철문 apt_machine_room_door_01 · 천장 형광등 apt_fluorescent_lamp_01) — Tripo AI 웹 스튜디오로 글→그림→3D 모델",
+      "items": [
+        "그림: Nano Banana Pro, 구독 무료 그림 횟수 (0크레딧). 모델마다 설명문 2개 × 4장 = 40장 중 하나씩 (글자·로고 없음)",
+        "모델: H3.5 프리뷰 고정밀 (텍스처 4K · 폴리곤 6만, 울트라 메시), 하나에 70크레딧 × 5 = 350크레딧. 작업 번호는 폴더마다 SOURCE.md",
+        "품질 4단계, 색 텍스처 4K 원본 → 2048. Blender 점검 통과 (구멍 0, 비침 0 px, 떠 있는 조각 0). 형광등은 관만 스스로 빛난다"
+      ],
+      "author": "Tripo AI (Holymolly Ltd)로 생성, 맵 모델링 세션",
+      "license": "Tripo-유료",
+      "location": "Assets/ThirdParty/Tripo/Models/apt_{frp_water_tank,elevator_hoist,control_panel,machine_room_door,fluorescent_lamp}_01/ (만든 방법: 폴더마다 SOURCE.md)",
+      "used_for": "삼일아파트 102동 옥탑 기계실(보스 방)의 물탱크 2·권상기 1·제어반 2·철문 2(기계실 안쪽·옥상)·형광등 3 — 상자의 겉모습만 바꾸고 충돌 상자는 그대로 (GameSceneBuilder.TripoBossRoom.cs). Max 플랜 유료 구독 중에 웹 스튜디오 구독 크레딧으로 만듦",
+      "added": "2026-12-04",
+      "status": "사용",
+      "source": "https://studio.tripo3d.ai/"
     }
   ]
 }
