@@ -88,14 +88,14 @@ public partial class UIManager
         b.Halo.sprite = UIStyle.Glow;
         b.Halo.color = Color.clear;
         b.Halo.raycastTarget = false;
-        // 아이콘은 입체감 있게 그린 색 그림 (HudIcons.Shaded)이라 색을 입히지 않는다
+        // 아이콘: 한 가지 색 실루엣 (HudIcons, UI 개편 2). 보통은 회백색, 25 아래면 붉게 고동친다
         var ic = NewRect("Icon", parent);
         Place(ic, new Vector2(0, 1), new Vector2(23, y), new Vector2(26, 26));
         ic.pivot = new Vector2(0.5f, 0.5f);
         ic.anchoredPosition = new Vector2(23, y);
         b.Icon = ic.gameObject.AddComponent<Image>();
-        b.Icon.sprite = HudIcons.Shaded(icon);
-        b.Icon.color = Color.white;
+        b.Icon.sprite = HudIcons.Get(icon);
+        b.Icon.color = HudIcons.Tint;
         b.Icon.raycastTarget = false;
 
         // 선: 옅은 밑선(전체 길이) → 깎인 자국(Chip, 종이색) → 색 선(Fill). 셋 다 같은 크레파스 그림이고 길이만 다르다
@@ -175,6 +175,7 @@ public partial class UIManager
         b.FillImage.color = c;
         b.Halo.color = low ? new Color(0.9f, 0.12f, 0.06f, 0.25f + 0.45f * pulse) : Color.clear;
         b.Icon.rectTransform.localScale = Vector3.one * (1 + b.Glow * 0.25f + pulse * 0.1f);
+        b.Icon.color = low ? Color.Lerp(HudIcons.Tint, Alert, 0.55f + 0.35f * pulse) : HudIcons.Tint;
         b.Value.color = low ? Color.Lerp(Alert, Pale, 0.3f * pulse) : Pale;
 
         int n = Mathf.CeilToInt(value);
@@ -255,6 +256,7 @@ public partial class UIManager
     UnityEngine.UI.Text weatherLabel;
     WeatherKind weatherShown = (WeatherKind)(-1);
     UnityEngine.UI.Text weatherHeat;
+    Image weatherHeatIcon;
 
     void BuildWeatherPanel(Transform h)
     {
@@ -275,8 +277,14 @@ public partial class UIManager
         weatherLabel = NewText(weatherPanel, "", 22, TextAnchor.MiddleLeft, Pale, FontTitle);
         Place(weatherLabel.rectTransform, new Vector2(0, 0.5f), new Vector2(60, 0), new Vector2(104, 30));
         // 한파 날 체온 줄 (날씨 이름 아래)
+        // 온도계 아이콘(글 왼쪽에 붙은 자식이라 함께 켜지고 꺼진다) + '63% · 외투' (UI 개편 2: '체온' 글자 대신 온도계)
         weatherHeat = NewText(weatherPanel, "", 16, TextAnchor.MiddleLeft, PaleDim, FontSemiBold);
-        Place(weatherHeat.rectTransform, new Vector2(0, 0.5f), new Vector2(60, -13), new Vector2(110, 20));
+        Place(weatherHeat.rectTransform, new Vector2(0, 0.5f), new Vector2(80, -13), new Vector2(90, 20));
+        var thermo = NewRect("Thermo", weatherHeat.rectTransform);
+        Place(thermo, new Vector2(0, 0.5f), new Vector2(-21, 0), new Vector2(20, 20));
+        weatherHeatIcon = thermo.gameObject.AddComponent<Image>();
+        weatherHeatIcon.sprite = HudIcons.Get("thermo");
+        weatherHeatIcon.raycastTarget = false;
         weatherHeat.gameObject.SetActive(false);
         weatherPanel.gameObject.SetActive(false);
     }
@@ -296,12 +304,14 @@ public partial class UIManager
         }
         if (showHeat)
         {
-            weatherHeat.text = $"체온 {Mathf.CeilToInt(cold.Heat)}%" + (cold.Indoors ? " · 실내" : cold.HasCoat ? " · 외투" : "");
+            weatherHeat.text = $"{Mathf.CeilToInt(cold.Heat)}%" + (cold.Indoors ? " · 실내" : cold.HasCoat ? " · 외투" : "");
             weatherHeat.color = cold.Heat <= 0 ? Alert : cold.Heat <= 30 ? Color.Lerp(Alert, PaleDim, 0.4f) : PaleDim;
+            weatherHeatIcon.color = cold.Heat <= 30 ? weatherHeat.color : HudIcons.Tint;
         }
         if (k == weatherShown) return;
         weatherShown = k;
-        weatherIcon.sprite = HudIcons.Shaded(k == WeatherKind.Fog ? "fog" : k == WeatherKind.Rain || k == WeatherKind.Snow ? "rain" : "sun"); // 한파 전용 그림은 아직 없다 (비 그림)
+        weatherIcon.sprite = HudIcons.Get(k == WeatherKind.Fog ? "fog" : k == WeatherKind.Rain ? "rain" : k == WeatherKind.Snow ? "snow" : "sun");
+        weatherIcon.color = HudIcons.Tint;
         weatherLabel.text = Weather.Name(k);
     }
 
@@ -466,7 +476,7 @@ public partial class UIManager
     }
 
     // ---------- 해치 나침반 (도시에서만, 화면 위 가운데) ----------
-    // 가는 띠 위에서 집 표식이 해치 방향으로 움직이고 거리를 적는다. 붉은 밤이면 붉게 깜빡인다
+    // 가는 띠 위에서 방공호 표식이 해치 방향으로 움직이고 거리를 적는다. 붉은 밤이면 붉게 깜빡인다
 
     RectTransform compass, compassMark;
     Image compassIcon;
@@ -494,8 +504,8 @@ public partial class UIManager
         var icon = NewRect("Icon", compassMark);
         Place(icon, new Vector2(0.5f, 0.5f), new Vector2(0, 6), new Vector2(16, 16));
         compassIcon = icon.gameObject.AddComponent<Image>();
-        compassIcon.sprite = HudIcons.Get("home");
-        compassIcon.color = Accent;
+        compassIcon.sprite = HudIcons.Get("bunker");
+        compassIcon.color = HudIcons.Tint;
         compassIcon.raycastTarget = false;
         compassText = NewText(compassMark, "", 13, TextAnchor.UpperCenter, Pale, FontMono);
         Place(compassText.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0, -3), new Vector2(120, 16));
@@ -520,7 +530,7 @@ public partial class UIManager
         compassMark.anchoredPosition = new Vector2(Mathf.Clamp(angle / 75f, -1f, 1f) * 200f, 0);
         compassText.text = $"{dist:0}m";
         bool red = CityDirector.Instance.IsRedNight;
-        var c = red ? Color.Lerp(Alert, Pale, 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 6f)) : Accent;
+        var c = red ? Color.Lerp(Alert, Pale, 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 6f)) : HudIcons.Tint;
         float visible = Mathf.Abs(angle) > 75f ? 0.55f : 1f; // 시야 밖이면 가장자리에서 반투명
         compassIcon.color = new Color(c.r, c.g, c.b, visible);
         compassText.color = red ? c : Pale;
@@ -600,13 +610,13 @@ public partial class UIManager
             int t = Mathf.CeilToInt(left);
             float ratio = left / total;
             bool hurry = left <= 60;
-            if (hurry) Tutorial.Hint(Tutorial.HintRedNight, $"남은 시간이 1분이다. 화면 위 나침반의 집 표식을 따라 {exitTo} 돌아가자.");
+            if (hurry) Tutorial.Hint(Tutorial.HintRedNight, $"남은 시간이 1분이다. 화면 위 나침반의 방공호 표식을 따라 {exitTo} 돌아가자.");
             float pulse = hurry ? 0.5f + 0.5f * Mathf.Sin(now * 6f) : 0;
             int danger = Mathf.Clamp(Mathf.FloorToInt(city.Danger * DangerNames.Length), 0, DangerNames.Length - 1);
             SetTimeTexts("hourglass", "남은 시간", $"{t / 60:00}:{t % 60:00}", $"위험도 {DangerNames[danger]}   ·   {s.Turn}일차 / {GameState.MaxTurns}일");
             timeLabel.color = hurry ? Alert : PaleDim;
             timeValue.color = hurry ? Color.Lerp(Alert, Pale, pulse * 0.35f) : Pale;
-            timeIcon.color = hurry ? Alert : Accent;
+            timeIcon.color = hurry ? Alert : HudIcons.Tint;
             timeValue.rectTransform.localScale = Vector3.one * (1 + (hurry ? pulse * 0.05f : 0));
             float filled = ratio * timeSegs.Length;
             for (int i = 0; i < timeSegs.Length; i++)
@@ -625,10 +635,10 @@ public partial class UIManager
             // 머리글은 짧게 둔다: 오른쪽 큰 숫자('10 / 100')가 왼쪽으로 122까지 오므로 '방공호 · 일차'(139.5에서 끝남)처럼 길면 끝 글자가 숫자에 가려진다
             float power = Mathf.Clamp(s.Power, 0, 100);
             if (power > 0 && power < 25) Tutorial.Hint(Tutorial.HintPower, "전력이 25% 아래로 떨어졌다. 발전기에 연료통을 넣자."); // 한 번만 (Tip 스위치를 따른다)
-            SetTimeTexts("home", "일차", $"{s.Turn} / {GameState.MaxTurns}", power <= 0 ? "전력 0% · 정전! 방폭문이 열렸다" : $"발전기 전력 {power:0.#}%");
+            SetTimeTexts("bunker", "일차", $"{s.Turn} / {GameState.MaxTurns}", power <= 0 ? "전력 0% · 정전! 방폭문이 열렸다" : $"발전기 전력 {power:0.#}%");
             timeLabel.color = PaleDim;
             timeValue.color = Pale;
-            timeIcon.color = Accent;
+            timeIcon.color = HudIcons.Tint;
             timeValue.rectTransform.localScale = Vector3.one;
             float filled = power / 100f * timeSegs.Length;
             for (int i = 0; i < timeSegs.Length; i++)

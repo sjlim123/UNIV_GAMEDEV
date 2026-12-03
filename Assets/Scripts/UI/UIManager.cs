@@ -432,7 +432,8 @@ public partial class UIManager : MonoBehaviour
         rt.anchoredPosition = new Vector2(x, 0);
         rt.sizeDelta = new Vector2(40, 40);
         var img = rt.gameObject.AddComponent<Image>();
-        img.sprite = ItemIcons.Outlined(itemId, Accent);
+        img.sprite = HudIcons.Get(itemId); // flashlight / battery 실루엣 (UI 개편 2. 전에는 아이템 그림의 주황 테두리)
+        img.color = HudIcons.Tint;
         img.preserveAspect = true;
         img.raycastTarget = false;
         return img;
@@ -757,7 +758,7 @@ public partial class UIManager : MonoBehaviour
             // 손전등이 켜져 있으면 그림이 밝고, 꺼져 있으면 흐리다
             if (flashlight == null) flashlight = FindFirstObjectByType<PlayerFlashlight>();
             bool lit = flashlight != null && flashlight.IsOn;
-            flashIcon.color = lit ? Color.white : new Color(1, 1, 1, 0.55f);
+            flashIcon.color = lit ? HudIcons.Tint : new Color(HudIcons.Tint.r, HudIcons.Tint.g, HudIcons.Tint.b, 0.5f);
             int key = Mathf.RoundToInt(s.FlashlightCharge) * 10000 + s.Carried.Count("battery");
             if (key != flashKey)
             {

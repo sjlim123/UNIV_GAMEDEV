@@ -426,7 +426,8 @@ public partial class UIManager
         Place(slot.Rect, new Vector2(0.5f, 1), new Vector2(0, -16), new Vector2(96, 96));
         slot.Fill.color = SlotItemFill;
         slot.Icon.enabled = true;
-        slot.Icon.sprite = HudIcons.Shaded(icon); // 색을 입힌 그림이라 흰색 그대로 둔다
+        slot.Icon.sprite = HudIcons.Get(icon); // 한 가지 색 실루엣 (UI 개편 2)
+        slot.Icon.color = HudIcons.Tint;
         var name = NewText(card, label, 20, TextAnchor.MiddleCenter, Text, FontSemiBold);
         Place(name.rectTransform, new Vector2(0.5f, 1), new Vector2(0, -118), new Vector2(width - 14, 28));
         string value = nowOnly ? $"{now:0.#}{unit}" : $"{now:0.#}{unit} → {after:0.#}{unit}";
