@@ -110,7 +110,7 @@ public static partial class GameSceneBuilder
         Patch("Stencil", new Vector3(-cx, 1.76f, 5.9f), Vector3.right, Vector3.up, 1.9f, 0.2375f, sten, ShellStencilName);
         Patch("Stencil", new Vector3(-cx, 1.52f, 5.9f), Vector3.right, Vector3.up, 1.9f, 0.2375f, sten, ShellStencilSub);
         // 거실 북쪽 벽, 개구부 왼쪽: 비상구 → (남쪽을 본다, 화살표가 개구부를 가리킨다)
-        Patch("Stencil", new Vector3(-1.68f, 1.95f, lz), Vector3.back, Vector3.up, 1.0f, 0.25f, sten, ShellStencilExit);
+        Patch("Stencil", new Vector3(-1.83f, 1.95f, lz), Vector3.back, Vector3.up, 1.3f, 0.325f, sten, ShellStencilExit); // 방 가운데에서도 읽히게 1.3배 (왼쪽 끝 -2.48: 화로 연통 -2.56을 비킨다)
         // 거실 동쪽 벽, 발전기실 문 위 (서쪽을 본다)
         Patch("Stencil", new Vector3(lx, 2.52f, 0f), Vector3.left, Vector3.up, 1.0f, 0.25f, sten, ShellStencilGen);
         // 복도 동쪽 벽, 방폭문 북쪽 옆 (서쪽을 본다)

@@ -58,7 +58,7 @@ public static partial class GameSceneBuilder
         var ceilA = ShellTex("shell_ceiling_detail", 1024, 1024, false, 1024, () => ShellCeilingPixels(4500, 1024, 0), srgb: false);
         var ceilN = ShellTex("shell_ceiling_detail_normal", 1024, 1024, true, 1024, () => ShellCeilingPixels(4500, 1024, 1));
         var stains = ShellTex("shell_stains", 1024, 1024, false, 1024, () => ShellStainPixels(4600, 1024), alpha: true, repeat: false);
-        var stencil = ShellTex("shell_stencils", 1024, 512, false, 1024, ShellStencilPixels, alpha: true, repeat: false);
+        var stencil = ShellTex("shell_stencils", 1024, 512, false, 1024, ShellStencilPixels, alpha: true, repeat: false, ver: "shell-r1-3");
         KReleaseFonts();
 
         const float tile = 2.5f;
@@ -132,12 +132,12 @@ public static partial class GameSceneBuilder
 
     // 그림 한 장: 표시(ShellTexVersion)가 같고 파일이 있으면 그대로 불러 쓰고, 아니면 paint로 그려 저장한다
     // srgb: 색 그림이면 참. 디테일 맵은 거짓: 이 프로젝트는 선형 색 공간이라, sRGB로 들여오면 0.5 회색이 0.21로 읽혀 '그대로'가 아니라 0.43배가 된다
-    static Texture2D ShellTex(string name, int w, int h, bool normal, int maxSize, System.Func<Color32[]> paint, bool alpha = false, bool repeat = true, bool linear = false, bool srgb = true)
+    static Texture2D ShellTex(string name, int w, int h, bool normal, int maxSize, System.Func<Color32[]> paint, bool alpha = false, bool repeat = true, bool linear = false, bool srgb = true, string ver = null)
     {
         if (!AssetDatabase.IsValidFolder("Assets/Generated")) AssetDatabase.CreateFolder("Assets", "Generated");
         if (!AssetDatabase.IsValidFolder(GrimeDir)) AssetDatabase.CreateFolder("Assets/Generated", "Shelter");
         string path = $"{GrimeDir}/{name}.png";
-        string stamp = ShellTexVersion + ":" + w + "x" + h;
+        string stamp = (ver ?? ShellTexVersion) + ":" + w + "x" + h; // ver: 이 그림만 다시 그릴 때 따로 주는 표시
         var old = AssetImporter.GetAtPath(path) as TextureImporter;
         if (old != null && old.userData == stamp && File.Exists(path)) return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
         var px = paint();
@@ -600,7 +600,7 @@ public static partial class GameSceneBuilder
                 if (layer[k].r > 0f) px[k] = new Color(color.r, color.g, color.b, Mathf.Max(px[k].a, layer[k].r));
         };
         T("삼일대피소", 104, w * 0.5f, 448f, cream);
-        T("민방위 대피시설 · 수용 인원 24명", 50, w * 0.5f, 320f, cream);
+        T("민방위 대피시설 · 수용 인원 24명", 54, w * 0.5f, 320f, cream);
         T("비상구", 84, 190f, 192f, cream);
         T("발전기실", 84, 768f, 192f, cream);
         T("관계자 외 출입금지", 80, w * 0.5f, 64f, red);
@@ -624,7 +624,15 @@ public static partial class GameSceneBuilder
                     float u = (i + 0.5f) / w, v = (j + 0.5f) / h;
                     float chip = Smooth01(0.52f, 0.62f, ShFbm(u, v, 40, 20, 4, 4701));
                     float fade = 0.55f + 0.4f * ShFbm(u, v, 6, 3, 3, 4702);
-                    c.a *= (1f - chip * 0.9f) * fade;
+                    // 읽혀야 하는 줄(대피소 이름, 안내 줄, 비상구)은 덜 벗겨지고 덜 바랬다: '삼'이 '산'으로 읽히거나 줄이 통째로 지워져 보이지 않게
+                    bool keep = j >= 256 || (j >= 128 && i < 512);
+                    if (keep)
+                    {
+                        chip = Smooth01(0.6f, 0.7f, ShFbm(u, v, 40, 20, 4, 4701));
+                        float lo = j >= 384 ? 0.78f : j >= 256 ? 0.82f : 0.86f;
+                        c.a *= (1f - chip * 0.45f) * (lo + (0.98f - lo) * ShFbm(u, v, 6, 3, 3, 4702));
+                    }
+                    else c.a *= (1f - chip * 0.9f) * fade;
                 }
                 res[j * w + i] = KC(c);
             }
