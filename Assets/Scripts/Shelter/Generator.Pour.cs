@@ -55,7 +55,7 @@ public partial class Generator
         pourAnchor.rotation = Quaternion.LookRotation(lookAt - pourAnchor.position, Vector3.up);
 
         float t = 0f, lockW = 0f, tilt = 12f;
-        bool capOff = false, poured = false, ready = false;
+        bool capOff = false, poured = false, ready = false, capClosed = false;
         float pourStart = -1f, waitHand = 0f;
         Transform can = null;
         while (true)
@@ -96,6 +96,13 @@ public partial class Generator
             else if (pourT <= PourSeconds) tilt = PourTilt + Mathf.Sin(pourT * 9f) * 2.5f; // 꿀렁일 때마다 조금씩 흔들린다
             else tilt = Mathf.Lerp(PourTilt, 12f, Mathf.SmoothStep(0, 1, Mathf.Clamp01((pourT - PourSeconds) / 0.35f)));
             if (!poured && pourT >= 0.55f) { poured = true; ApplyOnce(); } // 붓는 중에 엔진이 받아 문다
+            // 통을 다 세웠을 때 주입구 뚜껑을 돌려 닫는 소리 (Interact/gen_cap_close, 2026-12-03. 예전에는 소리 없음)
+            if (!capClosed && pourStart >= 0f && pourT >= PourSeconds + 0.35f)
+            {
+                capClosed = true;
+                var cap = EffectAudio.Interact("gen_cap_close");
+                if (cap != null) ProceduralAudio.PlayAt(cap, hole, 0.45f, Random.Range(0.95f, 1.05f), 1f, 10f);
+            }
             // 4) 내리기: 세운 뒤 0.45초 동안 손·카메라가 돌아온다
             float outK = OutBlend(t, pourStart);
             float w = lockW * (1f - outK);

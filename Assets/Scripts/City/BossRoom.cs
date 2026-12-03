@@ -37,6 +37,8 @@ public class BossRoom : MonoBehaviour
     readonly List<Zombie> waveZombies = new List<Zombie>();
     float nextWaveAt = -1f, bossAlertAt = -1f;
     bool busy, clearedTold;
+    AudioSource hum; // 기계실 안에 있는 동안 낮게 웅웅거리는 기계 소리 (Interact/machine_hum_loop, 2026-12-03)
+    const float HumVolume = 0.3f;
 
     void Awake() => Instance = this;
     void OnDestroy() { if (Instance == this) Instance = null; }
@@ -60,7 +62,10 @@ public class BossRoom : MonoBehaviour
         var pc = PlayerController.Instance;
         if (gm == null || pc == null) yield break;
         busy = true;
-        ProceduralAudio.PlayAt(ProceduralAudio.DoorSlam(), pc.transform.position, 0.7f, 0.85f);
+        // 무거운 철문이 열리고 닫히는 녹음 (Interact/steel_door, 2026-12-03). 없으면 예전 문 쾅 소리
+        var door = EffectAudio.Interact("steel_door");
+        if (door != null) ProceduralAudio.PlayAt(door, pc.transform.position, 0.7f, Random.Range(0.95f, 1.03f));
+        else ProceduralAudio.PlayAt(ProceduralAudio.DoorSlam(), pc.transform.position, 0.7f, 0.85f);
         yield return gm.UI.Fade(1f, FadeSeconds);
 
         // 들어갈 때도 나갈 때도 싸움을 처음으로 되돌린다 (보스를 쓰러뜨렸으면 그대로)
@@ -101,8 +106,35 @@ public class BossRoom : MonoBehaviour
         }
     }
 
+    // 기계실 웅웅 소리: 안에 있는 동안 서서히 커지고, 나오면 서서히 줄어 멈춘다 (2D, 환경음 음량을 따른다)
+    void UpdateHum()
+    {
+        if (hum == null)
+        {
+            if (!PlayerInside) return;
+            var clip = EffectAudio.Interact("machine_hum_loop");
+            if (clip == null) return;
+            hum = gameObject.AddComponent<AudioSource>();
+            AudioCategory.Tag(hum, SoundCategory.Ambient);
+            hum.clip = clip;
+            hum.loop = true;
+            hum.playOnAwake = false;
+            hum.spatialBlend = 0f;
+            hum.volume = 0f;
+        }
+        // AudioCategory가 종류 음량을 곱하므로 기준 음량은 따로 둔다
+        float target = PlayerInside ? HumVolume : 0f;
+        float current = hum.isPlaying ? humLevel : 0f;
+        humLevel = Mathf.MoveTowards(current, target, Time.deltaTime / 1.2f * HumVolume);
+        if (humLevel > 0.001f && !hum.isPlaying) hum.Play();
+        hum.volume = humLevel;
+        if (humLevel <= 0.001f && hum.isPlaying) hum.Stop();
+    }
+    float humLevel;
+
     void Update()
     {
+        UpdateHum();
         if (!PlayerInside || busy || Boss == null) return;
         if (Cleared)
         {
@@ -110,6 +142,7 @@ public class BossRoom : MonoBehaviour
             {
                 clearedTold = true;
                 GameManager.Instance?.UI.ShowMessage("기계실이 조용해졌다. 통신 중계기함을 뜯을 수 있다.", 3f);
+                PlaySting("wave_clear", 0.6f); // 싸움이 끝났다
             }
             return;
         }
@@ -134,7 +167,18 @@ public class BossRoom : MonoBehaviour
         {
             nextWaveAt = Time.time + WaveRest;
             GameManager.Instance?.UI.ShowMessage("숨을 고른다… " + (Wave == Waves.Length ? "기계 뒤에서 묵직한 발소리가 다가온다." : "어둠 속에서 또 무언가 기어 나온다."), 3f);
+            PlaySting("wave_clear", 0.6f); // 웨이브를 다 쓰러뜨렸다 → 쉬는 시간 (2026-12-03)
+            // 글대로 보스 자리 쪽에서 묵직한 발소리가 한 번 울린다 (Action/boss_step)
+            var step = Wave == Waves.Length && bossSpot != null ? EffectAudio.Action("boss_step") : null;
+            if (step != null) ProceduralAudio.PlayAt3D(step, bossSpot.position, 0.7f, 0.9f);
         }
+    }
+
+    // 웨이브 시작·끝 알림 음 (Interact/wave_start·wave_clear, 2026-12-03). 2D, 녹음이 없으면 예전처럼 소리 없이
+    static void PlaySting(string key, float volume)
+    {
+        var c = EffectAudio.Interact(key);
+        if (c != null) ProceduralAudio.Play2D(c, volume);
     }
 
     bool AllDown()
@@ -179,6 +223,7 @@ public class BossRoom : MonoBehaviour
             waveZombies.Add(z);
             made++;
         }
-        if (made == 0) StartWave(Waves.Length + 1); // 하나도 세우지 못했으면 바로 보스
+        if (made == 0) { StartWave(Waves.Length + 1); return; } // 하나도 세우지 못했으면 바로 보스
+        PlaySting("wave_start", 0.6f); // 1·2웨이브가 나온다 (보스 웨이브는 이름 카드의 소리가 맡는다)
     }
 }

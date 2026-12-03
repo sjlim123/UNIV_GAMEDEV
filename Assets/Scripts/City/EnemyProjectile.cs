@@ -23,6 +23,7 @@ public class EnemyProjectile : MonoBehaviour
     bool spent, resting; // spent: 한 번 부딪힌 돌 (더는 피해를 주지 않는다)
     bool fromPlayer;     // 플레이어가 쏜 돌 (좀비·들개에게 피해를 준다)
     int bounces;
+    bool whizzed;        // 플레이어 곁을 스쳐 가는 쉭 소리를 냈다 (돌 하나에 한 번)
 
     // from에서 target을 향해 포물선으로 쏜다. speed = 수평 속도(m/s), mat = 돌 재질 (null이면 회색 돌)
     public static EnemyProjectile Launch(Vector3 from, Vector3 target, float speed, float damage, string deathReason, Transform owner, Material mat)
@@ -90,6 +91,7 @@ public class EnemyProjectile : MonoBehaviour
         Vector3 step = velocity * dt;
         float len = step.magnitude;
         if (len < 1e-5f) return;
+        if (!fromPlayer && !spent && !whizzed && age > 0.06f) Whizz(step); // 코앞에서 쏜 돌은 쏘는 소리와 겹치지 않게 조금 날아간 뒤부터
 
         // 빨리 날아가도 얇은 벽을 뚫지 않도록 이번 프레임에 지나갈 길을 미리 훑는다
         Vector3 dir = step / len;
@@ -115,6 +117,21 @@ public class EnemyProjectile : MonoBehaviour
         transform.position += step;
     }
 
+    // 12-03: 적이 쏜 돌이 플레이어 머리 곁 1.5 m 안을 지나가면 쉭 하고 스치는 소리 (돌 하나에 한 번. 예전엔 날아오는 소리가 없었다)
+    void Whizz(Vector3 step)
+    {
+        var player = PlayerController.Instance;
+        if (player == null) return;
+        Vector3 head = player.cameraRoot != null ? player.cameraRoot.position : player.transform.position + Vector3.up * 1.6f;
+        Vector3 from = transform.position;
+        float t = Mathf.Clamp01(Vector3.Dot(head - from, step) / step.sqrMagnitude);
+        Vector3 closest = from + step * t;
+        if ((closest - head).sqrMagnitude > 1.5f * 1.5f) return;
+        whizzed = true;
+        var clip = EffectAudio.Action("stone_whizz");
+        if (clip != null) ProceduralAudio.PlayAt(clip, closest, 0.7f, Random.Range(0.92f, 1.1f), 1f, 12f);
+    }
+
     // 플레이어가 날아오는 돌에 직접 걸어 들어온 경우
     void OnTriggerEnter(Collider other)
     {
@@ -136,7 +153,9 @@ public class EnemyProjectile : MonoBehaviour
         if ((target is Zombie deadZombie && deadZombie.IsDead) || (target is Animal deadAnimal && deadAnimal.IsDead))
         {
             // 쓰러진 몸: 피해·맞힘 소리(화면 전체에 들리는 2D) 없이 살에 맞은 둔한 소리만 내고 툭 떨어진다
-            ProceduralAudio.PlayAt3D(ProceduralAudio.FleshHit(), point, 0.5f, Random.Range(0.95f, 1.1f));
+            var corpse = EffectAudio.Action("corpse_hit"); // 12-03: 시체 맞는 녹음 (없으면 예전 합성 FleshHit)
+            if (corpse == null) corpse = ProceduralAudio.FleshHit();
+            ProceduralAudio.PlayAt3D(corpse, point, 0.5f, Random.Range(0.95f, 1.1f));
             velocity *= -0.12f;
             return;
         }

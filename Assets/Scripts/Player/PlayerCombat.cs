@@ -183,7 +183,9 @@ public class PlayerCombat : MonoBehaviour
         if (col == null || !col.gameObject.activeInHierarchy) yield break;
 
         if (visible) Vfx.Impact(kind, point, normal, forward, along, strength, hardTool, mark, col);
-        var clip = EffectAudio.Impact(kind, hardTool, fist);
+        // 12-03: 쓰러진 몸을 치면 녹음된 시체 타격음 (없으면 예전처럼 재질 소리 → 합성 FleshHit)
+        var clip = victim != null && IsDead(victim) ? EffectAudio.Action("corpse_hit") : null;
+        if (clip == null) clip = EffectAudio.Impact(kind, hardTool, fist);
         if (clip == null) clip = kind == Vfx.ImpactKind.Water ? ProceduralAudio.Splash() : ProceduralAudio.FleshHit();
         float volume = (fist ? 0.6f : 0.85f) * (kind == Vfx.ImpactKind.Flesh ? 0.7f : 1f);
         ProceduralAudio.PlayAt(clip, point, volume, Random.Range(0.94f, 1.06f), 0.6f, 25f, SoundCategory.Effects);
@@ -198,6 +200,33 @@ public class PlayerCombat : MonoBehaviour
     {
         yield return new WaitForSeconds(delay);
         if (clip != null) source.PlayOneShot(clip, volume);
+    }
+
+    // 새총 당김 → 튕김: 당기는 녹음의 가장 팽팽한 대목(0.4초 지점)부터 아주 짧게 들려주고, 0.06초 뒤 튕기는 소리와 함께 줄인다
+    AudioSource slingDraw;
+
+    IEnumerator SlingRelease(AudioClip draw)
+    {
+        if (slingDraw == null)
+        {
+            slingDraw = gameObject.AddComponent<AudioSource>();
+            slingDraw.playOnAwake = false;
+            slingDraw.spatialBlend = 0;
+        }
+        float vol = 0.3f * GameSettings.CategoryVolume(SoundCategory.Effects);
+        slingDraw.Stop();
+        slingDraw.clip = draw;
+        slingDraw.volume = vol;
+        slingDraw.time = Mathf.Min(0.4f, draw.length * 0.5f);
+        slingDraw.Play();
+        yield return new WaitForSeconds(0.06f);
+        ProceduralAudio.Play2D(ProceduralAudio.SlingSnap(), 0.35f, 1.5f); // 고무줄이 튕기는 짧고 높은 소리
+        for (float t = 0; t < 0.1f && slingDraw != null && slingDraw.clip == draw; t += Time.deltaTime)
+        {
+            slingDraw.volume = vol * (1f - t / 0.1f);
+            yield return null;
+        }
+        if (slingDraw != null && slingDraw.clip == draw) slingDraw.Stop();
     }
 
     static bool IsDead(IDamageable t) => (t is Zombie z && z.IsDead) || (t is Animal a && a.IsDead);
@@ -217,11 +246,16 @@ public class PlayerCombat : MonoBehaviour
             }
             s.SlingShots = s.ShotsPerStone(sling); // 가죽 주머니를 달면 더 쏜다
             gm.UI.ShowMessage($"돌을 새총에 메겼다. ({s.SlingShots}발)");
+            var load = EffectAudio.Interact("sling_load"); // 12-03: 돌을 가죽 받침에 끼우는 딸깍 (예전엔 소리 없음)
+            if (load != null) source.PlayOneShot(load, 0.5f);
         }
         if (!AdminMode.Items) s.SlingShots--; // 관리자 빌드: 메긴 돌이 줄지 않는다
         cooldown = s.WeaponDelay(sling);
         if (PlayerHands.Instance != null) PlayerHands.Instance.PlayShoot();
-        ProceduralAudio.Play2D(ProceduralAudio.SlingSnap(), 0.35f, 1.5f); // 고무줄이 튕기는 짧고 높은 소리
+        // 12-03: 고무줄을 당기는 소리(sling_draw)가 먼저 짧게 들리고 튕기는 소리가 이어진다. 돌은 예전처럼 누른 순간 날아간다
+        var draw = EffectAudio.Interact("sling_draw");
+        if (draw != null) StartCoroutine(SlingRelease(draw));
+        else ProceduralAudio.Play2D(ProceduralAudio.SlingSnap(), 0.35f, 1.5f); // 고무줄이 튕기는 짧고 높은 소리
         PlayerController.Instance.MakeNoise(0.6f);
 
         // 오른손 앞에서 조준한 곳(화면 가운데)을 향해 쏜다

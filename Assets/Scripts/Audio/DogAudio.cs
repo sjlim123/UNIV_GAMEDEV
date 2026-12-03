@@ -189,6 +189,18 @@ public static class DogAudio
         }, 0.7f);
     }
 
+    // 12-03 녹음 (Resources/Audio/Enemy/dog_*): 없으면 예전 소리, 예전 소리도 없던 것(발소리·헐떡임·낑낑 물러남)은 null
+    // 이빨 딱 (물 때): 녹음이 없으면 예전 합성 Snap
+    public static AudioClip BiteSnap() => EffectAudio.Dog("snap") ?? ProceduralAudio.Snap();
+    // 죽을 때 비명: 녹음이 없으면 예전처럼 깨갱을 다시 쓴다
+    public static AudioClip Death() => EffectAudio.Dog("death") ?? Yelp();
+    // 발소리 (걷기·달리기)
+    public static AudioClip Step() => EffectAudio.Dog("step");
+    // 쫓아올 때 헐떡이는 반복음
+    public static AudioClip Pant() => EffectAudio.Dog("pant");
+    // 경고하다 물러나거나 쫓다 포기할 때 낑낑
+    public static AudioClip Whimper() => EffectAudio.Dog("whimper");
+
     // 킁킁 (배회할 때): 코로 들이쉬는 짧은 숨 두세 번
     public static AudioClip Snuffle()
     {

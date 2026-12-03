@@ -328,6 +328,8 @@ public static class ProceduralAudio
     // 좀비 발소리: 발을 질질 끄는 소리
     public static AudioClip Shuffle()
     {
+        var rec = EffectAudio.Action("shuffle"); // 발 끄는 녹음 (12-03, Resources/Audio/Action)이 있으면 그것을 쓴다
+        if (rec != null) return rec;
         int v = rng.Next(3);
         float dur = 0.42f + v * 0.06f;
         var scrape = Biquad.BandPass(1300 + v * 300, 1.4f);
@@ -459,6 +461,8 @@ public static class ProceduralAudio
     // 개가 무는 소리 (이빨 딱)
     public static AudioClip Snap()
     {
+        var rec = EffectAudio.Dog("snap"); // 들개 이빨 딱 녹음 (12-03)
+        if (rec != null) return rec;
         var bp = Biquad.BandPass(2200, 2f);
         return Make("snap", 0.15f, t => bp.Process(Noise()) * Mathf.Exp(-t * 60) + (t < 0.004f ? 1f : 0f), 0.8f);
     }
@@ -550,6 +554,8 @@ public static class ProceduralAudio
     // 살을 때리는 묵직한 타격음 (퍽): 낮은 쿵 + 짧은 찰싹 + 젖은 소리
     public static AudioClip FleshHit()
     {
+        var rec = EffectAudio.Action("corpse_hit"); // 몸(시체)을 치는 둔탁한 녹음 (12-03)
+        if (rec != null) return rec;
         var slap = Biquad.BandPass(1400, 1.2f);
         var wet = Biquad.BandPass(500, 2f);
         return Make("fleshhit", 0.28f, t =>
@@ -582,6 +588,8 @@ public static class ProceduralAudio
 
     public static AudioClip Land()
     {
+        var rec = EffectAudio.Action("item_drop_hard"); // 물건이 바닥에 떨어지는 녹음 (12-03)
+        if (rec != null) return rec;
         var lp = Biquad.LowPass(900);
         var grit = Biquad.BandPass(3000, 1.5f);
         return Make("land", 0.3f, t =>

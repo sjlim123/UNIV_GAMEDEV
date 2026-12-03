@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 
 // 목적지 맨 끝의 보상 상자 (삼일아파트 102동 옥상의 통신 중계기함). 뜯어 열면 Destinations의 보상이 앞에 떨어지고,
@@ -92,7 +93,8 @@ public class LootCache : Interactable
         if (clangTimer <= 0)
         {
             clangTimer += ClangEvery;
-            ProceduralAudio.PlayAt(ProceduralAudio.Clang(), transform.position, 0.8f, Random.Range(0.9f, 1.1f));
+            var pryClip = EffectAudio.Interact("pry"); // 12-03: 쇠지레로 뜯는 녹음 (없으면 예전 쇳소리)
+            ProceduralAudio.PlayAt(pryClip != null ? pryClip : ProceduralAudio.Clang(), transform.position, 0.8f, Random.Range(0.9f, 1.1f));
             Vfx.SparkBurst(FrontPoint(), transform.forward, 6);
             pc.MakeNoise(ClangNoise);
         }
@@ -151,10 +153,12 @@ public class LootCache : Interactable
         int before = rec != null ? rec.clears : 0;
         int rows = dest != null && dest.Rewards != null ? dest.Rewards.Length : 0;
         int placed = 0;
+        var dropped = new List<(string id, Vector3 at)>();
         foreach (var it in Destinations.RandomizeKeepCount(Destinations.RewardFor(dest, before))) // 개수 합은 그대로, 종류는 매번 섞는다
         {
             if (it == null || it.count <= 0 || string.IsNullOrEmpty(it.id) || !ItemDatabase.Items.ContainsKey(it.id)) continue;
-            PickupItem.Spawn(it.id, it.count, DropSpot(placed));
+            var item = PickupItem.Spawn(it.id, it.count, DropSpot(placed));
+            if (item != null) dropped.Add((it.id, item.transform.position));
             placed++;
         }
         if (rec != null) rec.clears = before + 1; // 저장은 방공호에 돌아갔을 때 된다 (도중에 그만두면 연 것으로 치지 않는다)
@@ -163,6 +167,7 @@ public class LootCache : Interactable
         SetLed(false);
         if (door != null) StartCoroutine(SwingDoor());
         ProceduralAudio.PlayAt(ProceduralAudio.Creak(), pos, 0.7f, Random.Range(1.1f, 1.25f));
+        if (dropped.Count > 0) StartCoroutine(DropSounds(dropped));
 
         if (placed > 0)
         {
@@ -175,6 +180,17 @@ public class LootCache : Interactable
         }
         else Debug.LogWarning($"[LootCache] 목적지 '{destinationId}'에 줄 보상이 없습니다 (Destinations.Rewards).");
         if (AlarmOnOpen) StartCoroutine(Alarm(pos));
+    }
+
+    // 12-03: 문이 열리며 부품이 툭툭 떨어지는 소리 (예전엔 소리 없이 나타났다). 너무 겹치지 않게 앞의 4개만, 조금씩 엇갈려
+    IEnumerator DropSounds(List<(string id, Vector3 at)> dropped)
+    {
+        yield return new WaitForSeconds(0.15f);
+        for (int i = 0; i < dropped.Count && i < 4; i++)
+        {
+            if (i > 0) yield return new WaitForSeconds(Random.Range(0.07f, 0.14f));
+            PickupItem.PlayDropSound(dropped[i].id, dropped[i].at, 0.3f);
+        }
     }
 
     // 문짝이 0.4초에 걸쳐 로컬 Y로 -100도 돈다

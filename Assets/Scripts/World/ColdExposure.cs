@@ -24,8 +24,15 @@ public class ColdExposure : MonoBehaviour
     // 핫팩 등으로 체온을 올린다
     public void Warm(float amount) => Heat = Mathf.Min(100f, Heat + amount);
 
-    float freezeTimer, roofTimer;
+    float freezeTimer, roofTimer, shiverTimer;
     bool warnedLow, warnedZero;
+
+    // 몸이 떨리며 이가 딱딱 부딪히는 소리 (Interact/shiver, 2026-12-03. 예전에는 소리 없음). 2D, 녹음이 없으면 소리 없이
+    void Shiver(float volume)
+    {
+        var c = EffectAudio.Interact("shiver");
+        if (c != null) ProceduralAudio.Play2D(c, volume, Random.Range(0.96f, 1.04f));
+    }
 
     void Awake() => Instance = this;
     void OnDestroy() { if (Instance == this) Instance = null; }
@@ -46,10 +53,13 @@ public class ColdExposure : MonoBehaviour
         if (AdminMode.Vitals) Heat = 100f; // 관리자 빌드: 체온이 줄지 않는다 (AdminMode)
 
         if (Heat > 60f) { warnedLow = false; warnedZero = false; }
-        if (!warnedLow && Heat <= 50f) { warnedLow = true; gm.UI.ShowMessage("몸이 식고 있다. 건물 안으로 들어가 몸을 녹이자.", 4f); }
+        if (!warnedLow && Heat <= 50f) { warnedLow = true; gm.UI.ShowMessage("몸이 식고 있다. 건물 안으로 들어가 몸을 녹이자.", 4f); Shiver(0.35f); }
         if (Heat <= 0f)
         {
-            if (!warnedZero) { warnedZero = true; gm.UI.ShowMessage("몸이 얼어붙는다! 체력이 계속 줄고 숨이 잘 돌아오지 않는다.", 4f); }
+            if (!warnedZero) { warnedZero = true; gm.UI.ShowMessage("몸이 얼어붙는다! 체력이 계속 줄고 숨이 잘 돌아오지 않는다.", 4f); Shiver(0.5f); shiverTimer = 9f; }
+            // 얼어붙은 동안에는 9~13초마다 다시 떤다 (경고를 띄운 뒤에만)
+            shiverTimer -= dt;
+            if (shiverTimer <= 0f) { shiverTimer = Random.Range(9f, 13f); Shiver(0.4f); }
             freezeTimer += dt;
             if (freezeTimer >= FreezeInterval) { freezeTimer = 0; gm.Damage(FreezeDamage, "추위를 끝내 버티지 못했다."); }
         }

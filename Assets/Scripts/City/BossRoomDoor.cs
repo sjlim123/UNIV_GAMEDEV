@@ -15,6 +15,23 @@ public class BossRoomDoor : Interactable
         ? (BossAlive ? "나갔다 다시 들어오면 놈도 처음부터다" : null)
         : (BossAlive ? "안에서 묵직한 숨소리가 난다 · 통신 중계기함은 이 안에 있다" : "통신 중계기함은 이 안에 있다");
 
+    float breathTimer = 3f;
+
+    // 안내 글대로 '안에서 묵직한 숨소리': 보스가 살아 있고 플레이어가 옥상 쪽 철문 가까이(7 m) 있으면
+    // 몇 초마다 그 보스의 낮은 신음이 문 너머에서 작고 먹먹하게 새어 나온다 (2026-12-03)
+    void Update()
+    {
+        if (inside || !BossAlive || room.PlayerInside) return;
+        var pc = PlayerController.Instance;
+        if (pc == null || (pc.transform.position - transform.position).sqrMagnitude > 7f * 7f) return;
+        breathTimer -= Time.deltaTime;
+        if (breathTimer > 0f) return;
+        breathTimer = Random.Range(5f, 9f);
+        var c = EffectAudio.EnemyVoice(room.Boss.Kind, "groan");
+        if (c == null) c = ProceduralAudio.ZombieGroan();
+        if (c != null) ProceduralAudio.PlayAt3D(c, transform.position, 0.22f, Random.Range(0.75f, 0.85f), 14f);
+    }
+
     public override void Interact(PlayerInteractor player)
     {
         if (room == null) return;

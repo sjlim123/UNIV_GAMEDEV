@@ -28,8 +28,14 @@ public class StorageBox : Interactable
         busy = true;
         open = true;
         var at = transform.position + Vector3.up * 1.0f;
-        ProceduralAudio.PlayAt(ProceduralAudio.Latch(), at, 0.35f, 1.35f);
-        ProceduralAudio.PlayAt(ProceduralAudio.Creak(), at, 0.3f, 1.5f);
+        // 12-03: 수납장 문 여는 녹음 하나로 (걸쇠·경첩이 다 들어 있다). 없으면 예전 걸쇠 → 끼익 → 딸깍
+        var openClip = EffectAudio.Interact("cabinet_open");
+        if (openClip != null) ProceduralAudio.PlayAt(openClip, at, 0.5f, Random.Range(0.96f, 1.04f));
+        else
+        {
+            ProceduralAudio.PlayAt(ProceduralAudio.Latch(), at, 0.35f, 1.35f);
+            ProceduralAudio.PlayAt(ProceduralAudio.Creak(), at, 0.3f, 1.5f);
+        }
         bool shown = false;
         float from = angle;
         for (float t = 0; t < OpenSeconds; t += Time.deltaTime)
@@ -40,7 +46,7 @@ public class StorageBox : Interactable
             yield return null;
         }
         Apply(openAngle);
-        ProceduralAudio.PlayAt(ProceduralAudio.Click(), at, 0.2f, 0.6f);
+        if (openClip == null) ProceduralAudio.PlayAt(ProceduralAudio.Click(), at, 0.2f, 0.6f);
         if (!shown) OpenPanel();
         busy = false;
     }
@@ -49,6 +55,9 @@ public class StorageBox : Interactable
     {
         busy = true;
         var at = transform.position + Vector3.up * 1.0f;
+        // 12-03: 닫는 녹음은 닫히기 시작할 때 낸다 (녹음 안에서 문이 닿는 소리가 0.2~0.45초쯤 — 문이 다 닫히는 0.5초 무렵). 없으면 예전처럼 다 닫힌 뒤 쿵
+        var closeClip = EffectAudio.Interact("cabinet_close");
+        if (closeClip != null) ProceduralAudio.PlayAt(closeClip, at, 0.5f, Random.Range(0.96f, 1.04f));
         float from = angle;
         for (float t = 0; t < CloseSeconds; t += Time.deltaTime)
         {
@@ -57,7 +66,7 @@ public class StorageBox : Interactable
             yield return null;
         }
         Apply(0f);
-        ProceduralAudio.PlayAt(ProceduralAudio.Clang(), at, 0.3f, 0.75f);
+        if (closeClip == null) ProceduralAudio.PlayAt(ProceduralAudio.Clang(), at, 0.3f, 0.75f);
         busy = false;
         open = false;
     }

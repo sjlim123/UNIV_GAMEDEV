@@ -14,6 +14,38 @@ public class PickupItem : Interactable
     static readonly HashSet<string> Rolling = new HashSet<string> { "canned_food", "water", "battery", "flashlight", "stone", "raw_meat", "cooked_meat", "rope", "copper_wire" };
     // 떨어질 때 쇳소리가 나는 것
     static readonly HashSet<string> Metallic = new HashSet<string> { "metal", "iron_ingot", "alloy_plate", "screw", "hammer", "canned_food", "fuel", "wheel", "motor", "engine", "battery", "flashlight", "dagger" };
+    // 주울 때 쇠붙이 소리가 나는 것 (떨어질 때 쇳소리 나는 것 + 쇠 무기·갑옷·부품) — 12-03 녹음 pickup_metal
+    static readonly HashSet<string> MetalPickup = new HashSet<string> { "metal", "iron_ingot", "alloy_plate", "screw", "hammer", "fuel", "wheel", "motor", "engine", "battery", "flashlight", "dagger",
+        "alloy_bat", "iron_armor", "alloy_armor", "head_nails", "head_plate", "copper_wire", "circuit_board", "semiconductor", "navigation", ItemDatabase.LighterId };
+    // 떨어질 때 부드럽게 툭 (천·가죽·고기·줄·가방·옷) — 나머지 쇠가 아닌 것은 딱딱하게 탁 (12-03 녹음 item_drop_soft / item_drop_hard)
+    static readonly HashSet<string> SoftDrop = new HashSet<string> { "cloth", "leather", "rope", "rubber", "raw_meat", "cooked_meat", "bandage", "medkit", "old_backpack", "backpack", "large_backpack",
+        "leather_armor", "grip_cloth", "grip_leather", "pouch_leather", "band_strong", ItemDatabase.StonePouchId, ItemDatabase.WinterCoatId, ItemDatabase.HotPackId };
+
+    // 줍는 소리: 먹을 것·마실 것·약은 pickup_food, 쇠붙이는 pickup_metal, 나머지는 pickup_cloth. 녹음이 없으면 예전 옷 스치는 소리
+    public static AudioClip PickupClip(string id)
+    {
+        var cat = ItemDatabase.Get(id).Category;
+        AudioClip c;
+        if (ItemDatabase.Items.ContainsKey(id) && (cat == ItemCategory.Food || cat == ItemCategory.Health)) c = EffectAudio.Interact("pickup_food");
+        else if (MetalPickup.Contains(id)) c = EffectAudio.Interact("pickup_metal");
+        else c = EffectAudio.Interact("pickup_cloth");
+        return c != null ? c : ProceduralAudio.Rustle();
+    }
+
+    // 바닥에 떨어지는 소리: 쇠는 예전 쇳소리 그대로, 나머지는 녹음된 툭(부드러운 것)·탁(딱딱한 것). 녹음이 없으면 예전 합성 Land
+    public static AudioClip DropClip(string id)
+    {
+        if (Metallic.Contains(id)) return ProceduralAudio.Clang();
+        var c = EffectAudio.Action(SoftDrop.Contains(id) ? "item_drop_soft" : "item_drop_hard");
+        return c != null ? c : ProceduralAudio.Land();
+    }
+
+    // Spawn으로 바닥에 바로 놓인 전리품(적이 죽을 때·보급 상자)이 툭 떨어지는 소리. Spawn은 소리를 내지 않으니 부르는 쪽에서 쓴다
+    public static void PlayDropSound(string id, Vector3 pos, float volume = 0.3f)
+    {
+        bool metal = Metallic.Contains(id);
+        ProceduralAudio.PlayAt(DropClip(id), pos, metal ? volume * 0.6f : volume, Random.Range(0.9f, 1.08f));
+    }
 
     Rigidbody body;
     bool landed;
@@ -47,7 +79,7 @@ public class PickupItem : Interactable
         s.Carried.Add(itemId, take);
         amount -= take;
         gm.UI.ShowMessage($"{ItemDatabase.Name(itemId)} x{take} 획득");
-        ProceduralAudio.PlayAt(ProceduralAudio.Rustle(), transform.position, 0.7f);
+        ProceduralAudio.PlayAt(PickupClip(itemId), transform.position, 0.7f, Random.Range(0.95f, 1.05f)); // 12-03: 아이템 종류별 줍는 소리 (예전엔 모두 옷 스치는 소리)
         PlayerController.Instance.MakeNoise(0.4f);
         if (amount <= 0) Destroy(gameObject);
     }
@@ -168,7 +200,7 @@ public class PickupItem : Interactable
         landed = true;
         float v = Mathf.Clamp01(c.relativeVelocity.magnitude / 5f);
         if (Metallic.Contains(itemId)) ProceduralAudio.PlayAt(ProceduralAudio.Clang(), transform.position, 0.12f + 0.2f * v, Random.Range(0.9f, 1.15f));
-        else ProceduralAudio.PlayAt(ProceduralAudio.Land(), transform.position, 0.2f + 0.3f * v, Random.Range(0.85f, 1.05f));
+        else ProceduralAudio.PlayAt(DropClip(itemId), transform.position, 0.2f + 0.3f * v, Random.Range(0.9f, 1.08f)); // 12-03: 녹음된 툭·탁 (예전 합성 Land)
         PlayerController.Instance?.MakeNoise(0.3f + 0.3f * v);
     }
 

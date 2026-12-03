@@ -13,6 +13,7 @@ public class Burning : MonoBehaviour
     HitFlash flash;
     IDamageable target;
     float height = 1.7f, localHeight = 1.7f, width = 1f; // 몸 높이(월드·로컬), 몸 배율
+    bool outPlayed; // 불이 꺼지는 치익 소리를 냈다 (다시 불이 붙으면 지운다)
 
     public static void Apply(GameObject go, float seconds, float total)
     {
@@ -37,6 +38,7 @@ public class Burning : MonoBehaviour
         damagePerTick = total / Mathf.Max(1, Mathf.RoundToInt(duration / TickInterval));
         timeLeft = duration;
         tickTimer = TickInterval;
+        outPlayed = false;
         var col = GetComponent<Collider>();
         if (col != null)
         {
@@ -168,6 +170,13 @@ public class Burning : MonoBehaviour
         if (flash != null) flash.SetBurning(k);
         if (glow != null) glow.intensity = k * (2.2f + Mathf.PerlinNoise(Time.time * 12f, 0.7f) * 2.2f);
         if (crackle != null) crackle.volume = 0.8f * k;
+        // 12-03: 불꽃이 사그라들기 시작하면 치익 꺼지는 소리 (fire_out 녹음, 없으면 예전처럼 타닥 소리만 잦아든다)
+        if (!outPlayed && timeLeft < 0.6f)
+        {
+            outPlayed = true;
+            var fizz = EffectAudio.Action("fire_out");
+            if (fizz != null) ProceduralAudio.PlayAt3D(fizz, transform.position + Vector3.up * height * 0.5f, 0.6f, Random.Range(0.92f, 1.08f), 22f);
+        }
         if (timeLeft <= 0)
         {
             fire.Stop(true, ParticleSystemStopBehavior.StopEmitting);

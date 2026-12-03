@@ -13,6 +13,10 @@ public class PlayerHotbar : MonoBehaviour
     public int SelectedIndex { get; private set; }
     public string SelectedId { get; private set; }
 
+    // 무기·도구를 손에 쥘 때 꺼내는 소리 (Interact/draw_weapon, 2026-12-03. 예전에는 소리 없음)
+    bool drawReady;    // 첫 프레임(씬 시작)에 든 것은 소리 없이
+    float drawSoundAt = -10f;
+
     void Awake() => Instance = this;
 
     void OnDestroy()
@@ -44,7 +48,30 @@ public class PlayerHotbar : MonoBehaviour
         }
 
         SelectedIndex = Mathf.Clamp(SelectedIndex, 0, Slots - 1);
+        string before = SelectedId;
         SelectedId = s.Hotbar[SelectedIndex];
+        if (drawReady && SelectedId != null && SelectedId != before) DrawSound(SelectedId);
+        drawReady = true;
+    }
+
+    // 무기(새총 포함)나 라이터를 손에 쥐면 짧게 꺼내는 소리. 휠로 빠르게 넘길 때 겹치지 않게 0.3초 간격
+    void DrawSound(string id)
+    {
+        var def = ItemDatabase.Get(id);
+        if (!def.IsWeapon && id != ItemDatabase.LighterId) return;
+        if (Time.unscaledTime - drawSoundAt < 0.3f) return;
+        var c = EffectAudio.Interact("draw_weapon");
+        if (c == null) return;
+        drawSoundAt = Time.unscaledTime;
+        ProceduralAudio.Play2D(c, 0.4f, Random.Range(0.95f, 1.05f));
+    }
+
+    // 가방·방어구를 메거나 입고 벗는 소리 (Interact/equip_gear, 2026-12-03). 없으면 예전 바스락
+    static void GearSound(float pitch)
+    {
+        var c = EffectAudio.Interact("equip_gear");
+        if (c != null) ProceduralAudio.Play2D(c, 0.5f, pitch);
+        else ProceduralAudio.Play2D(ProceduralAudio.Rustle(), 0.5f);
     }
 
     void UseSelected()
@@ -92,7 +119,7 @@ public class PlayerHotbar : MonoBehaviour
             if (def.Slot == EquipSlot.Backpack) gm.UI.ShowMessage("이 가방으로 바꾸면 너무 무겁다.");
             return false;
         }
-        ProceduralAudio.Play2D(ProceduralAudio.Rustle(), 0.5f);
+        GearSound(Random.Range(0.98f, 1.04f));
         gm.UI.ShowMessage(def.Slot == EquipSlot.Backpack
             ? $"{UIManager.ColoredName(id)}{Eul(def.Name)} 멨다. 들 수 있는 무게 +{def.CarryBonus:0.#} kg"
             : $"{UIManager.ColoredName(id)}{Eul(def.Name)} 입었다. 최대 체력 +{def.HealthBonus}");
@@ -110,7 +137,7 @@ public class PlayerHotbar : MonoBehaviour
             gm.UI.ShowMessage(UnequipBlockReason(slot));
             return false;
         }
-        ProceduralAudio.Play2D(ProceduralAudio.Rustle(), 0.5f);
+        GearSound(Random.Range(0.9f, 0.96f)); // 벗을 때는 조금 낮게
         gm.UI.ShowMessage($"{UIManager.ColoredName(id)}{Eul(ItemDatabase.Name(id))} 벗어 소지품에 넣었다.");
         return true;
     }

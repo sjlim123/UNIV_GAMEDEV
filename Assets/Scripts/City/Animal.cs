@@ -5,7 +5,7 @@ using UnityEngine.AI;
 
 // 들개: 떠돌다가 플레이어를 보거나 들으면 으르렁거리며 경고한 뒤 달려들어 문다.
 // 수치(피·데미지·속도·공격 간격)는 GameBalance.dog. 죽이면 가죽 1개와 고기 1개를 떨어뜨린다.
-// 소리(짖기·으르렁·깨갱·낑낑·킁킁·무는 으르렁)는 DogAudio가 코드로 합성한다.
+// 소리(짖기·으르렁·깨갱·낑낑·킁킁·무는 으르렁)는 DogAudio가 녹음을 고르고(없으면 코드 합성), 12-03부터 발소리·헐떡임·이빨 딱·죽음·물러남 낑낑도 녹음으로 낸다.
 // 죽으면 관절이 풀려 옆으로 힘없이 쓰러지고(Ragdoll), 핏자국이 번지며, 잠시 뒤 어두워지면서 가라앉아 사라진다(Gore)
 [RequireComponent(typeof(NavMeshAgent))]
 public class Animal : MonoBehaviour, IDamageable
@@ -45,6 +45,8 @@ public class Animal : MonoBehaviour, IDamageable
     float hitStun, hitSlow; // 맞고 굳은 시간, 그 뒤 느려지는 시간 (GameBalance.enemyHit*)
     float provokeCooldown; // 경고하다 물러난 뒤 다시 으르렁거리기까지 쉬는 시간
     float snuffleTimer;    // 배회하며 킁킁거리는 사이
+    AudioSource feet, pant; // 12-03 녹음: 발소리, 쫓아올 때 헐떡임(반복)
+    float stepDistance, pantLevel; // 발소리 사이 걸은 거리, 헐떡임 크기(0~1, 추격 상태에 따라 서서히)
 
     public bool IsDead => state == State.Dead;
     public float Health => health;                                    // 남은 체력 (HUD 체력바)
@@ -57,8 +59,16 @@ public class Animal : MonoBehaviour, IDamageable
         agent = GetComponent<NavMeshAgent>();
         stats = GameBalance.Data.dog;
         health = stats.health;
+        // 발소리 (좀비 발소리처럼 걸은 거리마다), 헐떡임 반복음 (쫓아올 때만 서서히 커진다).
+        // 소리 셋을 먼저 다 붙이고 Setup3D를 부른다 (Setup3D가 붙이는 AudioLowPassFilter 뒤에 AudioSource를 더하면 'Only custom filters can be played' 오류)
         voice = gameObject.AddComponent<AudioSource>();
+        feet = gameObject.AddComponent<AudioSource>();
+        pant = gameObject.AddComponent<AudioSource>();
         ProceduralAudio.Setup3D(voice, 36f, 64);
+        ProceduralAudio.Setup3D(feet, 24f, 150);
+        ProceduralAudio.Setup3D(pant, 22f, 120);
+        pant.loop = true;
+        pant.volume = 0;
         // 디자인 시트의 들개 몸을 짓는다 (예전 상자 모양 몸은 지운다)
         if (eyeTemplate != null) ProcTex.GlowTemplate = eyeTemplate;
         for (int i = transform.childCount - 1; i >= 0; i--)
@@ -87,6 +97,7 @@ public class Animal : MonoBehaviour, IDamageable
     {
         if (state == State.Dead) return;
         float dt = Time.deltaTime;
+        UpdatePant(dt);
         var player = PlayerController.Instance;
         if (player == null || GameManager.Instance.IsGameOver || !agent.isOnNavMesh) { Animate(dt); return; }
         // 맞고 굳은 동안은 움직임·물기 간격·몸짓이 모두 멈춘다
@@ -117,7 +128,7 @@ public class Animal : MonoBehaviour, IDamageable
                 // 머리를 낮추고 으르렁거리며 노려본다. 그 사이 멀리 물러나면 쫓아오지 않는다
                 FaceTowards(playerPos);
                 warnTimer -= dt;
-                if (dist > SightRange(player) * 1.3f) { state = State.Roam; provokeCooldown = 3f; }
+                if (dist > SightRange(player) * 1.3f) { state = State.Roam; provokeCooldown = 3f; Whimper(0.6f); } // 12-03: 물러나며 낑낑
                 else if (warnTimer <= 0) StartChase();
                 break;
 
@@ -128,7 +139,7 @@ public class Animal : MonoBehaviour, IDamageable
                 if (dist < biteRange && biteTimer <= 0 && staggerTimer <= 0 && Mathf.Abs(playerPos.y - transform.position.y) < 1.2f) Bite(playerPos, danger);
                 // 오래 놓치거나 너무 멀어지면 포기한다
                 lostTimer = Sees(player, dist, 360f) ? 0 : lostTimer + dt;
-                if (lostTimer > 8f || dist > 40f) { state = State.Roam; wanderTimer = 0; }
+                if (lostTimer > 8f || dist > 40f) { state = State.Roam; wanderTimer = 0; Whimper(0.55f); } // 12-03: 쫓다 포기하며 낑낑
                 barkTimer -= dt;
                 if (barkTimer <= 0) { barkTimer = Random.Range(1.2f, 2.8f); Bark(1f, Random.Range(0.9f, 1.15f)); }
                 break;
@@ -139,7 +150,61 @@ public class Animal : MonoBehaviour, IDamageable
             hitSlow -= dt;
             agent.speed *= GameBalance.Data.enemyHitSlow;
         }
+        Steps(dt, dist);
         Animate(dt);
+    }
+
+    // 발소리 (12-03 녹음 dog_step): 좀비 Footsteps처럼 걸은 거리마다. 달릴 땐 보폭이 길고 소리가 크다. 녹음이 없으면 조용히(예전처럼)
+    void Steps(float dt, float dist)
+    {
+        float speed = agent.enabled ? agent.velocity.magnitude : 0;
+        if (speed < 0.15f || dist > 26f) return;
+        bool running = speed > 2.5f;
+        stepDistance += speed * dt;
+        if (stepDistance < (running ? 1.1f : 0.5f)) return; // 달릴 땐 네 발이 한 번에 묻히게 성기게 (검토 12-03: 초당 7~8번)
+        stepDistance = 0;
+        // 웅덩이를 밟으면 첨벙 (물결·물방울은 PuddleFx)
+        if (PuddleFx.Step(transform.position, running ? 0.6f : 0.35f, false))
+        {
+            feet.pitch = Random.Range(1.05f, 1.25f);
+            feet.PlayOneShot(ProceduralAudio.Splash(), running ? 0.6f : 0.35f);
+            return;
+        }
+        var step = DogAudio.Step();
+        if (step == null) return;
+        feet.pitch = Random.Range(0.9f, 1.1f);
+        feet.PlayOneShot(step, running ? 0.6f : 0.4f);
+    }
+
+    // 헐떡임 (12-03 녹음 dog_pant, 반복): 쫓는 동안 서서히 커지고, 추격이 끝나면 서서히 잦아든다
+    void UpdatePant(float dt)
+    {
+        if (pant == null) return;
+        bool want = state == State.Chase && !(GameManager.Instance != null && GameManager.Instance.IsGameOver);
+        pantLevel = Mathf.MoveTowards(pantLevel, want ? 1f : 0f, dt * (want ? 1.2f : 0.5f));
+        if (pantLevel > 0.01f)
+        {
+            if (!pant.isPlaying)
+            {
+                var clip = DogAudio.Pant();
+                if (clip == null) { pantLevel = 0; return; }
+                pant.clip = clip;
+                pant.pitch = Random.Range(0.92f, 1.08f);
+                pant.time = Random.Range(0f, clip.length * 0.9f); // 무리의 헐떡임이 한꺼번에 겹치지 않게
+                pant.Play();
+            }
+            pant.volume = pantLevel * 0.5f;
+        }
+        else if (pant.isPlaying) pant.Stop();
+    }
+
+    // 낑낑 (12-03 녹음 dog_whimper): 경고하다 물러나거나 쫓다 포기할 때. 녹음이 없으면 예전처럼 조용히
+    void Whimper(float volume)
+    {
+        var c = DogAudio.Whimper();
+        if (c == null) return;
+        voice.pitch = Random.Range(0.92f, 1.08f);
+        voice.PlayOneShot(c, volume);
     }
 
     void Roam(float dt)
@@ -219,8 +284,11 @@ public class Animal : MonoBehaviour, IDamageable
         biteT = 0;
         voice.pitch = Random.Range(0.9f, 1.1f);
         voice.PlayOneShot(DogAudio.Snarl(), 0.9f);
-        voice.PlayOneShot(ProceduralAudio.Snap(), 1f);
+        voice.PlayOneShot(DogAudio.BiteSnap(), 1f); // 12-03: 녹음된 이빨 딱 (없으면 예전 합성 Snap)
         ProceduralAudio.PlayAt(ProceduralAudio.Hit(), playerPos, 0.6f, 1.1f);
+        // 12-03: 문 채로 고개를 흔들며 살을 물어뜯는 소리 (예전엔 맞는 소리뿐)
+        var tear = EffectAudio.Action("bite_tear");
+        if (tear != null) ProceduralAudio.PlayAt(tear, playerPos + Vector3.up * 0.9f, 0.7f, Random.Range(0.95f, 1.08f));
         UIManager.LastHitFrom = transform.position;
         // 물린 자리에서 피가 개 쪽으로 튄다
         var bitePoint = Vector3.Lerp(head != null ? head.position : transform.position, playerPos + Vector3.up * 0.9f, 0.6f);
@@ -288,8 +356,9 @@ public class Animal : MonoBehaviour, IDamageable
         if (col != null) col.enabled = false;
         if (flash != null) flash.enabled = false;
         voice.Stop();
-        voice.pitch = Random.Range(0.85f, 1f);
-        voice.PlayOneShot(DogAudio.Yelp(), 0.9f);
+        if (pant != null) pant.Stop();
+        voice.pitch = Random.Range(0.92f, 1.05f);
+        voice.PlayOneShot(DogAudio.Death(), 0.9f); // 12-03: 죽을 때 비명 녹음 (없으면 예전처럼 깨갱)
         if (jaw != null) jaw.localRotation = Quaternion.Euler(18, 0, 0);
 
         // 관절이 풀려 옆으로 힘없이 쓰러진다 (사람이 아니니 옆으로 넘어간다)
@@ -300,6 +369,7 @@ public class Animal : MonoBehaviour, IDamageable
         // 가죽 1개, 고기 1개
         PickupItem.Spawn("leather", 2, transform.position + Vector3.up * 0.5f + dropSide);
         PickupItem.Spawn("raw_meat", 1, transform.position + Vector3.up * 0.5f - dropSide);
+        PickupItem.PlayDropSound("leather", transform.position, 0.3f); // 12-03: 가죽·고기가 툭 떨어지는 소리 (예전엔 소리 없이 나타났다)
 
         float settle = 0;
         bool whined = false;

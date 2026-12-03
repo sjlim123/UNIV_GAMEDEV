@@ -47,6 +47,11 @@ public class Weather : MonoBehaviour
 
     ParticleSystem rain, fog;
     AudioSource rainSound;
+    // 안개·한파 날 깔리는 환경음 (Interact/fog_loop·blizzard_loop, 2026-12-03). 2D, 도시의 바람 소리(CityDirector) 위에 얹히게 작게.
+    // 도시에 들어서면 서서히 커지고, 한파 날 건물 안에 들어가면(ColdExposure.Indoors) 눈보라가 줄어든다
+    AudioSource ambience;
+    float ambienceLevel;
+    const float FogAmbienceVolume = 0.22f, BlizzardVolume = 0.34f, BlizzardIndoorVolume = 0.12f;
     Transform follow;
 
     public static void Begin()
@@ -131,6 +136,7 @@ public class Weather : MonoBehaviour
                 sun = 0.55f;
                 sunTint = new Color(0.9f, 0.92f, 0.95f);
                 fog = MakeFog();
+                ambience = MakeAmbience("fog_loop");
                 break;
             case WeatherKind.Rain:
                 // 비: 푸르스름하고 어두운 하늘, 빗줄기, 빗소리
@@ -157,11 +163,39 @@ public class Weather : MonoBehaviour
                 sunTint = new Color(0.82f, 0.9f, 1.05f);
                 rain = MakeSnow();
                 gameObject.AddComponent<ColdExposure>(); // 한파 날 체온 (3단계)
+                ambience = MakeAmbience("blizzard_loop");
                 break;
         }
         foreach (var l in suns)
             if (l != null) { l.intensity *= sun; l.color *= sunTint; }
         if (mainCam != null && Current != WeatherKind.Clear) mainCam.backgroundColor = Color.Lerp(mainCam.backgroundColor, RenderSettings.fogColor, 0.6f);
+    }
+
+    // 반복 환경음 (녹음이 없으면 예전처럼 없음). 음량은 Update가 0에서부터 올린다
+    AudioSource MakeAmbience(string key)
+    {
+        var clip = EffectAudio.Interact(key);
+        if (clip == null) return null;
+        var src = gameObject.AddComponent<AudioSource>();
+        src.clip = clip;
+        src.loop = true;
+        src.spatialBlend = 0;
+        src.volume = 0f;
+        src.playOnAwake = false;
+        AudioCategory.Tag(src, SoundCategory.Ambient);
+        src.Play();
+        src.time = Random.Range(0f, clip.length * 0.9f); // 매번 같은 곳에서 시작하지 않게
+        return src;
+    }
+
+    void Update()
+    {
+        if (ambience == null) return;
+        float target = Current == WeatherKind.Snow
+            ? (ColdExposure.Instance != null && ColdExposure.Instance.Indoors ? BlizzardIndoorVolume : BlizzardVolume)
+            : FogAmbienceVolume;
+        ambienceLevel = Mathf.MoveTowards(ambienceLevel, target, Time.deltaTime * 0.12f); // 약 3초에 걸쳐 바뀐다
+        ambience.volume = ambienceLevel; // AudioCategory가 이 값에 환경음 음량을 곱한다
     }
 
     // 빗줄기: 카메라 위 넓은 상자에서 떨어지는 늘인 빌보드 (바람에 살짝 비스듬히)

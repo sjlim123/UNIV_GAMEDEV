@@ -14,6 +14,8 @@ public class Trader : Interactable
         var gm = GameManager.Instance;
         var ui = gm.UI;
         var s = gm.State;
+        // 말을 걸면 잡상인이 중얼거리며 맞는다 ('거래 가능만 보기'로 창을 다시 그릴 때마다 되풀이하지 않게 6초 간격)
+        if (Time.time - mumbleAt > 6f) Mumble(0.55f);
         ui.OpenPanel("잡상인", c =>
         {
             ui.Line(c, "\"돈은 이제 휴지 조각이지. 물건 대 물건으로만 거래하네.\"", 22, UIManager.Dim);
@@ -75,11 +77,34 @@ public class Trader : Interactable
         return after <= s.CarryCapacity + 0.001f;
     }
 
+    // 잡상인 목소리 (Interact/trader_mumble, 2026-12-03. 예전에는 소리 없음): 머리 자리에서 3D로
+    float mumbleAt = -100f, idleMumble = 6f;
+    void Mumble(float volume)
+    {
+        var c = EffectAudio.Interact("trader_mumble");
+        if (c == null) return;
+        mumbleAt = Time.time;
+        var at = head != null ? head.position : transform.position + Vector3.up * 1.6f;
+        ProceduralAudio.PlayAt(c, at, volume, Random.Range(0.95f, 1.03f), 1f, 16f);
+    }
+
     void Update()
     {
         // 플레이어를 바라본다
         var p = PlayerController.Instance;
-        if (p == null || head == null) return;
+        if (p == null) return;
+        // 가까이(10 m) 오면 가끔 혼잣말을 한다: 근처에 잡상인이 있다는 소리 단서. 거래 창이 열려 있으면 하지 않는다
+        float d2 = (p.transform.position - transform.position).sqrMagnitude;
+        if (d2 < 10f * 10f && !GameManager.Instance.UI.IsPanelOpen)
+        {
+            idleMumble -= Time.deltaTime;
+            if (idleMumble <= 0f)
+            {
+                idleMumble = Random.Range(14f, 24f);
+                if (Time.time - mumbleAt > 6f) Mumble(0.35f);
+            }
+        }
+        if (head == null) return;
         var dir = p.cameraRoot.position - head.position;
         if (dir.magnitude < 8f)
             head.rotation = Quaternion.Slerp(head.rotation, Quaternion.LookRotation(dir), Time.deltaTime * 2);

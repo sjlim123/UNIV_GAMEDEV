@@ -32,6 +32,9 @@ public partial class UIManager
         bossCard.SetAsLastSibling();
         bossCard.gameObject.SetActive(true);
         bossCardGroup.alpha = 0;
+        // 보스 등장 음 (Interact/boss_sting, 2026-12-03). 2D, 녹음이 없으면 예전처럼 소리 없이
+        var sting = EffectAudio.Interact("boss_sting");
+        if (sting != null) ProceduralAudio.Play2D(sting, 0.75f);
     }
 
     // UIManager.Update가 부른다 (실시간: 히트스톱·연출 중에도 같은 속도)

@@ -94,7 +94,10 @@ public class Radio : Interactable
 
     public override void Interact(PlayerInteractor player)
     {
-        ProceduralAudio.PlayAt(ProceduralAudio.Click(), transform.position, 0.7f, 0.8f);
+        // 라디오 손잡이를 돌리는 녹음 (Interact/radio_knob, 2026-12-03). 끌 때는 조금 낮게. 없으면 예전 딸깍
+        var knob = EffectAudio.Interact("radio_knob");
+        if (knob != null) ProceduralAudio.PlayAt(knob, transform.position, 0.6f, playing ? 0.92f : 1f);
+        else ProceduralAudio.PlayAt(ProceduralAudio.Click(), transform.position, 0.7f, 0.8f);
         if (playing) TurnOff();
         else TurnOn();
     }

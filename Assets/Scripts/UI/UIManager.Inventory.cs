@@ -43,7 +43,7 @@ public partial class UIManager
 
     public void CloseInventory()
     {
-        if (invRoot != null && invRoot.activeSelf) ProceduralAudio.Play2D(ProceduralAudio.Rustle(), 0.35f, 1.1f); // 가방을 닫는 부스럭
+        if (invRoot != null && invRoot.activeSelf) ProceduralAudio.Play2D(EffectAudio.Interact("bag_close") ?? ProceduralAudio.Rustle(), 0.35f, 1.1f); // 가방을 닫는 소리 (Interact/bag_close 녹음, 없으면 예전 부스럭. 2026-12-03)
         if (invRoot != null) invRoot.SetActive(false);
         invClickKey = null;
         CancelItemDrag();
@@ -62,7 +62,7 @@ public partial class UIManager
         invIndex = invItem != null ? Mathf.Max(0, items.FindIndex(kv => kv.Key == invItem)) : 0;
         invClickKey = null;
 
-        if (!invRoot.activeSelf) ProceduralAudio.Play2D(ProceduralAudio.Rustle(), 0.4f); // 가방을 여는 부스럭
+        if (!invRoot.activeSelf) ProceduralAudio.Play2D(EffectAudio.Interact("bag_open") ?? ProceduralAudio.Rustle(), 0.4f); // 가방을 여는 소리 (Interact/bag_open 녹음, 없으면 예전 부스럭. 2026-12-03)
         invRoot.SetActive(true);
         CaptureInventoryBlur();
         invBlurTimer = InventoryBlurInterval;

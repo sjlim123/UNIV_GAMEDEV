@@ -21,7 +21,7 @@ public class HazardZone : MonoBehaviour
 
     static readonly Collider[] found = new Collider[64];
 
-    float burnTimer, enemyTimer, warnCooldown, walked;
+    float burnTimer, enemyTimer, warnCooldown, walked, sizzleTimer;
     bool wasInside;
 
     void Start()
@@ -64,8 +64,17 @@ public class HazardZone : MonoBehaviour
     {
         warnCooldown = Mathf.Max(0f, warnCooldown - dt);
         burnTimer = Mathf.Max(0f, burnTimer - dt);
+        sizzleTimer = Mathf.Max(0f, sizzleTimer - dt);
         if (inside && burnTimer <= 0f)
         {
+            // 데는 소리: 살갗이 지글거린다 (World/sizzle, 2026-12-03). 녹음 길이(약 2.4초)가 겹치지 않게 1.6초마다. 신음은 GameManager.Damage가 낸다
+            if (sizzleTimer <= 0f)
+            {
+                sizzleTimer = 1.6f;
+                var sz = EffectAudio.World("sizzle");
+                var pc = PlayerController.Instance;
+                if (sz != null && pc != null) ProceduralAudio.PlayAt(sz, pc.transform.position, 0.45f, Random.Range(1.0f, 1.15f), 0.5f, 12f);
+            }
             burnTimer = PlayerTick;
             if (warnCooldown <= 0f)
             {

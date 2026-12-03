@@ -56,14 +56,21 @@ public class PlayerFlashlight : MonoBehaviour
         if (!Has) value = false;
         if (s.FlashlightOut == value) return;
         s.FlashlightOut = value;
-        ProceduralAudio.Play2D(ProceduralAudio.Rustle(), 0.4f, value ? 1.15f : 0.9f);
+        // 손전등 스위치 녹음 (Interact/flashlight_on, 2026-12-03): 켤 때·끌 때 딸깍 (끌 때는 조금 낮게). 없으면 예전 바스락 + 딸깍
+        var sw = EffectAudio.Interact("flashlight_on");
+        if (sw == null) ProceduralAudio.Play2D(ProceduralAudio.Rustle(), 0.4f, value ? 1.15f : 0.9f);
         if (value)
         {
             on = s.FlashlightCharge > 0;
-            ProceduralAudio.Play2D(ProceduralAudio.Click(), on ? 0.5f : 0.35f);
+            if (sw != null) ProceduralAudio.Play2D(sw, on ? 0.5f : 0.35f, Random.Range(0.97f, 1.03f));
+            else ProceduralAudio.Play2D(ProceduralAudio.Click(), on ? 0.5f : 0.35f);
             if (!on) Depleted(s);
         }
-        else on = false;
+        else
+        {
+            if (sw != null) ProceduralAudio.Play2D(sw, 0.42f, 0.9f);
+            on = false;
+        }
     }
 
     void Update()
@@ -135,8 +142,14 @@ public class PlayerFlashlight : MonoBehaviour
             return;
         }
         s.FlashlightCharge = 100;
-        ProceduralAudio.Play2D(ProceduralAudio.Rustle(), 0.45f, 1.05f);
-        ProceduralAudio.Play2D(ProceduralAudio.Click(), 0.55f, 1.1f);
+        // 배터리 칸을 열고 갈아 끼우는 녹음 (Interact/battery_swap, 2026-12-03). 없으면 예전 바스락 + 딸깍
+        var swap = EffectAudio.Interact("battery_swap");
+        if (swap != null) ProceduralAudio.Play2D(swap, 0.55f, Random.Range(0.97f, 1.03f));
+        else
+        {
+            ProceduralAudio.Play2D(ProceduralAudio.Rustle(), 0.45f, 1.05f);
+            ProceduralAudio.Play2D(ProceduralAudio.Click(), 0.55f, 1.1f);
+        }
         if (s.FlashlightOut) on = true;
         ui.ShowMessage("배터리를 갈아 끼웠다." + (s.FlashlightOut ? " 손전등이 다시 켜진다." : ""));
     }

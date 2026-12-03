@@ -30,7 +30,10 @@ public static class HitEffects
     {
         yield return new WaitForSecondsRealtime(0.1f);
         if (Time.timeScale > 0.99f || Mathf.Approximately(Time.timeScale, StopScale)) Time.timeScale = KillScale;
-        ProceduralAudio.Play2D(ProceduralAudio.Bang(), 0.35f, 0.45f);
+        // 12-03: 처치 순간의 낮은 쿵 녹음 (없으면 예전 합성 Bang을 낮게)
+        var boom = EffectAudio.Action("kill_boom");
+        if (boom != null) ProceduralAudio.Play2D(boom, 0.4f, Random.Range(0.95f, 1.05f));
+        else ProceduralAudio.Play2D(ProceduralAudio.Bang(), 0.35f, 0.45f);
         yield return new WaitForSecondsRealtime(0.18f);
         if (Mathf.Approximately(Time.timeScale, KillScale)) Time.timeScale = 1f;
     }

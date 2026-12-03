@@ -39,8 +39,14 @@ public class WallClock : Interactable
             var pc = PlayerController.Instance;
             if (tickVolume > 0 && pc != null && (pc.transform.position - transform.position).sqrMagnitude < 36f)
             {
-                if (tick == null) tick = ProceduralAudio.Click();
-                ProceduralAudio.PlayAt(tick, transform.position, tickVolume, sec % 2 == 0 ? 1.75f : 1.5f, 1f, 6f, SoundCategory.Ambient);
+                // 실제 벽시계 째깍 녹음 (Interact/clock_tick, 2026-12-03): 원래 높이로 낸다. 없으면 예전처럼 딸깍 소리를 높여서
+                var rec = EffectAudio.Interact("clock_tick");
+                if (rec != null) ProceduralAudio.PlayAt(rec, transform.position, tickVolume * 1.6f, sec % 2 == 0 ? 1.03f : 0.97f, 1f, 6f, SoundCategory.Ambient);
+                else
+                {
+                    if (tick == null) tick = ProceduralAudio.Click();
+                    ProceduralAudio.PlayAt(tick, transform.position, tickVolume, sec % 2 == 0 ? 1.75f : 1.5f, 1f, 6f, SoundCategory.Ambient);
+                }
             }
         }
         // 지난 칸에서 이번 칸으로: 빨리 가서 끝에서 살짝 넘쳤다가 멈춘다

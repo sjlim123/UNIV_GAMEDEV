@@ -37,7 +37,11 @@ public class Furnace : Interactable
     // 조준 설명 줄 (Tip이 켜져 있을 때 [F] 안내 아래에 흐리게)
     public override string Info => "부싯돌과 라이터가 있으면 불을 붙여 고철을 녹이고 고기를 굽는다";
 
-    public override void Interact(PlayerInteractor player) => GameManager.Instance.UI.OpenFurnace(transform);
+    public override void Interact(PlayerInteractor player)
+    {
+        Workbench.PlayOpenSound(transform.position); // 창을 열 때 달그락 (2026-12-03)
+        GameManager.Instance.UI.OpenFurnace(transform);
+    }
 
     // 부싯돌과 라이터가 창고나 소지품에 있어야 불을 붙인다 (닳지 않는다)
     public static bool HasLighter(GameState s) => AdminMode.Items || s.Total(ItemDatabase.LighterId) > 0; // 관리자 빌드: 라이터 없이도 (AdminMode)

@@ -91,7 +91,13 @@ public class Zombie : MonoBehaviour, IDamageable
     public void Alert(Vector3 position)
     {
         if (state == State.Dead) return;
-        if (state != State.Chase) BossIntro(); // 보스 방이 곧장 쫓게 해도 등장 연출은 나온다 (BossRoom 3웨이브)
+        if (state != State.Chase)
+        {
+            BossIntro(); // 보스 방이 곧장 쫓게 해도 등장 연출은 나온다 (BossRoom 3웨이브)
+            // 경보·웨이브로 불려 와도 소리를 지르며 온다 (12-03: 예전에는 조용히 다가왔다).
+            // 여럿이 한꺼번에 불리면 같은 순간에 겹쳐 지르지 않게 조금씩 늦추고, 짧은 사이에 너무 많이 지르지 않게 한다 (검토 12-03)
+            if (isActiveAndEnabled) StartCoroutine(AlertScream(Random.Range(0.05f, 0.7f)));
+        }
         lastKnown = position;
         lostSightTimer = 0;
         state = State.Chase;
@@ -224,6 +230,7 @@ public class Zombie : MonoBehaviour, IDamageable
         }
         else if (state != State.Chase && player.Noise > 0 && dist < balance.zombieHearingRange * player.Noise * (IsRaider ? 1.3f : 1f) * Weather.HearingMul)
         {
+            if (state != State.Investigate) Suspicious(); // 소리를 듣고 확인하러 갈 때 (12-03: 예전에는 조용히 방향만 틀었다)
             state = State.Investigate;
             lastKnown = playerPos;
             lookTimer = 3f;
@@ -389,25 +396,37 @@ public class Zombie : MonoBehaviour, IDamageable
             case ZombieKind.BossTech:
                 // 두 팔을 머리 위로 치켜든다 (통신 수리공 보스는 짧게 휘감아 낚아챈다)
                 BeginWindup(Kind == ZombieKind.BossTech ? BossTechWindup : IsBoss ? BossWindup : HeavyWindup);
-                voice.pitch = Random.Range(0.55f, 0.65f);
-                voice.PlayOneShot(ProceduralAudio.ZombieScream(), 0.9f);
+                // 거대 감염자는 팔을 치켜드는 힘쓰는 소리, 보스는 저마다의 공격 소리 (12-03 녹음. 없으면 예전처럼 발견 비명을 낮게)
+                if (!KindVoice(Kind == ZombieKind.Heavy ? "windup" : "attack", 0.9f))
+                {
+                    voice.pitch = Random.Range(0.55f, 0.65f);
+                    voice.PlayOneShot(ProceduralAudio.ZombieScream(), 0.9f);
+                }
                 break;
             case ZombieKind.Raider:
                 // 방망이를 머리 뒤로 젖힌다
                 BeginWindup(RaiderWindup);
-                voice.pitch = Random.Range(0.95f, 1.1f);
-                voice.PlayOneShot(ProceduralAudio.Grunt(), 0.9f);
+                if (!KindVoice("windup", 0.9f))
+                {
+                    voice.pitch = Random.Range(0.95f, 1.1f);
+                    voice.PlayOneShot(ProceduralAudio.Grunt(), 0.9f);
+                }
                 break;
             default:
                 // 일반·가죽 좀비(와 바짝 붙은 원거리 좀비)는 바로 물어뜯는다
                 lunge = 1;
-                var attackCry = ProceduralAudio.ZombieAttack();
-                if (attackCry != null)
+                if (!KindVoice("attack", 0.9f))
                 {
-                    voice.pitch = VoicePitch();
-                    voice.PlayOneShot(attackCry, 0.9f);
+                    var attackCry = ProceduralAudio.ZombieAttack();
+                    if (attackCry != null)
+                    {
+                        voice.pitch = VoicePitch();
+                        voice.PlayOneShot(attackCry, 0.9f);
+                    }
                 }
                 ProceduralAudio.PlayAt(ProceduralAudio.Hit(), playerPos, 0.8f, 0.8f);
+                var tear = EffectAudio.Action("bite_tear"); // 이빨이 옷과 살을 찢는 소리 (12-03)
+                if (tear != null) ProceduralAudio.PlayAt(tear, playerPos, 0.7f, Random.Range(0.92f, 1.08f));
                 UIManager.LastHitFrom = transform.position;
                 // 공격력 = 기본 × 날짜 배율(EnemyPace.DamageMultiplier) × 탐험 안 위험도 배율
                 GameManager.Instance.Damage(stats.damage * EnemyPace.DamageMultiplier() * (1 + 0.3f * danger), DeathReason());
@@ -441,13 +460,32 @@ public class Zombie : MonoBehaviour, IDamageable
         if (Kind == ZombieKind.BossChief) hit = dist < attackRange + 0.8f && height < 2f && Vector3.Angle(transform.forward, to) < 115f && ReachesPlayer(player);
         if (HeavyBody)
         {
-            // 내려찍기: 빗나가도 땅이 울린다
-            ProceduralAudio.PlayAt3D(ProceduralAudio.Stomp(), transform.position + transform.forward * attackRange * 0.7f, 1f, Kind == ZombieKind.BossChief ? 0.55f : 0.7f);
+            // 굵은 팔이 바람을 가른다 (12-03)
+            var whoosh = EffectAudio.Action("arm_whoosh");
+            if (whoosh != null) ProceduralAudio.PlayAt3D(whoosh, transform.position + Vector3.up * 1.6f * size, 0.9f, Random.Range(0.85f, 1f));
+            if (Kind == ZombieKind.BossTech)
+            {
+                // 통신 수리공: 긴 팔이 채찍처럼 뻗어 낚아챈다 (예전에는 땅 울림 소리를 빌려 썼다)
+                var whip = EffectAudio.Action("grab_whip");
+                ProceduralAudio.PlayAt3D(whip != null ? whip : ProceduralAudio.Stomp(), transform.position + transform.forward * attackRange * 0.7f, 1f, whip != null ? Random.Range(0.92f, 1.05f) : 0.7f);
+            }
+            else
+            {
+                // 내려찍기: 빗나가도 땅이 울린다 (12-03: 발소리를 빌려 쓰던 것을 내려찍는 녹음으로)
+                var slam = EffectAudio.Action("slam");
+                ProceduralAudio.PlayAt3D(slam != null ? slam : ProceduralAudio.Stomp(), transform.position + transform.forward * attackRange * 0.7f, 1f,
+                    slam != null ? (Kind == ZombieKind.BossChief ? 0.85f : 1f) * Random.Range(0.95f, 1.05f) : (Kind == ZombieKind.BossChief ? 0.55f : 0.7f));
+            }
             if (dist < 9f) player.Shake(hit ? (IsBoss ? 0.8f : 0.6f) : (Kind == ZombieKind.BossChief ? 0.45f : 0.25f));
         }
         else ProceduralAudio.PlayAt3D(ProceduralAudio.Swoosh(), transform.position + Vector3.up * 1.3f * size, 0.9f, 0.8f);
         if (!hit) return;
         ProceduralAudio.PlayAt(ProceduralAudio.Hit(), playerPos, 0.9f, HeavyBody ? 0.6f : 0.9f);
+        if (Kind == ZombieKind.BossTech)
+        {
+            var drag = EffectAudio.Action("drag"); // 끌려가는 소리
+            if (drag != null) ProceduralAudio.PlayAt(drag, playerPos, 0.8f, Random.Range(0.95f, 1.05f));
+        }
         UIManager.LastHitFrom = transform.position;
         // 통신 수리공 보스: 낚아채 제 쪽으로 끌어당긴다
         if (Kind == ZombieKind.BossTech) PushPlayer(player, transform.position - playerPos, Mathf.Min(0.7f, Mathf.Max(0f, dist - 1.2f))); // 12-03: 1.4 → 0.7 m (끌려가 벽 쪽에서 연달아 맞던 것)
@@ -471,8 +509,11 @@ public class Zombie : MonoBehaviour, IDamageable
         {
             if (state != State.Chase || !sees || chargeCooldown > 0 || windup > 0 || staggerTimer > 0 || dist < 5f || dist > 16f) return false;
             chargeT = 0;
-            voice.pitch = Random.Range(0.48f, 0.58f);
-            voice.PlayOneShot(ProceduralAudio.ZombieScream(), 1f);
+            if (!KindVoice("roar", 1f))
+            {
+                voice.pitch = Random.Range(0.48f, 0.58f);
+                voice.PlayOneShot(ProceduralAudio.ZombieScream(), 1f);
+            }
             mouth = 1;
         }
         chargeT += dt;
@@ -488,6 +529,14 @@ public class Zombie : MonoBehaviour, IDamageable
         if (chargeT < ChargeBrace + ChargeDash)
         {
             var before = transform.position;
+            // 돌진하는 동안 쿵쿵 달려오는 소리 (12-03: agent.Move로 움직여 속도가 0이라 Footsteps가 소리를 내지 않았다).
+            // 돌진 시작에 달리기 녹음을 한 번 틀고, 돌진이 끝나면 멈춘다 (EndCharge의 feet.Stop)
+            if (chargeT - dt < ChargeBrace)
+            {
+                var run = EffectAudio.Action("charge_run");
+                feet.pitch = Random.Range(0.95f, 1.05f);
+                feet.PlayOneShot(run != null ? run : ProceduralAudio.Stomp(), 1f);
+            }
             agent.Move(chargeDir * ChargeSpeed * dt);
             if (chargeDir.sqrMagnitude > 0.01f) transform.rotation = Quaternion.LookRotation(chargeDir);
             lunge = Mathf.Max(lunge, 0.7f);
@@ -495,7 +544,8 @@ public class Zombie : MonoBehaviour, IDamageable
             if (flat.magnitude < 1.1f * size && Mathf.Abs(playerPos.y - transform.position.y) < 1.6f && ReachesPlayer(player))
             {
                 // 몸통박치기: 크게 흔들리고 뒤로 밀려난다
-                ProceduralAudio.PlayAt3D(ProceduralAudio.Stomp(), playerPos, 1f, 0.5f);
+                var crash = EffectAudio.Action("body_crash");
+                ProceduralAudio.PlayAt3D(crash != null ? crash : ProceduralAudio.Stomp(), playerPos, 1f, crash != null ? 1f : 0.5f);
                 ProceduralAudio.PlayAt(ProceduralAudio.Hit(), playerPos, 1f, 0.55f);
                 player.Shake(0.9f);
                 PushPlayer(player, chargeDir, 1.6f);
@@ -507,7 +557,8 @@ public class Zombie : MonoBehaviour, IDamageable
             // 벽·난간에 막혔다: 쿵 부딪히고 멈춘다
             if (chargeT > ChargeBrace + 0.15f && (transform.position - before).magnitude < ChargeSpeed * dt * 0.25f)
             {
-                ProceduralAudio.PlayAt3D(ProceduralAudio.Stomp(), transform.position + chargeDir * 0.8f, 0.9f, 0.6f);
+                var wall = EffectAudio.Action("wall_crash"); // 벽에 처박히는 소리와 부스러기 (12-03)
+                ProceduralAudio.PlayAt3D(wall != null ? wall : ProceduralAudio.Stomp(), transform.position + chargeDir * 0.8f, 0.95f, wall != null ? 1f : 0.6f);
                 if (dist < 10f) player.Shake(0.25f);
                 staggerTimer = 0.6f;
                 EndCharge();
@@ -520,6 +571,7 @@ public class Zombie : MonoBehaviour, IDamageable
 
     void EndCharge()
     {
+        if (chargeT >= ChargeBrace) feet.Stop(); // 달려오던 소리를 끊는다
         chargeT = -1;
         chargeCooldown = Random.Range(6f, 9f);
         attackTimer = Mathf.Max(attackTimer, 0.8f);
@@ -531,6 +583,7 @@ public class Zombie : MonoBehaviour, IDamageable
         Vector3 from = SlingPoint();
         EnemyProjectile.Launch(from, ChestOf(player), ProjectileSpeed, damage, "새총으로 쏜 돌에 맞았다.", transform, ZombieLooks.Stone);
         ProceduralAudio.PlayAt3D(ProceduralAudio.SlingSnap(), from, 1f, Random.Range(0.92f, 1.08f));
+        KindVoice("attack", 0.6f); // 힘주어 쏘는 쉭 소리 (12-03)
         ReleaseSling();
     }
 
@@ -643,20 +696,56 @@ public class Zombie : MonoBehaviour, IDamageable
         }
     }
 
-    // 신음. 가까울수록 자주 낸다. 약탈자는 신음 대신 쫓을 때만 가끔 고함친다
+    // 종류마다 따로 녹음한 목소리 (12-03, Resources/Audio/Enemy/<종류>_<소리>, EffectAudio.EnemyVoice).
+    // 있으면 녹음 높이 가까이(±6%)로 내고 true, 없으면 false (부르는 쪽이 예전처럼 기본 감염자 목소리를 높낮이만 바꿔 낸다)
+    bool KindVoice(string ev, float volume)
+    {
+        var clip = EffectAudio.EnemyVoice(Kind, ev);
+        if (clip == null) return false;
+        voice.pitch = Random.Range(0.94f, 1.06f);
+        voice.PlayOneShot(clip, volume);
+        mouth = Mathf.Max(mouth, 1f);
+        return true;
+    }
+
+    static float lastAlertScream;
+
+    IEnumerator AlertScream(float delay)
+    {
+        yield return new WaitForSeconds(delay);
+        if (state == State.Dead || Time.time - lastAlertScream < 0.3f) yield break;
+        lastAlertScream = Time.time;
+        Scream();
+    }
+
+    // 소리를 듣고 확인하러 갈 때: 감염자는 킁킁 냄새를 맡고, 약탈자는 '응?' 하고 수상해한다 (12-03)
+    void Suspicious()
+    {
+        if (voice.isPlaying) return;
+        if (IsRaider) { KindVoice("suspicious", 0.8f); return; }
+        if (IsBoss || Kind == ZombieKind.Heavy) return; // 덩치 큰 것은 신음으로 충분하다
+        var sniff = EffectAudio.EnemyVoice(ZombieKind.Normal, "sniff");
+        if (sniff == null) return;
+        voice.pitch = VoicePitch();
+        voice.PlayOneShot(sniff, 0.75f);
+    }
+
+    // 신음. 가까울수록 자주 낸다. 약탈자는 쫓을 때 가끔 고함치고, 평소에는 혼자 중얼거린다 (12-03)
     void Vocalize(float dist)
     {
         bool chasing = state == State.Chase;
         if (IsRaider)
         {
             groanTimer = chasing ? Random.Range(3.5f, 7f) : Random.Range(8f, 15f);
-            if (!chasing) return;
+            if (!chasing) { KindVoice("idle", 0.6f); return; }
             voice.pitch = Random.Range(0.92f, 1.08f);
             voice.PlayOneShot(ProceduralAudio.RaiderShout(), 1f);
             return;
         }
         float near = 1 - Mathf.Clamp01((dist - 4f) / 20f);
         groanTimer = chasing ? Random.Range(1.2f, 2.6f) : Mathf.Lerp(Random.Range(5f, 11f), Random.Range(2.2f, 4.5f), near);
+        if (voice.isPlaying) { groanTimer = Mathf.Min(groanTimer, 0.6f); return; } // 앞 소리가 끝나지 않았으면 겹치지 않게 조금 뒤에 (검토 12-03: 새 신음이 사이보다 길다)
+        if (KindVoice("groan", chasing ? 1f : 0.85f)) return;
         voice.pitch = VoicePitch();
         voice.PlayOneShot(ProceduralAudio.ZombieGroan(), chasing ? 1f : 0.85f);
         mouth = 1;
@@ -680,8 +769,12 @@ public class Zombie : MonoBehaviour, IDamageable
             groanTimer = Random.Range(4f, 7f);
             return;
         }
-        voice.pitch = VoicePitch();
-        voice.PlayOneShot(ProceduralAudio.ZombieScream(), 1f);
+        // 거대 감염자·보스는 포효, 군인·원거리는 저마다의 발견 소리 (12-03). 없으면 기본 감염자 비명을 높낮이만 바꿔
+        if (!KindVoice(HeavyBody ? "roar" : "alert", 1f))
+        {
+            voice.pitch = VoicePitch();
+            voice.PlayOneShot(ProceduralAudio.ZombieScream(), 1f);
+        }
         groanTimer = 2f;
         mouth = 1.3f;
     }
@@ -703,15 +796,19 @@ public class Zombie : MonoBehaviour, IDamageable
             feet.PlayOneShot(ProceduralAudio.Splash(), chasing ? 0.9f : 0.5f);
             return;
         }
-        if (IsRaider)
+        if (IsRaider || Kind == ZombieKind.Leather)
         {
-            feet.pitch = Random.Range(0.8f, 0.95f);
-            feet.PlayOneShot(ProceduralAudio.Footstep(), chasing ? 1f : 0.55f);
+            // 약탈자·감염된 군인은 신발·군화를 신었다: 플레이어와 같은 바닥별 녹음 발소리 (12-03: 약탈자는 합성음, 군인은 발 끄는 소리였다)
+            feet.pitch = Random.Range(0.85f, 1f);
+            var step = global::Footsteps.Clip(global::Footsteps.SurfaceUnder(transform.position, transform));
+            feet.PlayOneShot(step != null ? step : ProceduralAudio.Footstep(), chasing ? 1f : 0.55f);
         }
         else if (HeavyBody)
         {
-            feet.pitch = IsBoss ? Random.Range(0.62f, 0.75f) : Random.Range(0.75f, 0.9f);
-            feet.PlayOneShot(ProceduralAudio.Stomp(), chasing ? 1f : 0.7f);
+            // 보스는 더 무거운 쿵 발걸음 (12-03 녹음), 거대 감염자는 예전 쿵 소리
+            var bossStep = IsBoss ? EffectAudio.Action("boss_step") : null;
+            feet.pitch = bossStep != null ? Random.Range(0.92f, 1.05f) : IsBoss ? Random.Range(0.62f, 0.75f) : Random.Range(0.75f, 0.9f);
+            feet.PlayOneShot(bossStep != null ? bossStep : ProceduralAudio.Stomp(), chasing ? 1f : 0.7f);
             if (dist < 8f) PlayerController.Instance.Shake(0.05f);
         }
         else
@@ -773,8 +870,12 @@ public class Zombie : MonoBehaviour, IDamageable
         }
         if (!dot || Random.value < 0.35f)
         {
-            voice.pitch = IsRaider ? Random.Range(1f, 1.15f) : VoicePitch() * 1.1f;
-            voice.PlayOneShot(IsRaider ? ProceduralAudio.Hurt() : ProceduralAudio.ZombieHurt(), dot ? 0.6f : 0.9f);
+            // 종류별 아픈 소리 (12-03: 약탈자는 합성 목소리, 나머지는 기본 감염자 소리였다)
+            if (!KindVoice("hurt", dot ? 0.6f : 0.9f))
+            {
+                voice.pitch = IsRaider ? Random.Range(1f, 1.15f) : VoicePitch() * 1.1f;
+                voice.PlayOneShot(IsRaider ? ProceduralAudio.Hurt() : ProceduralAudio.ZombieHurt(), dot ? 0.6f : 0.9f);
+            }
             mouth = 1;
         }
         if (PlayerController.Instance != null) lastKnown = PlayerController.Instance.transform.position;
@@ -795,8 +896,13 @@ public class Zombie : MonoBehaviour, IDamageable
             if (left.Count == 0) break;
             var piece = left[Random.Range(0, left.Count)];
             armorLost++;
+            var at = piece.position;
             HitEffects.DropPiece(piece, direction);
-            ProceduralAudio.PlayAt3D(ProceduralAudio.Rustle(), piece.position, 0.9f, 0.6f);
+            // 끈이 끊어지고 장비가 바닥에 떨어진다 (12-03: 옷 바스락 소리를 빌려 썼고, 떨어지는 소리는 없었다)
+            var snap = EffectAudio.Action("gear_snap");
+            ProceduralAudio.PlayAt3D(snap != null ? snap : ProceduralAudio.Rustle(), at, 0.9f, snap != null ? Random.Range(0.95f, 1.05f) : 0.6f);
+            var land = EffectAudio.Action("gear_land");
+            if (land != null) StartCoroutine(PlayLater(land, piece, at, Random.Range(0.45f, 0.65f), 0.8f));
         }
     }
 
@@ -814,8 +920,12 @@ public class Zombie : MonoBehaviour, IDamageable
         // 남은 신음·발소리를 끊고 마지막 소리만 낸다
         feet.Stop();
         voice.Stop();
-        voice.pitch = IsRaider ? 0.85f : VoicePitch() * 0.75f;
-        voice.PlayOneShot(IsRaider ? ProceduralAudio.Hurt() : ProceduralAudio.ZombieGroan(), 1f);
+        // 종류별 죽는 소리 (12-03: 기본 감염자 신음을 낮춰 쓰고, 약탈자는 합성 목소리였다)
+        if (!KindVoice("death", 1f))
+        {
+            voice.pitch = IsRaider ? 0.85f : VoicePitch() * 0.75f;
+            voice.PlayOneShot(IsRaider ? ProceduralAudio.Hurt() : ProceduralAudio.ZombieGroan(), 1f);
+        }
         if (jaw != null) jaw.localRotation = Quaternion.Euler(22, 0, 0);
 
         // 관절이 풀려 중력에 힘없이 무너진다 (맞은 방향으로 밀린다)
@@ -880,11 +990,27 @@ public class Zombie : MonoBehaviour, IDamageable
                 var off = (transform.right * Mathf.Cos(a) + transform.forward * Mathf.Sin(a)) * 0.6f + Vector3.up * 0.5f;
                 PickupItem.Spawn(boss[i].id, boss[i].count, transform.position + off);
             }
+            DropSound();
             return;
         }
         var loot = LootFor(Kind);
         var side = transform.right * Random.Range(-0.4f, 0.4f) + Vector3.up * 0.5f;
         PickupItem.Spawn(loot[Random.Range(0, loot.Length)], 1, transform.position + side);
+        DropSound();
+    }
+
+    // 쓰러진 자리에 떨어진 물건이 바닥에 툭 닿는 소리 (12-03: 예전에는 소리 없이 나타났다)
+    void DropSound()
+    {
+        var c = EffectAudio.Action("item_drop_soft");
+        if (c != null) ProceduralAudio.PlayAt3D(c, transform.position + Vector3.up * 0.2f, 0.7f, Random.Range(0.92f, 1.08f));
+    }
+
+    // 조금 뒤에 소리를 낸다 (떨어지는 물건이 바닥에 닿을 때쯤). 물건이 사라졌으면 처음 자리에서
+    IEnumerator PlayLater(AudioClip clip, Transform follow, Vector3 fallback, float delay, float volume)
+    {
+        yield return new WaitForSeconds(delay);
+        ProceduralAudio.PlayAt3D(clip, follow != null ? follow.position : fallback, volume, Random.Range(0.94f, 1.06f));
     }
 
     // ---------- 움직임 ----------

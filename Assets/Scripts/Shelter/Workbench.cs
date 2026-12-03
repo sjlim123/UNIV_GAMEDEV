@@ -11,7 +11,18 @@ public class Workbench : Interactable
     // 조준 설명 줄 (Tip이 켜져 있을 때 [F] 안내 아래에 흐리게)
     public override string Info => "재료로 도구·무기·가방·트럭 부품을 만든다";
 
-    public override void Interact(PlayerInteractor player) => GameManager.Instance.UI.OpenWorkbench(transform);
+    public override void Interact(PlayerInteractor player)
+    {
+        PlayOpenSound(transform.position);
+        GameManager.Instance.UI.OpenWorkbench(transform);
+    }
+
+    // 제작대·화로 창을 열 때 공구가 달그락거리는 소리 (Interact/workbench_open, 2026-12-03. 예전에는 소리 없음). 화로도 쓴다
+    public static void PlayOpenSound(Vector3 at)
+    {
+        var c = EffectAudio.Interact("workbench_open");
+        if (c != null) ProceduralAudio.PlayAt(c, at, 0.5f, Random.Range(0.95f, 1.05f), 1f, 12f);
+    }
 
     Transform hammer, hammerHead; // 망치: 손잡이·머리를 쥐는 쪽 끝의 축에 묶은 것
     Vector3 hammerAxis;           // 이 축으로 양의 각도만큼 돌리면 머리가 들린다

@@ -47,6 +47,7 @@ public class GameManager : MonoBehaviour
     AudioSource sfx; // 씬이 바뀌어도 끊기지 않는 소리 (문 덜컥, 잠자는 숨)
     int expeditionStartTurn;
     float starveTimer;
+    float hurtVoiceAt = -10f, heartbeatTimer; // 맞을 때 신음(너무 잦지 않게), 체력이 낮을 때 심장 소리
     // 죽거나 엔딩을 본 뒤 메인 메뉴로 돌아가기까지(초). 그 전에 버튼을 눌러도 된다
     const float EndScreenSeconds = 8f;
 
@@ -99,6 +100,7 @@ public class GameManager : MonoBehaviour
     // 배고픔이나 갈증이 0이면 starveInterval초마다 체력이 준다 (일시정지(timeScale 0)·컷씬·씬 이동 중에는 멈춘다. 소지품 등 창을 열어 두어도 계속 준다)
     void Update()
     {
+        LowHealthHeartbeat();
         if (State == null || IsGameOver || IsTransitioning || PlayerController.Instance == null || UI.IsPaused) { starveTimer = 0; return; }
         if (AdminMode.Vitals) { starveTimer = 0; return; } // 관리자 빌드: 굶주림·갈증 피해 없음 (AdminMode)
         if (State.Hunger > 0 && State.Thirst > 0) { starveTimer = 0; return; }
@@ -109,6 +111,34 @@ public class GameManager : MonoBehaviour
         bool hungry = State.Hunger <= 0;
         UI.ShowMessage(hungry ? "굶주림으로 몸이 점점 약해진다... 무언가 먹어야 한다." : "목이 타들어 간다... 물을 마셔야 한다.", 2.5f);
         Damage(b.starveDamage, hungry ? "끝내 굶주림을 견디지 못했다." : "끝내 갈증을 견디지 못했다.");
+    }
+
+    // 체력이 30 아래면 (화면 가장자리가 붉게 뛰는 것과 함께) 심장 소리가 들린다. 낮을수록 빠르고 크다 (2026-12-03)
+    void LowHealthHeartbeat()
+    {
+        // 탐험 씬(도시·102동)에는 CityDirector가 이미 위협에 따라 심장 소리를 낸다 → 두 박자가 겹치지 않게 방공호 등에서만 (검토 12-03)
+        bool low = State != null && !IsGameOver && !IsTransitioning && PlayerController.Instance != null && !UI.IsPaused && State.Health > 0 && State.Health < 30f
+            && CityDirector.Instance == null;
+        if (!low) { heartbeatTimer = 0f; return; }
+        heartbeatTimer -= Time.deltaTime;
+        if (heartbeatTimer > 0f) return;
+        float k = 1f - State.Health / 30f; // 0(체력 30) ~ 1(체력 0)
+        heartbeatTimer = Mathf.Lerp(1.35f, 0.8f, k);
+        var c = ProceduralAudio.Heartbeat(); // World/heartbeat 녹음, 없으면 예전 합성 소리
+        if (c != null) ProceduralAudio.Play2D(c, Mathf.Lerp(0.25f, 0.55f, k), Mathf.Lerp(0.95f, 1.08f, k));
+    }
+
+    // 맞았을 때 플레이어 신음 (Interact/player_hurt, 없으면 World/hurt). 적에게 맞거나 크게 다치면 또렷하게,
+    // 추위·굶주림처럼 조금씩 깎이는 피해는 작게 낸다. 너무 자주 겹치지 않게 간격을 둔다 (2026-12-03)
+    void HurtVoice(float amount, bool fromEnemy)
+    {
+        // 적에게 맞은 것만 또렷하게. 불·굶주림·추위처럼 계속 닳는 피해는 작게, 드물게 (검토 12-03: 불은 0.5초마다, 굶주림은 3초마다 크게 신음했다)
+        bool strong = fromEnemy;
+        if (Time.unscaledTime - hurtVoiceAt < (strong ? 0.6f : 3.5f)) return;
+        hurtVoiceAt = Time.unscaledTime;
+        var c = EffectAudio.Interact("player_hurt");
+        if (c == null) c = ProceduralAudio.PlayerHurt();
+        if (c != null) ProceduralAudio.Play2D(c, strong ? 0.75f : 0.35f, Random.Range(0.95f, 1.05f));
     }
 
     // 방공호에 있을 때만 저장한다 (도시 탐험 도중 상태는 저장하지 않음). 새 게임·이어하기로 슬롯을 고르기 전에는 저장하지 않는다
@@ -175,6 +205,7 @@ public class GameManager : MonoBehaviour
             State.Health = 0;
             GameOver("사망", cause);
         }
+        else if (amount > 0f) HurtVoice(amount, from.HasValue); // 죽는 순간의 비명은 DeathRoutine이 낸다
     }
 
     public bool UseItem(string id, Inventory from)
@@ -196,7 +227,10 @@ public class GameManager : MonoBehaviour
         UI.ShowMessage($"{def.Name} 사용 ({def.Description})");
         // 손이 쓰는 몸짓을 하면 그 박자에 맞춰 아이템마다 다른 소리가 난다 (EffectAudio.Use). 녹음이 없거나 손이 없으면 예전 바스락 소리
         bool cued = PlayerHands.Instance != null && EffectAudio.UseCues(id, HeldItems.Get(id).Use).Length > 0;
-        if (!cued) ProceduralAudio.Play2D(ProceduralAudio.Rustle(), 0.5f);
+        // 핫팩은 봉지를 찢어 흔드는 녹음 (Interact/hotpack, 2026-12-03). 없으면 예전 바스락
+        var hot = !cued && id == ItemDatabase.HotPackId ? EffectAudio.Interact("hotpack") : null;
+        if (hot != null) ProceduralAudio.Play2D(hot, 0.55f, Random.Range(0.97f, 1.03f));
+        else if (!cued) ProceduralAudio.Play2D(ProceduralAudio.Rustle(), 0.5f);
         if (PlayerHands.Instance != null) PlayerHands.Instance.PlayUse(id);
         return true;
     }
@@ -375,7 +409,8 @@ public class GameManager : MonoBehaviour
         IsTransitioning = true;
         UI.ClosePanel();
         var pc = PlayerController.Instance;
-        // 1) 눕는다
+        // 1) 눕는다. 매트리스·이불이 눌리는 소리 (Interact/bed_lie, 2026-12-03. 예전에는 소리 없음)
+        BedSound("bed_lie");
         if (pc != null && eye != null)
             for (float t = 0; t < 1f; t += Time.unscaledDeltaTime / 1.1f)
             {
@@ -411,8 +446,9 @@ public class GameManager : MonoBehaviour
             IsTransitioning = false;
             yield break;
         }
-        // 3) 눈을 뜨고 일어난다
+        // 3) 눈을 뜨고 일어난다. 몸을 일으키는 소리 (Interact/bed_rise)
         yield return UI.Fade(0, 1.2f);
+        BedSound("bed_rise");
         if (pc != null && eye != null)
             for (float t = 0; t < 1f; t += Time.unscaledDeltaTime / 0.9f)
             {
@@ -428,6 +464,15 @@ public class GameManager : MonoBehaviour
         IsTransitioning = false;
     }
 
+    // 침대에 눕고 일어나는 소리 (녹음이 없으면 예전처럼 소리 없이)
+    void BedSound(string key)
+    {
+        var c = EffectAudio.Interact(key);
+        if (c == null) return;
+        sfx.pitch = 1f;
+        sfx.PlayOneShot(c, 0.6f);
+    }
+
     // 방공호 철문·해치가 덜컥 걸리는 소리
     void DoorClunk(float pitch)
     {
@@ -441,6 +486,9 @@ public class GameManager : MonoBehaviour
     public void TruckEscape()
     {
         if (IsGameOver || IsTransitioning || !State.TruckComplete) return;
+        // 글에 적힌 대로 엔진이 깨어나는 소리 (Interact/truck_start, 2026-12-03). 끝 화면 뒤에도 끊기지 않게 GameManager의 소리로 낸다
+        var engine = EffectAudio.Interact("truck_start");
+        if (engine != null) { sfx.pitch = 1f; sfx.PlayOneShot(engine, 0.85f); }
         Ending("탈출", $"트럭에 시동을 걸었다. 낡은 엔진이 으르렁거리며 깨어난다.\n폐허가 된 도시를 뒤로하고, 라디오가 말한 삼일대피소로 향한다.\n\n탈출한 날: {State.Turn}일차 / {GameState.MaxTurns}일");
     }
 
@@ -507,6 +555,13 @@ public class GameManager : MonoBehaviour
             sfx.pitch = 1f;
         }
         yield return new WaitForSecondsRealtime(0.8f);
+        // 끝 화면이 뜰 때 짧은 죽음 음악 (Interact/death_sting, 2026-12-03). 쓰러질 때 건 먹먹함(듣는 쪽 저음 필터)을 받지 않게 따로 낸다
+        var sting = EffectAudio.Interact("death_sting");
+        if (sting != null)
+        {
+            var src = ProceduralAudio.PlayAt(sting, Vector3.zero, 0.7f, 1f, 0f);
+            src.bypassListenerEffects = true;
+        }
         UI.ShowEndScreen(title, body, EndScreenSeconds + fadeIn);
         StartCoroutine(ReturnToMenuAfter(EndScreenSeconds + fadeIn));
         yield return UI.Fade(0, fadeIn);
