@@ -139,6 +139,19 @@
       "status": "사용 중"
     },
     {
+      "id": "font-nanummyeongjo",
+      "kind": "글꼴",
+      "name": "Nanum Myeongjo (나눔명조)",
+      "items": [],
+      "author": "NHN Corporation · 산돌커뮤니케이션 (네이버 나눔글꼴)",
+      "source": "https://fonts.google.com/specimen/Nanum+Myeongjo",
+      "license": "OFL",
+      "location": "Assets/Resources/Fonts/NanumMyeongjo-Regular.ttf (+ NanumMyeongjo-LICENSE.txt)",
+      "used_for": "알림·힌트·일차 제목 (거친 결로 나타나는 글)",
+      "added": "2026-12-03",
+      "status": "사용 중"
+    },
+    {
       "id": "font-sharetechmono",
       "kind": "글꼴",
       "name": "Share Tech Mono",

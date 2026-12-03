@@ -302,6 +302,54 @@ public static class UIStyle
     public static Sprite GlassPill => glassPill != null ? glassPill : glassPill = MakeGlassPill();
     // 알약 유리판 위의 빛: 바깥 테두리 반사선(위쪽이 밝다) + 윗면 광택 + 바닥 가장자리 반사 (흰색, 알파만)
     public static Sprite GlassLight => glassLight != null ? glassLight : glassLight = MakeGlassLight();
+    // ---------- 알림 머리글의 별 · 거친 결 (UI 개편 1, 2026-12-03) ----------
+    static Sprite sparkleSprite;
+    static Texture2D grainTex;
+    // 네 갈래로 가늘게 뻗은 빛나는 별 (참고 영상의 '새 장소 발견' 표시). 흰색 알파, 색은 Image.color
+    public static Sprite Sparkle => sparkleSprite != null ? sparkleSprite : sparkleSprite = MakeSparkle();
+    // 잔 알갱이 결 (타일로 이어지는 128px, R채널). UIGrainText 셰이더가 글이 나타나는 문턱에 쓴다
+    public static Texture2D GrainTex => grainTex != null ? grainTex : grainTex = MakeGrainTex();
+
+    static Sprite MakeSparkle()
+    {
+        const int s = 64;
+        var tex = NewTex("UISparkle", s, s, TextureWrapMode.Clamp);
+        var px = new Color32[s * s];
+        for (int y = 0; y < s; y++)
+            for (int x = 0; x < s; x++)
+            {
+                float u = (x + 0.5f) / s * 2 - 1, v = (y + 0.5f) / s * 2 - 1;
+                float ax = Mathf.Abs(u), ay = Mathf.Abs(v), r = Mathf.Sqrt(u * u + v * v);
+                // 가로·세로 빛줄기: 가운데에서 멀수록 가늘어진다 (세로가 조금 더 길다)
+                float rayH = Mathf.Clamp01(1 - ax / 0.9f) * Mathf.Clamp01(1 - ay / (0.12f * (1 - ax) + 0.01f));
+                float rayV = Mathf.Clamp01(1 - ay / 1.0f) * Mathf.Clamp01(1 - ax / (0.12f * (1 - ay) + 0.01f));
+                float core = Mathf.Clamp01(1 - r / 0.2f);
+                float glow = Mathf.Clamp01(1 - r / 0.55f) * 0.22f;
+                float a = Mathf.Max(Mathf.Max(rayH, rayV), Mathf.Max(core * core, glow));
+                px[y * s + x] = new Color32(255, 255, 255, (byte)(Mathf.Clamp01(a) * 255));
+            }
+        return Finish(tex, px, Vector4.zero);
+    }
+
+    static Texture2D MakeGrainTex()
+    {
+        const int s = 128;
+        var tex = NewTex("UIGrain", s, s, TextureWrapMode.Repeat);
+        var px = new Color32[s * s];
+        for (int y = 0; y < s; y++)
+            for (int x = 0; x < s; x++)
+            {
+                // 8px 얼룩 + 2px 알갱이 (128px마다 이어진다), 대비를 키워 알갱이가 또렷하게
+                float g = 0.55f * TileNoise(x, y, s, 16, 701) + 0.45f * TileNoise(x, y, s, 64, 702);
+                g = Mathf.Clamp01((g - 0.5f) * 1.6f + 0.5f);
+                byte b = (byte)(g * 255);
+                px[y * s + x] = new Color32(b, b, b, 255);
+            }
+        tex.SetPixels32(px);
+        tex.Apply();
+        return tex;
+    }
+
     // 먹이 번진 자국 (손전등·배터리 뒤 배경). 색은 Image.color로
     public static Sprite InkWash => inkWash != null ? inkWash : inkWash = MakeInkWash();
 

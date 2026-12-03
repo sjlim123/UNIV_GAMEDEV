@@ -670,13 +670,7 @@ public partial class UIManager
         if (hotbarBar != null) hotbarBar.anchoredPosition = new Vector2(0, 30 - 140 * intro);
         if (flashBox != null) ((RectTransform)flashBox.transform).anchoredPosition = new Vector2(-28 + 320 * intro, 48);
 
-        // 알림: 위에서 살짝 내려오며 나타나고 올라가며 사라진다
-        if (toastRect != null)
-        {
-            float a = toastGroup.alpha;
-            toastRect.anchoredPosition = new Vector2(0, 230 + (1 - Ease(a)) * 24f);
-            toastRect.localScale = Vector3.one * (0.96f + 0.04f * Ease(a));
-        }
+        // 알림은 제자리에서 먹 자국이 스며 나오고 글이 거친 결로 채워진다 (UIManager.Notice.cs, 2026-12-03. 전에는 위에서 미끄러져 내려왔다)
         // 상호작용 안내([F] 띠)는 움직이지 않는다: 크기·투명도를 바꾸지 않고 글만 바뀐다 (2026-11-19, UIManager.SetPrompt)
         // 손에 든 아이템 이름·쓰는 법: 칸을 바꿔도 떠오르거나 사라지지 않고 그 자리에서 글만 바뀐다 (뜨고 사라지는 게 번잡하다는 의견)
         itemNameText.color = Pale;

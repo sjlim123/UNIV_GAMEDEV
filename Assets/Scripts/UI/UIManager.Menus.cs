@@ -822,7 +822,7 @@ public partial class UIManager
             Line(c, "   'footstep-concrete' — swuing, 'Water Footsteps' — EminYILDIRIM");
             Line(c, "   (Freesound 원본, OpenGameArt 묶음)");
             Line(c, "· 폰트 (SIL OFL 1.1): Pretendard — 길형진, Do Hyeon — 우아한형제들,");
-            Line(c, "   Share Tech Mono — Carrois Apostrophe");
+            Line(c, "   Nanum Myeongjo — NHN·산돌커뮤니케이션, Share Tech Mono — Carrois Apostrophe");
             Line(c, "· 나머지 효과음, 모델 대부분, UI 그림: 코드로 제작");
             Line(c, "· 엔진: Unity 6 (URP)");
             Line(c, "");

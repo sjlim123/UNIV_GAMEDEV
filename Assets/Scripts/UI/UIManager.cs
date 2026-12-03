@@ -50,6 +50,7 @@ public partial class UIManager : MonoBehaviour
     public static Font FontBold { get; private set; }
     public static Font FontTitle { get; private set; }
     public static Font FontMono { get; private set; }
+    public static Font FontNotice { get; private set; } // 나눔명조: 알림·힌트·일차 제목 (UI 개편 1, 2026-12-03)
 
     RectTransform root;
     GameObject hud;
@@ -122,6 +123,7 @@ public partial class UIManager : MonoBehaviour
         FontBold = Resources.Load<Font>("Fonts/Pretendard-Bold") ?? FontSemiBold;
         FontTitle = Resources.Load<Font>("Fonts/DoHyeon-Regular") ?? FontBold;
         FontMono = Resources.Load<Font>("Fonts/ShareTechMono-Regular") ?? FontSemiBold;
+        FontNotice = Resources.Load<Font>("Fonts/NanumMyeongjo-Regular") ?? Font;
 
         var es = new GameObject("EventSystem", typeof(EventSystem), typeof(InputSystemUIInputModule));
         es.transform.SetParent(transform);
@@ -288,6 +290,7 @@ public partial class UIManager : MonoBehaviour
         else { HideMainMenu(); ShowKeyHints(); }
         hotbarSelected = int.MinValue;
         RestartHudIntro();
+        RequestDayBanner(sceneName); // 화면이 밝아지면 '✦ 장소 / N 일 차' (UIManager.Notice.cs)
     }
 
     // ---------- HUD ----------
@@ -395,15 +398,9 @@ public partial class UIManager : MonoBehaviour
         promptInfo.gameObject.SetActive(false);
         promptBox.gameObject.SetActive(false);
 
-        // 알림 띠: 글 길이에 맞게 줄어든다 (FitToast)
-        var toast = BlackBand(h, "Toast");
-        Place(toast, new Vector2(0.5f, 0.5f), new Vector2(0, 230), new Vector2(520, 46));
-        toastRect = toast;
-        toastGroup = toast.gameObject.AddComponent<CanvasGroup>();
-        toastGroup.alpha = 0;
-        toastGroup.blocksRaycasts = false;
-        toastText = NewText(toast, "", 20, TextAnchor.MiddleCenter, Text);
-        Stretch(toastText.rectTransform, 24, 4);
+        // 알림(위 가운데)과 일차 제목(왼쪽 가운데): 먹 번진 자국 위에 거친 결로 나타나는 나눔명조 글 (UIManager.Notice.cs, 2026-12-03)
+        BuildToast(h);
+        BuildDayBanner(h);
     }
 
     // 검은 띠 (알림·상호작용 안내): 테두리 없는 어두운 띠 + 아래 가운데 호박색 밑줄
@@ -699,17 +696,14 @@ public partial class UIManager : MonoBehaviour
         if (hud.activeSelf)
         {
             UpdateHud(gm, s);
+            UpdateDayBanner(gm, s); // UIManager.Notice.cs
             UpdateCrosshair();
             AnimateHud();
             UpdateGlassMaterials();
             UpdateEnemyBars();
         }
 
-        if (toastTimer > 0)
-        {
-            toastTimer -= Time.unscaledDeltaTime;
-            toastGroup.alpha = Mathf.Clamp01(toastTimer * 2);
-        }
+        UpdateToast(); // UIManager.Notice.cs
 
         // 피격 효과 + 체력이 낮을 때 붉은 맥박. 일시정지·메뉴·컷씬처럼 게임을 하고 있지 않을 때는 보이지 않는다
         damageAlpha = Mathf.MoveTowards(damageAlpha, 0, Time.unscaledDeltaTime * 1.2f);
@@ -956,28 +950,7 @@ public partial class UIManager : MonoBehaviour
         return gen.GetPreferredWidth(sb.ToString(), settings) / promptText.pixelsPerUnit;
     }
 
-    public void ShowMessage(string text, float duration = 2.5f)
-    {
-        toastText.text = text;
-        toastTimer = duration;
-        FitToast();
-    }
-
-    // 알림 띠를 글에 맞게 줄인다: 한 줄이면 글 너비만큼, 길면 최대 너비에서 줄을 접고 높이를 늘린다
-    const float ToastMaxWidth = 980f, ToastMinWidth = 220f, ToastHeight = 46f;
-
-    void FitToast()
-    {
-        if (toastRect == null) return;
-        float need = toastText.preferredWidth + 60f;
-        float w = Mathf.Clamp(need, ToastMinWidth, ToastMaxWidth), h = ToastHeight;
-        if (need > ToastMaxWidth)
-        {
-            var settings = toastText.GetGenerationSettings(new Vector2(ToastMaxWidth - 48f, 0));
-            h = Mathf.Max(ToastHeight, toastText.cachedTextGeneratorForLayout.GetPreferredHeight(toastText.text, settings) / toastText.pixelsPerUnit + 18f);
-        }
-        toastRect.sizeDelta = new Vector2(w, h);
-    }
+    // ShowMessage·FitToast는 UIManager.Notice.cs (2026-12-03)
 
     // 붉은 밤 화면 효과 (0 = 없음, 1 = 가득)
     public void SetRedNight(float amount) => redNight = Mathf.Clamp01(amount);

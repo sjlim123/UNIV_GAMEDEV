@@ -458,6 +458,7 @@ public partial class UIManager
     RectTransform dayCard, dayFill, dayToday, dayGlowRect, dayTrailRect;
     CanvasGroup dayCardGroup;
     UnityEngine.UI.Text dayTitle, dayTag, dayLeft;
+    GrainText dayTitleGrain;
     Image dayGlow, dayTrail;
     Image[] dayTicks;
     float dayCardTarget, dayCardClock, dayCountValue;
@@ -534,9 +535,10 @@ public partial class UIManager
         Place(mark.rectTransform, new Vector2(0, 1), new Vector2(0, -2), new Vector2(6, 60));
         mark.color = MenuRed;
         mark.raycastTarget = false;
-        dayTitle = NewText(group, "", 46, TextAnchor.MiddleLeft, Text, FontTitle);
+        dayTitle = NewText(group, "", 50, TextAnchor.MiddleLeft, Text, FontNotice); // 나눔명조, 왼쪽부터 거친 결로 나타난다 (2026-12-03)
         Place(dayTitle.rectTransform, new Vector2(0, 1), new Vector2(24, 0), new Vector2(590, 64));
         dayTitle.gameObject.AddComponent<Shadow>().effectColor = new Color(0, 0, 0, 0.8f);
+        dayTitleGrain = new GrainText(dayTitle);
         dayTag = NewText(group, "", 15, TextAnchor.UpperLeft, PaleDim, FontMono);
         Place(dayTag.rectTransform, new Vector2(0, 1), new Vector2(28, -66), new Vector2(280, 22));
         dayLeft = NewText(group, "", 15, TextAnchor.UpperRight, PaleDim, FontMono); // 오른쪽 끝을 막대 끝에 맞춘다
@@ -608,6 +610,7 @@ public partial class UIManager
                 return;
             }
             dayCardClock += dt;
+            if (dayTitleGrain != null) dayTitleGrain.Set(RevealAt(dayCardClock, 0.05f, 0.8f));
             float k = Mathf.Clamp01((dayCardClock - DayCountDelay) / DayCountTime);
             float v = dayCardDay * (1f - Mathf.Pow(1f - k, 3f)); // 처음엔 빠르고 오늘에 가까울수록 느려진다
             bool landed = k >= 1f;
