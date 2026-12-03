@@ -20,6 +20,18 @@ public static class ItemIcons
         return s;
     }
 
+    static readonly Dictionary<string, Sprite> large = new Dictionary<string, Sprite>();
+
+    // 큰 그림 (소지품 상세 칸, UI 개편 4): 2D 그림이 있으면 그것, 없으면 256px로 따로 찍는다 (128px 그림을 키우면 흐리다)
+    public static Sprite GetLarge(string id)
+    {
+        if (large.TryGetValue(id, out var s) && s != null) return s;
+        s = Load2D(id);
+        if (s == null) s = Render(id, 256);
+        large[id] = s;
+        return s;
+    }
+
     static readonly Dictionary<string, Sprite> outlined = new Dictionary<string, Sprite>();
 
     // 윤곽선을 두른 아이콘: 바탕 없이 화면에 띄워도 눈에 띄게 그림의 투명한 가장자리를 2px 두께의 color로 두른다 (HUD 손전등·배터리)
@@ -76,7 +88,7 @@ public static class ItemIcons
     // 납작한 아이템(합금판)은 윗면이 잘 보이게 카메라 쪽으로 조금 세워서 찍는다
     static float IconTilt(string id) => id == "alloy_plate" ? -30f : 0f;
 
-    static Sprite Render(string id)
+    static Sprite Render(string id, int size = Size)
     {
         var stage = new GameObject("IconStage");
         stage.transform.position = new Vector3(0, -500, 0);
@@ -126,7 +138,7 @@ public static class ItemIcons
         RenderSettings.fog = false;
         RenderSettings.ambientLight = new Color(0.45f, 0.45f, 0.45f);
 
-        var rt = RenderTexture.GetTemporary(Size, Size, 24, RenderTextureFormat.ARGB32);
+        var rt = RenderTexture.GetTemporary(size, size, 24, RenderTextureFormat.ARGB32);
         cam.targetTexture = rt;
 #if UNITY_EDITOR
         // 편집기는 처음 쓰는 셰이더 변형을 첫 렌더에서 건너뛰고 컴파일만 한다 (페트병의 투명 플라스틱이 빠진 채 찍혔다).
@@ -141,15 +153,15 @@ public static class ItemIcons
 #endif
         var prev = RenderTexture.active;
         RenderTexture.active = rt;
-        var tex = new Texture2D(Size, Size, TextureFormat.RGBA32, false) { name = "Icon_" + id };
-        tex.ReadPixels(new Rect(0, 0, Size, Size), 0, 0);
+        var tex = new Texture2D(size, size, TextureFormat.RGBA32, false) { name = "Icon_" + id };
+        tex.ReadPixels(new Rect(0, 0, size, size), 0, 0);
         tex.Apply();
 #if UNITY_EDITOR
         // 처음 쓰는 셰이더 변형이 둘 이상이면(법선 그림 재질 등) 두 번째 렌더도 빈 채 나올 수 있다 — 비어 있으면 몇 번 더 찍는다
         for (int retry = 0; retry < 3 && IsBlank(tex); retry++)
         {
             cam.Render();
-            tex.ReadPixels(new Rect(0, 0, Size, Size), 0, 0);
+            tex.ReadPixels(new Rect(0, 0, size, size), 0, 0);
             tex.Apply();
         }
 #endif
@@ -164,7 +176,7 @@ public static class ItemIcons
         Object.DestroyImmediate(key.gameObject);
         Object.DestroyImmediate(fill.gameObject);
 
-        return Sprite.Create(tex, new Rect(0, 0, Size, Size), new Vector2(0.5f, 0.5f));
+        return Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f));
     }
 
     // 아무것도 찍히지 않았는가 (모든 픽셀이 거의 투명)

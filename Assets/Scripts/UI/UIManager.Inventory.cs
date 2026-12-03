@@ -4,33 +4,38 @@ using System.Text;
 using UnityEngine;
 using UnityEngine.UI;
 
-// 소지품 창 (소지품 키, 기본 E): 제작대 창과 같은 흐린 유리판 위에
-// 왼쪽은 장비 칸(가방·방어구)과 소지 무게·최대 체력, 가운데는 소지품 카드 격자(휠로 스크롤),
-// 오른쪽은 고른 것의 자세한 정보와 사용·장착·해제·버리기 버튼을 보여 준다. 가운데 아래 핫바 줄로 아이템을 끌어 놓는다 (UIManager.HotbarDrag)
+// 소지품 창 (소지품 키, 기본 E). UI 개편 4 (2026-12-03): 사용자 예시(롱 다크 소지품 화면)처럼
+// 왼쪽은 소지 무게 + 분류 목록(전체·식량·의료·무기·도구·장비·재료·트럭 부품) + 아래 장비 칸(가방·방어구),
+// 가운데는 그 분류의 아이템 칸 격자(칸마다 그림·개수·이름·무게, 고른 칸은 흰 모서리 꺾쇠), 아래 핫바 줄,
+// 오른쪽은 고른 것의 큰 그림·이름·설명·개수와 무게 줄·쓰는 법과 사용·장착·버리기 버튼.
+// 상태 %(내구도)는 이 게임에 없어 넣지 않았다 (사용자 12-03: 무게·개수만). 손전등만 배터리를 보여 준다.
 // 장착 규칙은 GameState(Equip/Unequip), 장착 알림·소리는 PlayerHotbar(Equip/Unequip), 버리기는 PlayerHotbar.Drop
 public partial class UIManager
 {
     const float InventoryBlurInterval = 0.1f;
-    // 간단히 보기: 소지품·제작대 목록 카드에는 아이템 그림과 이름만 두고, 수치·무게·안내는 고른 것의 오른쪽 큰 상세 칸에만 보인다.
-    // false로 바꾸면 예전처럼 카드마다 무게·등급·제작 가능 여부와 안내 문구가 다시 보인다
+    // 간단히 보기: 목록 카드에는 그림·개수·이름·무게만, 나머지는 오른쪽 상세 칸에 (제작대 목록도 이 값을 본다)
     static readonly bool CompactItemCards = true;
 
-    const int InvColumns = 4;
-    const float InvCellW = 118, InvGap = 14;
-    static readonly float InvCellH = CompactItemCards ? 140 : 156;
+    const int InvColumns = 5;
+    const float InvCellW = 116, InvGap = 15;
+    static readonly float InvCellH = 146;
     const float InvGridWidth = InvColumns * InvCellW + (InvColumns - 1) * InvGap;
+    const float InvLeftW = 200;          // 왼쪽 줄 너비 (무게·분류·장비)
+    const float InvDetailW = 432;        // 오른쪽 상세 칸 안쪽 너비
     const float InvDoubleClick = 0.35f;
 
     GameObject invRoot;
     RawImage invBlur;
     RectTransform invEquip, invGrid, invDetail;
     ScrollRect invScroll;
-    UnityEngine.UI.Text invCount, invEmpty;
+    UnityEngine.UI.Text invCount, invEmpty, invHead;
     NoticeBand invNoticeBand;
     float invBlurTimer;
     string invSignature;
 
-    // 고른 것: 장비 칸(invSlot)이거나, 소지품 아이템(invItem = 목록의 invIndex번째)
+    // 고른 분류 (0 전체 ~ 7 트럭 부품)
+    int invTab;
+    // 고른 것: 장비 칸(invSlot)이거나, 소지품 아이템(invItem = 지금 분류 목록의 invIndex번째)
     EquipSlot invSlot;
     string invItem;
     int invIndex;
@@ -54,8 +59,9 @@ public partial class UIManager
         Tutorial.Hint(Tutorial.HintInventory, "아이템을 끌어 아래 핫바 칸에 놓으면 숫자 키로 바로 꺼낸다. 가방·방어구는 장비 칸을 두 번 눌러 입는다.");
         if (invRoot == null) BuildInventory();
         ClosePanel();
-        // 열 때는 손에 든 아이템을 고른다 (없으면 첫 아이템)
-        var items = GameManager.Instance.State.Carried.Sorted();
+        // 열 때는 '전체' 분류에서 손에 든 아이템을 고른다 (없으면 첫 아이템)
+        invTab = 0;
+        var items = InvVisible(GameManager.Instance.State);
         var hb = PlayerHotbar.Instance;
         invSlot = EquipSlot.None;
         invItem = hb != null ? hb.SelectedId : null;
@@ -121,18 +127,13 @@ public partial class UIManager
 
         invBlur = BlurBackdrop(r, new Color(0.02f, 0.025f, 0.03f, 0.34f));
 
-        var glass = PlateWindow(r, "Glass"); // 메인 메뉴와 같은 더러운 강판 (2026-11-05 저녁)
+        var glass = PlateWindow(r, "Glass"); // 가장자리가 번진 먹 판 (UI 개편 3)
         glass.gameObject.AddComponent<UIPopIn>();
         Place(glass, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1440, 840));
 
         RedTitleBar(glass, new Vector2(30, -28), 48);
         var title = NewText(glass, "소지품", 38, TextAnchor.MiddleLeft, Text, FontTitle);
         Place(title.rectTransform, new Vector2(0, 1), new Vector2(44, -24), new Vector2(170, 56));
-        if (!CompactItemCards)
-        {
-            var sub = NewText(glass, "메고 입은 장비는 무게에 들지 않는다. 핫바에서 가방·방어구를 우클릭해도 장착된다.", 19, TextAnchor.MiddleLeft, Dim);
-            Place(sub.rectTransform, new Vector2(0, 1), new Vector2(184, -34), new Vector2(900, 40));
-        }
         var close = PlateButton(glass, "닫기", "ESC", CloseInventory);
         Place((RectTransform)close.transform, new Vector2(1, 1), new Vector2(-36, -28), new Vector2(150, 44));
         var line = NewRect("Line", glass);
@@ -141,36 +142,29 @@ public partial class UIManager
         line.pivot = new Vector2(0.5f, 1);
         line.anchoredPosition = new Vector2(0, -100);
         line.sizeDelta = new Vector2(-72, 2);
-        line.gameObject.AddComponent<Image>().color = new Color(1, 1, 1, 0.12f);
+        line.gameObject.AddComponent<Image>().color = new Color(1, 1, 1, 0.1f);
 
-        // 왼쪽: 장비 칸·무게·방어 (RefreshInventory에서 채운다)
-        invEquip = NewRect("Equipment", glass);
+        // 왼쪽: 소지 무게·분류·장비 칸 (RefreshInventory에서 채운다)
+        invEquip = NewRect("Left", glass);
         invEquip.anchorMin = new Vector2(0, 0);
         invEquip.anchorMax = new Vector2(0, 1);
         invEquip.pivot = new Vector2(0, 1);
         invEquip.offsetMin = new Vector2(36, 36);
-        invEquip.offsetMax = new Vector2(416, -118);
+        invEquip.offsetMax = new Vector2(36 + InvLeftW, -118);
 
-        var vline = NewRect("VLine", glass);
-        vline.anchorMin = new Vector2(0, 0);
-        vline.anchorMax = new Vector2(0, 1);
-        vline.offsetMin = new Vector2(438, 36);
-        vline.offsetMax = new Vector2(440, -122);
-        vline.gameObject.AddComponent<Image>().color = new Color(1, 1, 1, 0.1f);
-
-        // 가운데: 소지품 카드 격자 (휠로 스크롤)
-        const float gridX = 462;
-        var head = NewText(glass, "아이템", 22, TextAnchor.MiddleLeft, Accent, FontSemiBold);
-        Place(head.rectTransform, new Vector2(0, 1), new Vector2(gridX, -118), new Vector2(200, 34));
-        invCount = NewText(glass, "", 17, TextAnchor.MiddleRight, Dim);
-        Place(invCount.rectTransform, new Vector2(0, 1), new Vector2(gridX + InvGridWidth - 300, -118), new Vector2(300, 34));
+        // 가운데: 분류 이름·개수·무게 + 아이템 칸 격자 (휠로 스크롤) + 핫바 줄
+        const float gridX = 36 + InvLeftW + 28;
+        invHead = NewText(glass, "", 26, TextAnchor.MiddleLeft, Text, FontTitle);
+        Place(invHead.rectTransform, new Vector2(0, 1), new Vector2(gridX, -114), new Vector2(300, 40));
+        invCount = NewText(glass, "", 17, TextAnchor.MiddleRight, PaleDim);
+        Place(invCount.rectTransform, new Vector2(0, 1), new Vector2(gridX + InvGridWidth - 320, -114), new Vector2(320, 40));
 
         var view = NewRect("GridView", glass);
         view.anchorMin = new Vector2(0, 0);
         view.anchorMax = new Vector2(0, 1);
         view.pivot = new Vector2(0, 1);
-        view.offsetMin = new Vector2(gridX, 36 + InvBarHeight);
-        view.offsetMax = new Vector2(gridX + InvGridWidth, -160);
+        view.offsetMin = new Vector2(gridX - 8, 36 + InvBarHeight);
+        view.offsetMax = new Vector2(gridX + InvGridWidth + 8, -160);
         view.gameObject.AddComponent<RectMask2D>();
         view.gameObject.AddComponent<Image>().color = new Color(0, 0, 0, 0.01f); // 휠 스크롤을 받는 영역
         invGrid = NewRect("Content", view);
@@ -181,7 +175,7 @@ public partial class UIManager
         var gl = invGrid.gameObject.AddComponent<GridLayoutGroup>();
         gl.cellSize = new Vector2(InvCellW, InvCellH);
         gl.spacing = new Vector2(InvGap, InvGap);
-        gl.padding = new RectOffset(0, 0, 2, 8);
+        gl.padding = new RectOffset(8, 8, 8, 8); // 고른 칸의 꺾쇠가 칸 바깥으로 나오므로 둘레를 비운다
         gl.constraint = GridLayoutGroup.Constraint.FixedColumnCount;
         gl.constraintCount = InvColumns;
         invGrid.gameObject.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
@@ -191,44 +185,55 @@ public partial class UIManager
         invScroll.horizontal = false;
         invScroll.movementType = ScrollRect.MovementType.Clamped;
         invScroll.scrollSensitivity = 40;
-        invEmpty = NewText(view, "가진 것이 없다.\n<size=17>도시에서 주운 물건이 여기에 들어온다.</size>", 22, TextAnchor.MiddleCenter, Dim);
+        invEmpty = NewText(view, "", 22, TextAnchor.MiddleCenter, Dim);
         invEmpty.lineSpacing = 1.2f;
         Place(invEmpty.rectTransform, new Vector2(0.5f, 1), new Vector2(0, -140), new Vector2(InvGridWidth, 90));
-        BuildInventoryHotbar(glass, gridX);
+        // 핫바 줄은 격자 아래 가운데
+        BuildInventoryHotbar(glass, gridX + (InvGridWidth - (GameState.HotbarSlots * InvBarSlot + (GameState.HotbarSlots - 1) * InvBarGap)) / 2f);
 
-        // 오른쪽: 고른 것의 자세한 정보 (유리 카드 안)
-        var card = Box(glass, "DetailCard", new Color(1, 1, 1, 0.035f), new Color(1, 1, 1, 0.09f));
+        // 오른쪽: 고른 것의 자세한 정보 (조금 밝은 먹 판 위, 테두리 없음)
+        var card = NewRect("DetailCard", glass);
+        var cardImg = card.gameObject.AddComponent<Image>();
+        cardImg.sprite = UIStyle.InkPanel;
+        cardImg.type = Image.Type.Sliced;
+        cardImg.pixelsPerUnitMultiplier = 2f;
+        cardImg.color = new Color(0.085f, 0.082f, 0.085f, 0.9f);
+        cardImg.raycastTarget = false;
         card.anchorMin = Vector2.zero;
         card.anchorMax = Vector2.one;
         card.offsetMin = new Vector2(gridX + InvGridWidth + 24, 36);
         card.offsetMax = new Vector2(-36, -118);
         invDetail = NewRect("Detail", card);
-        Stretch(invDetail, 22, 22);
+        Stretch(invDetail, 24, 22);
 
-        // HUD 알림을 대신 보여 주는 띠: 알림이 떠 있는 동안 제목 옆 안내 문구 자리를 덮는다 ('힌트 :' 머리글 고정, 두 줄까지)
+        // HUD 알림을 대신 보여 주는 띠: 알림이 떠 있는 동안 제목 옆 자리를 덮는다 ('힌트 :' 머리글 고정, 두 줄까지)
         invNoticeBand = MakeNoticeBand(glass, new Vector2(0, 1), new Vector2(176, -27), new Vector2(1000, 48), false);
 
         invRoot.SetActive(false);
     }
 
-    // 고른 것을 그대로 두고 장비 칸·격자·상세를 다시 만든다 (사용·장착·해제·버리기 뒤에 부른다)
+    // 고른 것을 그대로 두고 왼쪽·격자·상세를 다시 만든다 (사용·장착·해제·버리기·분류 바꾸기 뒤에 부른다)
     void RefreshInventory()
     {
         if (!IsInventoryOpen) return;
         var s = GameManager.Instance.State;
-        var items = s.Carried.Sorted();
-        invSignature = InventorySignature(s, items);
+        invSignature = InventorySignature(s, s.Carried.Sorted()); // 창 밖 변화 비교는 전체 목록으로 (TickInventory와 같게)
+        var items = InvVisible(s);
         FixInventorySelection(items);
 
         ClearChildren(invEquip);
         ClearChildren(invGrid);
         ClearChildren(invDetail);
 
-        EquipmentPanel(s);
+        LeftPanel(s);
 
-        int total = 0;
-        foreach (var kv in items) total += kv.Value;
-        invCount.text = items.Count > 0 && !CompactItemCards ? $"{items.Count}종  ·  {total}개" : "";
+        float kg = 0;
+        foreach (var kv in items) kg += s.Carried.UnitWeight(kv.Key) * kv.Value;
+        invHead.text = InvTabName(invTab);
+        invCount.text = items.Count > 0 ? $"{items.Count}종   ·   {kg:0.0} kg" : "";
+        invEmpty.text = s.Carried.Sorted().Count == 0
+            ? "가진 것이 없다.\n<size=17>도시에서 주운 물건이 여기에 들어온다.</size>"
+            : "이 분류에는 가진 것이 없다.";
         invEmpty.gameObject.SetActive(items.Count == 0);
 
         var hb = PlayerHotbar.Instance;
@@ -268,55 +273,112 @@ public partial class UIManager
         return sb.ToString();
     }
 
-    // 고른 줄이 보이도록 격자를 내린다 (창을 열 때)
+    // 고른 칸이 보이도록 격자를 내린다 (창을 열 때)
     void ScrollInventoryTo(int index)
     {
         LayoutRebuilder.ForceRebuildLayoutImmediate(invGrid);
         float viewH = invScroll.viewport.rect.height;
         float maxY = Mathf.Max(0, invGrid.rect.height - viewH);
-        float bottom = 2 + (index / InvColumns) * (InvCellH + InvGap) + InvCellH + 8;
+        float bottom = 8 + (index / InvColumns) * (InvCellH + InvGap) + InvCellH + 8;
         invGrid.anchoredPosition = new Vector2(invGrid.anchoredPosition.x, Mathf.Clamp(bottom - viewH, 0, maxY));
     }
 
-    // ---------- 왼쪽: 장비 칸·무게·방어 ----------
+    // ---------- 분류 ----------
 
-    void EquipmentPanel(GameState s)
+    const int InvTabCount = 8;
+
+    static string InvTabName(int tab)
+    {
+        switch (tab)
+        {
+            case 1: return "식량";
+            case 2: return "의료";
+            case 3: return "무기";
+            case 4: return "도구";
+            case 5: return "장비";
+            case 6: return "재료";
+            case 7: return "트럭 부품";
+            default: return "전체";
+        }
+    }
+
+    // 분류 아이콘 (Resources/HudIcons)
+    static string InvTabIcon(int tab)
+    {
+        switch (tab)
+        {
+            case 1: return "meat";
+            case 2: return "cross";
+            case 3: return "blade";
+            case 4: return "wrench";
+            case 5: return "backpack";
+            case 6: return "cog";
+            case 7: return "wheel";
+            default: return "all";
+        }
+    }
+
+    // 아이템이 들어가는 분류 (1~7)
+    static int InvTabOf(ItemDef def)
+    {
+        if (ItemDatabase.TruckParts.ContainsKey(def.Id)) return 7;
+        if (def.IsWeapon || def.IsMod) return 3;
+        if (def.Slot != EquipSlot.None || def.Id == ItemDatabase.WinterCoatId) return 5;
+        switch (def.Category)
+        {
+            case ItemCategory.Food: return 1;
+            case ItemCategory.Health: return 2;
+            case ItemCategory.Equipment: return 4;
+            default: return 6;
+        }
+    }
+
+    // 지금 분류에 보이는 소지품 (정렬은 Carried.Sorted 그대로)
+    List<KeyValuePair<string, int>> InvVisible(GameState s)
+    {
+        var all = s.Carried.Sorted();
+        if (invTab == 0) return all;
+        var list = new List<KeyValuePair<string, int>>();
+        foreach (var kv in all)
+            if (InvTabOf(ItemDatabase.Get(kv.Key)) == invTab) list.Add(kv);
+        return list;
+    }
+
+    void SelectInvTab(int tab)
+    {
+        invTab = tab;
+        invSlot = EquipSlot.None;
+        invItem = null;
+        invIndex = 0;
+        invClickKey = null;
+        RefreshInventory();
+        invScroll.velocity = Vector2.zero;
+        invGrid.anchoredPosition = Vector2.zero;
+    }
+
+    // ---------- 왼쪽: 소지 무게·분류·장비 칸 ----------
+
+    void LeftPanel(GameState s)
     {
         var p = invEquip;
         var b = GameBalance.Data;
 
-        var head = NewText(p, "장비", 22, TextAnchor.MiddleLeft, Accent, FontSemiBold);
-        Place(head.rectTransform, new Vector2(0, 1), Vector2.zero, new Vector2(120, 34));
-        if (!CompactItemCards)
-        {
-            var note = NewText(p, "장비는 무게 0 kg", 16, TextAnchor.MiddleRight, Dim);
-            Place(note.rectTransform, new Vector2(1, 1), Vector2.zero, new Vector2(240, 34));
-        }
-
-        EquipCard(p, s, EquipSlot.Backpack, -44);
-        EquipCard(p, s, EquipSlot.Armor, -206);
-        InvLine(p, -376);
-
-        // 소지 무게: 2.4 / 10.0 kg + 막대
+        // 소지 무게: 무게 아이콘 + '0.9 / 5.0 kg' + 가는 막대 (90% 넘으면 장미색). 80%부터 걸음이 느려진다
         float w = s.Carried.Weight, cap = s.CarryCapacity;
         float ratio = cap > 0 ? Mathf.Clamp01(w / cap) : 1f;
         bool heavy = ratio >= 0.9f;
-        // 80%부터 걸음이 느려진다: 무게 옆에 지금 이동 속도를 적는다
-        float loadSpeed = PlayerController.LoadSpeedFor(w, cap);
-        var wl = NewText(p, loadSpeed < 0.999f ? $"소지 무게  <size=16><color=#{ColorUtility.ToHtmlStringRGB(Danger)}>이동 속도 {loadSpeed * 100:0}%</color></size>" : "소지 무게", 20, TextAnchor.MiddleLeft, Accent, FontSemiBold);
-        Place(wl.rectTransform, new Vector2(0, 1), new Vector2(0, -392), new Vector2(240, 34));
-        var wv = NewText(p, $"{w:0.0} / {cap:0.0} kg", 24, TextAnchor.MiddleRight, heavy ? Danger : Text, FontBold);
-        Place(wv.rectTransform, new Vector2(1, 1), new Vector2(0, -392), new Vector2(220, 34));
+        var wi = NewRect("WeightIcon", p).gameObject.AddComponent<Image>();
+        Place(wi.rectTransform, new Vector2(0, 1), new Vector2(0, -6), new Vector2(22, 22));
+        wi.sprite = HudIcons.Get("weight");
+        wi.color = heavy ? RosePoint : HudIcons.Tint;
+        wi.raycastTarget = false;
+        var wl = NewText(p, "소지 무게", 17, TextAnchor.MiddleLeft, PaleDim, FontSemiBold);
+        Place(wl.rectTransform, new Vector2(0, 1), new Vector2(30, -2), new Vector2(170, 30));
+        var wv = NewText(p, $"{w:0.0} / {cap:0.0} kg", 24, TextAnchor.MiddleLeft, heavy ? RosePoint : Text, FontBold);
+        Place(wv.rectTransform, new Vector2(0, 1), new Vector2(0, -32), new Vector2(InvLeftW, 34));
         var bar = NewRect("WeightBar", p);
-        bar.anchorMin = new Vector2(0, 1);
-        bar.anchorMax = new Vector2(1, 1);
-        bar.pivot = new Vector2(0.5f, 1);
-        bar.anchoredPosition = new Vector2(0, -432);
-        bar.sizeDelta = new Vector2(0, 12);
+        Place(bar, new Vector2(0, 1), new Vector2(0, -72), new Vector2(InvLeftW, 6));
         var bg = bar.gameObject.AddComponent<Image>();
-        bg.sprite = UIStyle.Fill;
-        bg.type = Image.Type.Sliced;
-        bg.pixelsPerUnitMultiplier = 3;
         bg.color = new Color(1, 1, 1, 0.08f);
         bg.raycastTarget = false;
         if (ratio > 0)
@@ -326,169 +388,221 @@ public partial class UIManager
             fill.anchorMax = new Vector2(ratio, 1);
             fill.offsetMin = fill.offsetMax = Vector2.zero;
             var img = fill.gameObject.AddComponent<Image>();
-            img.sprite = UIStyle.Fill;
-            img.type = Image.Type.Sliced;
-            img.pixelsPerUnitMultiplier = 3;
-            img.color = heavy ? Danger : new Color(Accent.r, Accent.g, Accent.b, 0.85f);
+            img.color = heavy ? RosePoint : new Color(HudIcons.Tint.r, HudIcons.Tint.g, HudIcons.Tint.b, 0.8f);
             img.raycastTarget = false;
         }
-        string capText = s.EquippedBackpack != null
-            ? $"기본 {b.carryCapacity:0.#} kg + {ItemDatabase.Name(s.EquippedBackpack)} {ItemDatabase.Get(s.EquippedBackpack).CarryBonus:0.#} kg"
-            : $"기본 {b.carryCapacity:0.#} kg  ·  가방을 메면 {InvBonusRange(EquipSlot.Backpack)} kg";
-        if (!CompactItemCards)
+        float loadSpeed = PlayerController.LoadSpeedFor(w, cap);
+        if (loadSpeed < 0.999f)
         {
-            var wsub = NewText(p, capText, 16, TextAnchor.MiddleLeft, Dim);
-            Place(wsub.rectTransform, new Vector2(0, 1), new Vector2(0, -450), new Vector2(380, 26));
+            var slow = NewText(p, $"무거워서 이동 속도 {loadSpeed * 100:0}%", 15, TextAnchor.MiddleLeft, RosePoint, FontSemiBold);
+            Place(slow.rectTransform, new Vector2(0, 1), new Vector2(0, -82), new Vector2(InvLeftW, 22));
         }
 
-        // 최대 체력: 방어구를 입으면 늘어난다
+        // 분류 목록: 아이콘 + 이름 + 가진 종류 수. 고른 분류는 밝은 붓 자국 + 장미색 번짐
+        var counts = new int[InvTabCount];
+        foreach (var kv in s.Carried.Sorted())
+        {
+            counts[0]++;
+            counts[InvTabOf(ItemDatabase.Get(kv.Key))]++;
+        }
+        for (int t = 0; t < InvTabCount; t++) InvCategoryRow(p, t, -114 - t * 44, counts[t]);
+
+        // 아래: 장비 칸 두 개 (가방·방어구) + 최대 체력
         bool armor = s.HasArmor;
         int bonus = armor ? ItemDatabase.Get(s.EquippedArmor).HealthBonus : 0;
-        float healthY = CompactItemCards ? -470 : -494;
-        var al = NewText(p, "최대 체력", 20, TextAnchor.MiddleLeft, Accent, FontSemiBold);
-        Place(al.rectTransform, new Vector2(0, 1), new Vector2(0, healthY), new Vector2(160, 34));
-        var av = NewText(p, armor ? $"{s.MaxHealth:0}  (+{bonus})" : $"{s.MaxHealth:0}", 22, TextAnchor.MiddleRight, armor ? AddedColor : Dim, FontSemiBold);
-        Place(av.rectTransform, new Vector2(1, 1), new Vector2(0, healthY), new Vector2(240, 34));
-        if (CompactItemCards) return;
-        var asub = NewText(p, armor ? $"기본 {b.playerMaxHealth:0} + {ItemDatabase.Name(s.EquippedArmor)} {bonus}" : $"방어구를 입으면 최대 체력 {InvBonusRange(EquipSlot.Armor)}", 16, TextAnchor.MiddleLeft, Dim);
-        Place(asub.rectTransform, new Vector2(0, 1), new Vector2(0, -530), new Vector2(380, 26));
-
-        // 아래: 조작 안내
-        var hint = NewText(p, $"아이템을 두 번 누르면 바로 사용·장착한다\n{KeyBindings.Label(GameAction.Inventory)}·Esc로 닫는다   ·   휠로 목록을 넘긴다", 16, TextAnchor.LowerLeft, new Color(Dim.r, Dim.g, Dim.b, 0.8f));
-        hint.lineSpacing = 1.2f;
-        Place(hint.rectTransform, new Vector2(0, 0), Vector2.zero, new Vector2(380, 52));
+        var eh = NewText(p, "장비", 17, TextAnchor.MiddleLeft, PaleDim, FontSemiBold);
+        Place(eh.rectTransform, new Vector2(0, 0), new Vector2(0, 168), new Vector2(60, 26));
+        var hp = NewText(p, armor ? $"최대 체력 {s.MaxHealth:0} (+{bonus})" : $"최대 체력 {s.MaxHealth:0}", 15, TextAnchor.MiddleRight, armor ? AddedColor : PaleDim, FontSemiBold);
+        Place(hp.rectTransform, new Vector2(0, 0), new Vector2(56, 168), new Vector2(InvLeftW - 56, 26));
+        SmallEquipCard(p, s, EquipSlot.Backpack, 0);
+        SmallEquipCard(p, s, EquipSlot.Armor, InvLeftW - 92);
     }
 
-    // 장비 칸 카드: 큰 아이템 칸 + 칸 이름·장비 이름(등급 색)·효과. 비어 있으면 흐린 윤곽만 보인다
-    void EquipCard(RectTransform parent, GameState s, EquipSlot slot, float y)
+    // 분류 한 줄 (누르면 그 분류로)
+    void InvCategoryRow(RectTransform p, int tab, float y, int count)
+    {
+        bool sel = invTab == tab;
+        var rt = NewRect("Cat" + tab, p);
+        Place(rt, new Vector2(0, 1), new Vector2(0, y), new Vector2(InvLeftW, 40));
+        ClickArea(rt);
+        BrushLayer(rt, "Frame", new Vector4(4, 2, 8, 2), sel ? WithA(RoseInk, 0.85f) : Color.clear, new Vector2(4, -3));
+        var brush = BrushLayer(rt, "Brush", new Vector4(4, 2, 8, 2), Color.white);
+        var b = rt.gameObject.AddComponent<Button>();
+        b.targetGraphic = brush;
+        var colors = b.colors;
+        colors.normalColor = colors.selectedColor = sel ? BrushLight : new Color(0, 0, 0, 0);
+        colors.highlightedColor = sel ? BrushLight : new Color(0.2f, 0.19f, 0.18f, 0.8f);
+        colors.pressedColor = new Color(0.7f, 0.67f, 0.6f, 1f);
+        colors.fadeDuration = 0.08f;
+        b.colors = colors;
+        b.navigation = new Navigation { mode = Navigation.Mode.None };
+        b.onClick.AddListener(() => SelectInvTab(tab));
+        UIPress.Attach(b, 1.02f);
+        BrushPressFlash(b);
+
+        bool any = count > 0;
+        var ic = NewRect("Icon", rt).gameObject.AddComponent<Image>();
+        Place(ic.rectTransform, new Vector2(0, 0.5f), new Vector2(10, 0), new Vector2(24, 24));
+        ic.sprite = HudIcons.Get(InvTabIcon(tab));
+        ic.color = sel ? LabelOnLight : WithA(HudIcons.Tint, any ? 1f : 0.4f);
+        ic.raycastTarget = false;
+        var t = NewText(rt, InvTabName(tab), 20, TextAnchor.MiddleLeft, sel ? LabelOnLight : any ? Text : WithA(Dim, 0.55f), FontTitle);
+        Place(t.rectTransform, new Vector2(0, 0.5f), new Vector2(44, 0), new Vector2(120, 40));
+        var n = NewText(rt, any ? count.ToString() : "", 15, TextAnchor.MiddleRight, sel ? NoteOnLight : PaleDim, FontMono);
+        Place(n.rectTransform, new Vector2(1, 0.5f), new Vector2(-8, 0), new Vector2(40, 40));
+    }
+
+    // 작은 장비 칸 (가방·방어구): 그림 + 아래 이름. 비어 있으면 흐린 그림. 누르면 오른쪽에 자세히, 두 번 누르면 해제·장착
+    void SmallEquipCard(RectTransform parent, GameState s, EquipSlot slot, float x)
     {
         string id = s.Equipped(slot);
         bool has = id != null;
-        var def = ItemDatabase.Get(id);
-        var rc = ItemRarityInfo.Color(def.Rarity);
-
-        var rt = SelectCard(parent, slot + "Card", invSlot == slot, has ? new Color(rc.r, rc.g, rc.b, 0.3f) : new Color(1, 1, 1, 0.08f), () => ClickEquipSlot(slot));
-        Place(rt, new Vector2(0, 1), new Vector2(0, y), new Vector2(380, 150));
-
-        var v = NewItemSlot(rt, "Slot", 14);
-        Place(v.Rect, new Vector2(0, 0.5f), new Vector2(13, 0), new Vector2(124, 124));
-        SetItemSlot(v, id);
-        if (!has) EmptyEquipSlot(v, slot, 16, 30);
-
-        if (CompactItemCards)
-        {
-            // 그림과 이름만 (칸 이름은 빈 칸 그림 안에 보인다. 효과·장착 안내는 오른쪽 상세 칸에)
-            var shortName = NewText(rt, has ? def.Name : "비어 있음", 26, TextAnchor.MiddleLeft, has ? rc : new Color(Dim.r, Dim.g, Dim.b, 0.75f), has ? FontBold : FontSemiBold);
-            Place(shortName.rectTransform, new Vector2(0, 0.5f), new Vector2(154, 0), new Vector2(214, 40));
-            return;
-        }
-        var label = NewText(rt, InvSlotName(slot) + " 칸", 16, TextAnchor.MiddleLeft, Dim);
-        Place(label.rectTransform, new Vector2(0, 1), new Vector2(154, -14), new Vector2(150, 22));
-        if (has)
-        {
-            var tag = NewText(rt, ItemRarityInfo.Name(def.Rarity), 16, TextAnchor.MiddleRight, rc, FontSemiBold); // 등급 라벨은 모두 16 SemiBold
-            Place(tag.rectTransform, new Vector2(1, 1), new Vector2(-14, -14), new Vector2(90, 22));
-        }
-        var name = NewText(rt, has ? def.Name : "비어 있음", 26, TextAnchor.MiddleLeft, has ? rc : new Color(Dim.r, Dim.g, Dim.b, 0.75f), has ? FontBold : FontSemiBold);
-        Place(name.rectTransform, new Vector2(0, 1), new Vector2(154, -38), new Vector2(214, 36));
-
-        string effect = (has ? "" : slot == EquipSlot.Backpack ? "메면 " : "입으면 ") + InvEquipEffect(slot, id);
-        var eff = NewText(rt, effect, 17, TextAnchor.MiddleLeft, has ? AddedColor : Dim, has ? FontSemiBold : null);
-        Place(eff.rectTransform, new Vector2(0, 1), new Vector2(154, -78), new Vector2(214, 24));
-
-        // 아래 한 줄: 할 수 있는 일
-        string spare = FirstCarriedFor(s, slot);
-        string tip;
-        Color tipColor = Dim;
-        if (has) tip = "두 번 누르면 해제";
-        else if (spare != null) { tip = $"소지품에 {ItemDatabase.Name(spare)} 있음 · 두 번 누르면 장착"; tipColor = Accent; }
-        else tip = InvObtainHint(slot);
-        var t = NewText(rt, tip, 16, TextAnchor.UpperLeft, tipColor);
-        Place(t.rectTransform, new Vector2(0, 1), new Vector2(154, -106), new Vector2(214, 40));
+        var rt = InvCard(parent, slot + "Card", invSlot == slot, () => ClickEquipSlot(slot));
+        Place(rt, new Vector2(0, 0), new Vector2(x, 66), new Vector2(92, 92));
+        var pic = NewRect("Icon", rt).gameObject.AddComponent<Image>();
+        Stretch(pic.rectTransform, 10, 10);
+        pic.sprite = ItemIcons.Get(has ? id : InvSlotIcon(slot));
+        pic.preserveAspect = true;
+        pic.color = has ? Color.white : new Color(1, 1, 1, 0.13f);
+        pic.raycastTarget = false;
+        var name = NewText(parent, has ? ItemDatabase.Name(id) : InvSlotName(slot) + " · 비어 있음", 14, TextAnchor.UpperCenter, has ? Text : WithA(Dim, 0.75f), FontSemiBold);
+        name.resizeTextForBestFit = true;
+        name.resizeTextMinSize = 11;
+        name.resizeTextMaxSize = 14;
+        Place(name.rectTransform, new Vector2(0, 0), new Vector2(x - 6, 30), new Vector2(104, 34));
     }
 
-    // 빈 장비 칸: 흐린 윤곽선 + 흐린 장비 그림 + 칸 이름
-    void EmptyEquipSlot(ItemSlotView v, EquipSlot slot, int labelSize, float pad)
-    {
-        var outline = NewRect("Outline", v.Rect).gameObject.AddComponent<Image>();
-        Stretch(outline.rectTransform, 6, 6);
-        outline.sprite = UIStyle.Frame;
-        outline.type = Image.Type.Sliced;
-        outline.color = new Color(1, 1, 1, 0.14f);
-        outline.raycastTarget = false;
+    // ---------- 가운데: 아이템 칸 ----------
 
-        string icon = InvSlotIcon(slot);
-        if (icon != null)
-        {
-            var ghost = NewRect("Ghost", v.Rect).gameObject.AddComponent<Image>();
-            ghost.rectTransform.anchorMin = Vector2.zero;
-            ghost.rectTransform.anchorMax = Vector2.one;
-            ghost.rectTransform.offsetMin = new Vector2(pad, pad + labelSize * 0.6f);
-            ghost.rectTransform.offsetMax = new Vector2(-pad, -pad + labelSize * 0.6f);
-            ghost.sprite = ItemIcons.Get(icon);
-            ghost.preserveAspect = true;
-            ghost.color = new Color(1, 1, 1, 0.13f);
-            ghost.raycastTarget = false;
-        }
-
-        var label = NewText(v.Rect, InvSlotName(slot), labelSize, TextAnchor.LowerCenter, new Color(1, 1, 1, 0.34f), FontSemiBold);
-        Stretch(label.rectTransform, 4, 8);
-    }
-
-    // ---------- 가운데: 소지품 카드 ----------
-
-    // 아이템 카드: 등급 테두리 아이콘 + 개수 + 핫바 번호 + 이름(등급 색) + 무게
+    // 아이템 칸 (롱 다크 예시처럼): 그림, 왼쪽 위 개수, 오른쪽 위 등급 점·핫바 번호, 이름(등급 색), 아래 무게 아이콘 + 무게
     void ItemCard(string id, int count, int index, bool selected, bool held)
     {
+        var s = GameManager.Instance.State;
         var def = ItemDatabase.Get(id);
         var rc = ItemRarityInfo.Color(def.Rarity);
         int k = index;
-        var rt = SelectCard(invGrid, "Item", selected, new Color(rc.r, rc.g, rc.b, 0.22f), () => ClickInventoryItem(id, k));
+        var rt = InvCard(invGrid, "Item", selected, () => ClickInventoryItem(id, k));
         // 끌어서 핫바 칸에 놓을 수 있다
         var drag = rt.gameObject.AddComponent<InvDragSource>();
         drag.Id = id;
         drag.UI = this;
 
-        var slot = NewItemSlot(rt, "Slot", 8);
-        Place(slot.Rect, new Vector2(0.5f, 1), new Vector2(0, -10), new Vector2(94, 94));
-        SetItemSlot(slot, id);
-        if (count > 1) InvBadge(slot.Rect, "x" + count, 17, TextAnchor.LowerRight, Text);
-        // 핫바 칸에 놓인 아이템은 그 칸 번호를 단다 (손에 든 것은 금색). 간단히 보기에서는 아래 핫바 줄과 상세 칸에서 본다
-        int bar = GameManager.Instance.State.HotbarIndex(id);
-        if (bar >= 0 && !CompactItemCards)
-            InvBadge(slot.Rect, (bar + 1).ToString(), 14, TextAnchor.UpperLeft, held ? Accent : new Color(1, 1, 1, 0.5f));
+        var pic = NewRect("Icon", rt).gameObject.AddComponent<Image>();
+        Place(pic.rectTransform, new Vector2(0.5f, 1), new Vector2(0, -10), new Vector2(84, 84));
+        pic.sprite = ItemIcons.Get(id);
+        pic.preserveAspect = true;
+        pic.raycastTarget = false;
 
-        var name = NewText(rt, def.Name, 18, TextAnchor.MiddleCenter, rc, FontSemiBold);
-        // 긴 이름(부싯돌과 라이터 등)은 한 줄에 들어가게 글자를 줄인다 (넘침을 허용하면 두 줄로 그림 위까지 올라온다)
+        if (count > 1) InvBadge(rt, "x" + count, 16, TextAnchor.UpperLeft, Pale);
+        // 등급 점 (일반은 흐리게)
+        var dot = NewRect("Rarity", rt).gameObject.AddComponent<Image>();
+        Place(dot.rectTransform, new Vector2(1, 1), new Vector2(-8, -8), new Vector2(8, 8));
+        dot.sprite = UIStyle.Dot;
+        dot.color = def.Rarity == ItemRarity.Common ? new Color(1, 1, 1, 0.2f) : WithA(rc, 0.95f);
+        dot.raycastTarget = false;
+        // 핫바에 놓인 아이템은 그 칸 번호 (손에 든 것은 밝게)
+        int bar = s.HotbarIndex(id);
+        if (bar >= 0)
+        {
+            var hb = NewText(rt, (bar + 1).ToString(), 14, TextAnchor.MiddleRight, held ? BracketColor : PaleDim, FontMono);
+            Place(hb.rectTransform, new Vector2(1, 1), new Vector2(-20, -2), new Vector2(30, 20));
+        }
+
+        var name = NewText(rt, def.Name, 14, TextAnchor.MiddleCenter, rc, FontSemiBold);
+        // 긴 이름(부싯돌과 라이터 등)은 한 줄에 들어가게 글자를 줄인다
         name.verticalOverflow = VerticalWrapMode.Truncate;
         name.resizeTextForBestFit = true;
-        name.resizeTextMinSize = 14;
-        name.resizeTextMaxSize = 18;
-        Place(name.rectTransform, new Vector2(0.5f, 1), new Vector2(0, -108), new Vector2(InvCellW - 8, 24));
-        if (CompactItemCards) return;
-        var kg = NewText(rt, $"{GameManager.Instance.State.Carried.UnitWeight(id) * count:0.0} kg", 14, TextAnchor.MiddleCenter, Dim);
-        Place(kg.rectTransform, new Vector2(0.5f, 1), new Vector2(0, -132), new Vector2(InvCellW - 8, 18));
+        name.resizeTextMinSize = 11;
+        name.resizeTextMaxSize = 14;
+        Place(name.rectTransform, new Vector2(0.5f, 1), new Vector2(0, -98), new Vector2(InvCellW - 8, 20));
+
+        var wIcon = NewRect("WeightIcon", rt).gameObject.AddComponent<Image>();
+        Place(wIcon.rectTransform, new Vector2(0.5f, 0), new Vector2(-30, 9), new Vector2(13, 13));
+        wIcon.sprite = HudIcons.Get("weight");
+        wIcon.color = WithA(HudIcons.Tint, 0.75f);
+        wIcon.raycastTarget = false;
+        var kg = NewText(rt, $"{s.Carried.UnitWeight(id) * count:0.00} kg", 14, TextAnchor.MiddleLeft, PaleDim, FontSemiBold);
+        Place(kg.rectTransform, new Vector2(0.5f, 0), new Vector2(12, 5), new Vector2(68, 22));
     }
 
     // ---------- 오른쪽: 상세 ----------
 
-    // 소지품 아이템 상세: 큰 칸, 이름·등급·분류·무게, 설명, 보유·쓰는 법·핫바, 사용/장착 + 버리기
+    // 상세 위의 큰 그림 (256px로 따로 찍은 그림). 개수는 왼쪽 위
+    void DetailPicture(string id, int count, bool ghost = false)
+    {
+        var glow = NewRect("Glow", invDetail).gameObject.AddComponent<Image>();
+        Place(glow.rectTransform, new Vector2(0.5f, 1), new Vector2(0, 30), new Vector2(260, 230));
+        glow.sprite = UIStyle.Glow;
+        glow.color = new Color(1, 1, 1, 0.05f);
+        glow.raycastTarget = false;
+        var pic = NewRect("Picture", invDetail).gameObject.AddComponent<Image>();
+        Place(pic.rectTransform, new Vector2(0.5f, 1), Vector2.zero, new Vector2(170, 170));
+        pic.sprite = ItemIcons.GetLarge(id);
+        pic.preserveAspect = true;
+        pic.color = ghost ? new Color(1, 1, 1, 0.14f) : Color.white;
+        pic.raycastTarget = false;
+        if (count > 1)
+        {
+            var c = NewText(invDetail, "x" + count, 22, TextAnchor.UpperLeft, Pale, FontSemiBold);
+            Place(c.rectTransform, new Vector2(0, 1), new Vector2(0, -4), new Vector2(120, 30));
+        }
+    }
+
+    // 개수·무게 줄 (롱 다크 예시의 상태·무게 띠 자리): 'x2   (무게 아이콘) 1.00 kg'. extra가 있으면 뒤에 (손전등 배터리)
+    void DetailStats(int count, float kg, string extra)
+    {
+        var band = NewRect("Stats", invDetail);
+        Place(band, new Vector2(0.5f, 1), new Vector2(0, -346), new Vector2(InvDetailW, 40));
+        var bimg = band.gameObject.AddComponent<Image>();
+        bimg.color = new Color(1, 1, 1, 0.05f);
+        bimg.raycastTarget = false;
+        var hl = band.gameObject.AddComponent<HorizontalLayoutGroup>();
+        hl.spacing = 10;
+        hl.childAlignment = TextAnchor.MiddleCenter;
+        hl.childControlWidth = hl.childControlHeight = true;
+        hl.childForceExpandWidth = hl.childForceExpandHeight = false;
+        StatText(band, "x" + count);
+        StatGap(band, 28);
+        var wi = NewRect("WeightIcon", band).gameObject.AddComponent<Image>();
+        wi.sprite = HudIcons.Get("weight");
+        wi.color = HudIcons.Tint;
+        wi.raycastTarget = false;
+        var le = wi.gameObject.AddComponent<LayoutElement>();
+        le.minWidth = le.preferredWidth = 17;
+        le.minHeight = le.preferredHeight = 17;
+        StatText(band, $"{kg:0.00} kg");
+        if (extra != null)
+        {
+            StatGap(band, 28);
+            StatText(band, extra);
+        }
+    }
+
+    static void StatText(RectTransform band, string text)
+    {
+        var t = NewText(band, text, 19, TextAnchor.MiddleCenter, Text, FontSemiBold);
+        t.horizontalOverflow = HorizontalWrapMode.Overflow;
+    }
+
+    static void StatGap(RectTransform band, float width)
+    {
+        var g = NewRect("Gap", band);
+        var le = g.gameObject.AddComponent<LayoutElement>();
+        le.minWidth = le.preferredWidth = width;
+    }
+
+    // 소지품 아이템 상세: 큰 그림, 이름·등급·분류·무게, 설명, 개수·무게 줄, 쓰는 법·핫바, 사용/장착 + 버리기
     void ItemDetail(GameState s, string id, int count, int index, bool held)
     {
-        var d = invDetail;
         var def = ItemDatabase.Get(id);
         var rc = ItemRarityInfo.Color(def.Rarity);
 
-        var big = NewItemSlot(d, "Big", 20);
-        Place(big.Rect, new Vector2(0.5f, 1), Vector2.zero, new Vector2(150, 150));
-        SetItemSlot(big, id);
-        if (count > 1) InvBadge(big.Rect, "x" + count, 26, TextAnchor.LowerRight, Text);
-
-        DetailHeader(def.Name, rc, def.Rarity, $"{CategoryName(def.Category)}   ·   개당 {def.Weight:0.0} kg");
+        DetailPicture(id, count);
+        DetailHeader(def.Name, rc, def.Rarity, $"{InvTabName(InvTabOf(def))}   ·   개당 {def.Weight:0.0} kg");
         DetailDescription(def.Description);
+        DetailStats(count, s.Carried.UnitWeight(def.Id) * count, id == "flashlight" ? $"배터리 {s.FlashlightCharge:0}%" : null);
 
-        float y = -356;
-        DetailRow(ref y, "보유", $"{count}개   ·   {GameManager.Instance.State.Carried.UnitWeight(def.Id) * count:0.0} kg");
+        float y = -396;
         DetailRow(ref y, "쓰는 법", PlayerHotbar.ActionHint(id));
         int bar = s.HotbarIndex(id);
         // 넣고 빼는 법은 Tip 스위치가 켜져 있을 때만 덧붙인다
@@ -502,11 +616,11 @@ public partial class UIManager
 
         // 위: 사용 / 장착 (장비 칸에 다른 것이 있으면 바꿔 낀다)
         if (def.IsConsumable)
-            DetailButton("사용", () => UseInventoryItem(id), true, true, new Vector2(0, 0), new Vector2(0, 62), new Vector2(360, 60));
+            DetailButton("사용", () => UseInventoryItem(id), true, true, new Vector2(0, 0), new Vector2(0, 62), new Vector2(InvDetailW, 58));
         else if (def.Slot != EquipSlot.None)
         {
             string old = s.Equipped(def.Slot);
-            DetailButton(old != null ? "바꿔 장착" : "장착", () => EquipInventoryItem(id), true, true, new Vector2(0, 0), new Vector2(0, 62), new Vector2(360, 60));
+            DetailButton(old != null ? "바꿔 장착" : "장착", () => EquipInventoryItem(id), true, true, new Vector2(0, 0), new Vector2(0, 62), new Vector2(InvDetailW, 58));
             if (old != null) DetailNote($"지금 {InvSlotName(def.Slot)} 칸의 {ColoredName(old)}{InvEun(ItemDatabase.Name(old))} 소지품으로 돌아온다", Dim);
         }
 
@@ -514,10 +628,127 @@ public partial class UIManager
         bool canDrop = PlayerHotbar.Instance != null;
         if (count > 1)
         {
-            DetailButton("버리기", () => DropInventoryItem(id, 1), canDrop, false, new Vector2(0, 0), Vector2.zero, new Vector2(174, 52));
-            DetailButton($"모두 버리기 ({count})", () => DropInventoryItem(id, count), canDrop, false, new Vector2(1, 0), Vector2.zero, new Vector2(174, 52));
+            DetailButton("버리기", () => DropInventoryItem(id, 1), canDrop, false, new Vector2(0, 0), Vector2.zero, new Vector2((InvDetailW - 10) / 2f, 50));
+            DetailButton($"모두 버리기 ({count})", () => DropInventoryItem(id, count), canDrop, false, new Vector2(1, 0), Vector2.zero, new Vector2((InvDetailW - 10) / 2f, 50));
         }
-        else DetailButton("버리기", () => DropInventoryItem(id, 1), canDrop, false, new Vector2(0, 0), Vector2.zero, new Vector2(360, 52));
+        else DetailButton("버리기", () => DropInventoryItem(id, 1), canDrop, false, new Vector2(0, 0), Vector2.zero, new Vector2(InvDetailW, 50));
+    }
+
+    // 장비 칸 상세: 장착한 것(효과·해제·벗어서 버리기) 또는 빈 칸(얻는 법·소지품의 장비 장착)
+    void EquipDetail(GameState s, EquipSlot slot)
+    {
+        var b = GameBalance.Data;
+        string id = s.Equipped(slot);
+
+        if (id == null)
+        {
+            DetailPicture(InvSlotIcon(slot), 1, true);
+            DetailHeader(InvSlotName(slot) + " 칸", Text, null, "비어 있음");
+            DetailDescription(slot == EquipSlot.Backpack
+                ? $"가방을 메면 들 수 있는 무게가 늘어난다 ({InvSlotItems(slot)}). 멘 가방은 무게에 들지 않는다."
+                : $"방어구를 입으면 최대 체력이 늘어난다 ({InvSlotItems(slot)}). 입은 방어구는 무게에 들지 않는다.");
+            float ey = -352;
+            DetailRow(ref ey, "얻는 법", InvObtainHint(slot));
+            string spare = FirstCarriedFor(s, slot);
+            if (spare != null)
+                DetailButton($"{ItemDatabase.Name(spare)} 장착", () => EquipInventoryItem(spare), true, true, new Vector2(0, 0), new Vector2(0, 62), new Vector2(InvDetailW, 58));
+            else
+                DetailNote($"소지품에 {(slot == EquipSlot.Backpack ? "멜" : "입을")} 장비가 없다", Dim, 80);
+            return;
+        }
+
+        var def = ItemDatabase.Get(id);
+        var rc = ItemRarityInfo.Color(def.Rarity);
+        DetailPicture(id, 1);
+        DetailHeader(def.Name, rc, def.Rarity, $"{InvTabName(InvTabOf(def))}   ·   {InvSlotName(slot)} 칸");
+        DetailDescription(def.Description);
+
+        float y = -352;
+        DetailRow(ref y, "상태", slot == EquipSlot.Backpack ? "메고 있다 (무게 0 kg)" : "입고 있다 (무게 0 kg)", AddedColor);
+        DetailRow(ref y, "효과", InvEquipEffect(slot, id), AddedColor);
+
+        // 가방은 빼도 소지품을 감당할 수 있을 때만 뺀다
+        string reason = PlayerHotbar.UnequipBlockReason(slot);
+        bool can = reason == null;
+        if (!can)
+        {
+            DetailRow(ref y, "해제", $"소지품을 {b.carryCapacity:0.#} kg 이하로 (지금 {s.Carried.Weight:0.0} kg)", Danger);
+            DetailNote(reason, Danger);
+        }
+        DetailButton("해제", () => UnequipInventorySlot(slot), can, true, new Vector2(0, 0), new Vector2(0, 62), new Vector2(InvDetailW, 58));
+        DetailButton("벗어서 버리기", () => DropEquipped(slot), can && PlayerHotbar.Instance != null, false, new Vector2(0, 0), Vector2.zero, new Vector2(InvDetailW, 50));
+    }
+
+    // 상세 위쪽: 이름(큰 글씨) + 등급 칩·분류 한 줄 + 구분선 (큰 그림 170 아래)
+    void DetailHeader(string name, Color nameColor, ItemRarity? rarity, string meta)
+    {
+        var d = invDetail;
+        var n = NewText(d, name, 32, TextAnchor.MiddleCenter, nameColor, FontBold);
+        Place(n.rectTransform, new Vector2(0.5f, 1), new Vector2(0, -176), new Vector2(InvDetailW, 42));
+
+        var row = NewRect("Meta", d);
+        Place(row, new Vector2(0.5f, 1), new Vector2(0, -218), new Vector2(InvDetailW, 28));
+        var hl = row.gameObject.AddComponent<HorizontalLayoutGroup>();
+        hl.spacing = 12;
+        hl.childAlignment = TextAnchor.MiddleCenter;
+        hl.childControlWidth = true;
+        hl.childControlHeight = true;
+        hl.childForceExpandWidth = false;
+        hl.childForceExpandHeight = true;
+        if (rarity.HasValue)
+        {
+            // 등급 칩: 테두리 없이 옅은 등급 색 바탕 (UI 개편 4)
+            var rc = ItemRarityInfo.Color(rarity.Value);
+            var chip = NewRect("Rarity", row);
+            var ci = chip.gameObject.AddComponent<Image>();
+            ci.sprite = UIStyle.Fill;
+            ci.type = Image.Type.Sliced;
+            ci.color = new Color(rc.r, rc.g, rc.b, 0.2f);
+            ci.raycastTarget = false;
+            var cle = chip.gameObject.AddComponent<LayoutElement>();
+            cle.minWidth = cle.preferredWidth = 72;
+            var ct = NewText(chip, ItemRarityInfo.Name(rarity.Value), 16, TextAnchor.MiddleCenter, rc, FontSemiBold);
+            Stretch(ct.rectTransform);
+        }
+        NewText(row, meta, 17, TextAnchor.MiddleLeft, Dim);
+
+        InvLine(d, -254);
+    }
+
+    void DetailDescription(string text)
+    {
+        var desc = NewText(invDetail, text, 19, TextAnchor.UpperLeft, Text);
+        desc.lineSpacing = 1.2f;
+        Place(desc.rectTransform, new Vector2(0, 1), new Vector2(0, -266), new Vector2(InvDetailW, 72));
+    }
+
+    // 상세의 한 줄 (이름 / 값)
+    void DetailRow(ref float y, string key, string value, Color? color = null)
+    {
+        var k = NewText(invDetail, key, 17, TextAnchor.MiddleLeft, Dim);
+        Place(k.rectTransform, new Vector2(0, 1), new Vector2(0, y), new Vector2(78, 28));
+        var v = NewText(invDetail, value, 18, TextAnchor.UpperLeft, color ?? Text);
+        Place(v.rectTransform, new Vector2(0, 1), new Vector2(82, y - 4), new Vector2(InvDetailW - 82, 28));
+        // 긴 값(무기의 쓰는 법 등)은 두 줄로 꺾이므로 그 높이만큼 다음 줄을 내린다
+        float h = Mathf.Max(24f, v.preferredHeight);
+        v.rectTransform.sizeDelta = new Vector2(InvDetailW - 82, h);
+        y -= Mathf.Max(30f, h + 8f);
+    }
+
+    // 버튼 바로 위의 안내 한 줄 (예: 해제할 수 없는 이유)
+    void DetailNote(string text, Color color, float bottom = 128)
+    {
+        var t = NewText(invDetail, text, 17, TextAnchor.MiddleCenter, color, FontSemiBold);
+        Place(t.rectTransform, new Vector2(0.5f, 0), new Vector2(0, bottom), new Vector2(InvDetailW, 28));
+    }
+
+    // 상세 아래쪽 버튼. primary면 주요 동작 버튼(밝은 붓 자국 + 장미색)으로 칠한다 (누를 수 없으면 그대로)
+    Button DetailButton(string label, Action onClick, bool interactable, bool primary, Vector2 anchor, Vector2 pos, Vector2 size)
+    {
+        var btn = MakeButton(invDetail, label, onClick, interactable, primary ? 26 : 20);
+        Place((RectTransform)btn.transform, anchor, pos, size);
+        if (primary) AccentButton(btn);
+        return btn;
     }
 
     // 무기 상세의 부착물 칸: '손잡이  천 감개 (간격 -10%)  [빼기]' / '머리  비어 있음'
@@ -565,7 +796,7 @@ public partial class UIManager
             {
                 GameManager.Instance.State.AttachMod(w, mod.Id);
                 RefreshInventory();
-            }, true, true, new Vector2(i == 0 ? 0 : 1, 0), new Vector2(0, 62), new Vector2(n == 1 ? 360 : 176, 60));
+            }, true, true, new Vector2(i == 0 ? 0 : 1, 0), new Vector2(0, 62), new Vector2(n == 1 ? InvDetailW : (InvDetailW - 10) / 2f, 58));
         }
     }
 
@@ -575,119 +806,6 @@ public partial class UIManager
         if (mod.ModDelayCut > 0) return $"공격 간격 -{mod.ModDelayCut * 100:0}%";
         if (mod.ModShots > 0) return $"돌 1개 = +{mod.ModShots}발";
         return "";
-    }
-
-    // 장비 칸 상세: 장착한 것(효과·해제·벗어서 버리기) 또는 빈 칸(얻는 법·소지품의 장비 장착)
-    void EquipDetail(GameState s, EquipSlot slot)
-    {
-        var d = invDetail;
-        var b = GameBalance.Data;
-        string id = s.Equipped(slot);
-
-        var big = NewItemSlot(d, "Big", 20);
-        Place(big.Rect, new Vector2(0.5f, 1), Vector2.zero, new Vector2(150, 150));
-        SetItemSlot(big, id);
-
-        if (id == null)
-        {
-            EmptyEquipSlot(big, slot, 18, 30);
-            DetailHeader(InvSlotName(slot) + " 칸", Text, null, "비어 있음");
-            DetailDescription(slot == EquipSlot.Backpack
-                ? $"가방을 메면 들 수 있는 무게가 늘어난다 ({InvSlotItems(slot)}). 멘 가방은 무게에 들지 않는다."
-                : $"방어구를 입으면 최대 체력이 늘어난다 ({InvSlotItems(slot)}). 입은 방어구는 무게에 들지 않는다.");
-            float ey = -356;
-            DetailRow(ref ey, "얻는 법", InvObtainHint(slot));
-            string spare = FirstCarriedFor(s, slot);
-            if (spare != null)
-                DetailButton($"{ItemDatabase.Name(spare)} 장착", () => EquipInventoryItem(spare), true, true, new Vector2(0, 0), new Vector2(0, 62), new Vector2(360, 60));
-            else
-                DetailNote($"소지품에 {(slot == EquipSlot.Backpack ? "멜" : "입을")} 장비가 없다", Dim, 80);
-            return;
-        }
-
-        var def = ItemDatabase.Get(id);
-        var rc = ItemRarityInfo.Color(def.Rarity);
-        DetailHeader(def.Name, rc, def.Rarity, $"{CategoryName(def.Category)}   ·   {InvSlotName(slot)} 칸");
-        DetailDescription(def.Description);
-
-        float y = -356;
-        DetailRow(ref y, "상태", slot == EquipSlot.Backpack ? "메고 있다" : "입고 있다", AddedColor);
-        DetailRow(ref y, "효과", InvEquipEffect(slot, id), AddedColor);
-
-        // 가방은 빼도 소지품을 감당할 수 있을 때만 뺀다
-        string reason = PlayerHotbar.UnequipBlockReason(slot);
-        bool can = reason == null;
-        if (!can)
-        {
-            DetailRow(ref y, "해제", $"소지품을 {b.carryCapacity:0.#} kg 이하로 (지금 {s.Carried.Weight:0.0} kg)", Danger);
-            DetailNote(reason, Danger);
-        }
-        DetailButton("해제", () => UnequipInventorySlot(slot), can, true, new Vector2(0, 0), new Vector2(0, 62), new Vector2(360, 60));
-        DetailButton("벗어서 버리기", () => DropEquipped(slot), can && PlayerHotbar.Instance != null, false, new Vector2(0, 0), Vector2.zero, new Vector2(360, 52));
-    }
-
-    // 상세 위쪽: 이름(큰 글씨) + 등급 칩·분류 한 줄 + 구분선
-    void DetailHeader(string name, Color nameColor, ItemRarity? rarity, string meta)
-    {
-        var d = invDetail;
-        var n = NewText(d, name, 32, TextAnchor.MiddleCenter, nameColor, FontBold);
-        Place(n.rectTransform, new Vector2(0.5f, 1), new Vector2(0, -160), new Vector2(360, 44));
-
-        var row = NewRect("Meta", d);
-        Place(row, new Vector2(0.5f, 1), new Vector2(0, -210), new Vector2(360, 30));
-        var hl = row.gameObject.AddComponent<HorizontalLayoutGroup>();
-        hl.spacing = 12;
-        hl.childAlignment = TextAnchor.MiddleCenter;
-        hl.childControlWidth = true;
-        hl.childControlHeight = true;
-        hl.childForceExpandWidth = false;
-        hl.childForceExpandHeight = true;
-        if (rarity.HasValue)
-        {
-            var rc = ItemRarityInfo.Color(rarity.Value);
-            var chip = Box(row, "Rarity", new Color(rc.r, rc.g, rc.b, 0.16f), new Color(rc.r, rc.g, rc.b, 0.7f));
-            chip.GetComponent<Image>().raycastTarget = false;
-            var cle = chip.gameObject.AddComponent<LayoutElement>();
-            cle.minWidth = cle.preferredWidth = 72;
-            var ct = NewText(chip, ItemRarityInfo.Name(rarity.Value), 16, TextAnchor.MiddleCenter, rc, FontSemiBold);
-            Stretch(ct.rectTransform);
-        }
-        NewText(row, meta, 17, TextAnchor.MiddleLeft, Dim);
-
-        InvLine(d, -254);
-    }
-
-    void DetailDescription(string text)
-    {
-        var desc = NewText(invDetail, text, 20, TextAnchor.UpperLeft, Text);
-        desc.lineSpacing = 1.2f;
-        Place(desc.rectTransform, new Vector2(0, 1), new Vector2(0, -270), new Vector2(360, 80));
-    }
-
-    // 상세의 한 줄 (이름 / 값)
-    void DetailRow(ref float y, string key, string value, Color? color = null)
-    {
-        var k = NewText(invDetail, key, 17, TextAnchor.MiddleLeft, Dim);
-        Place(k.rectTransform, new Vector2(0, 1), new Vector2(0, y), new Vector2(70, 28));
-        var v = NewText(invDetail, value, 18, TextAnchor.MiddleLeft, color ?? Text);
-        Place(v.rectTransform, new Vector2(0, 1), new Vector2(74, y), new Vector2(286, 28));
-        y -= 30;
-    }
-
-    // 버튼 바로 위의 안내 한 줄 (예: 해제할 수 없는 이유)
-    void DetailNote(string text, Color color, float bottom = 130)
-    {
-        var t = NewText(invDetail, text, 18, TextAnchor.MiddleCenter, color, FontSemiBold);
-        Place(t.rectTransform, new Vector2(0.5f, 0), new Vector2(0, bottom), new Vector2(360, 28));
-    }
-
-    // 상세 아래쪽 버튼. primary면 주요 동작 버튼(금색)으로 칠한다 (누를 수 없으면 그대로)
-    Button DetailButton(string label, Action onClick, bool interactable, bool primary, Vector2 anchor, Vector2 pos, Vector2 size)
-    {
-        var btn = MakeButton(invDetail, label, onClick, interactable, primary ? 26 : 20);
-        Place((RectTransform)btn.transform, anchor, pos, size);
-        if (primary) AccentButton(btn);
-        return btn;
     }
 
     // ---------- 누르기·동작 ----------
@@ -788,22 +906,28 @@ public partial class UIManager
 
     // ---------- 도우미 ----------
 
-    // 누를 수 있는 유리 카드: 고르면 어두운 금색 바탕 + 금색 테두리 (제작대 조합법 카드와 같은 모양)
-    RectTransform SelectCard(Transform parent, string name, bool selected, Color frame, Action onClick)
+    // 아이템·장비 칸 (UI 개편 4): 테두리 없는 어두운 칸, 마우스를 올리면 밝아지고, 고른 칸은 핫바처럼 흰 모서리 꺾쇠로 짚는다
+    // (전에는 금색 테두리 + 어두운 금색 바탕)
+    RectTransform InvCard(Transform parent, string name, bool selected, Action onClick)
     {
-        var rt = Box(parent, name, Color.white, selected ? new Color(Accent.r, Accent.g, Accent.b, 0.8f) : frame);
+        var rt = NewRect(name, parent);
+        var img = rt.gameObject.AddComponent<Image>();
+        img.sprite = UIStyle.Fill;
+        img.type = Image.Type.Sliced;
+        img.color = Color.white;
         var b = rt.gameObject.AddComponent<Button>();
         UIPress.Attach(b, 1.015f);
-        b.targetGraphic = rt.GetComponent<Image>();
+        b.targetGraphic = img;
         var colors = b.colors;
-        colors.normalColor = selected ? new Color(0.36f, 0.27f, 0.1f, 0.7f) : new Color(1, 1, 1, 0.04f);
-        colors.highlightedColor = selected ? colors.normalColor : new Color(1, 1, 1, 0.1f);
-        colors.pressedColor = new Color(Accent.r, Accent.g, Accent.b, 0.3f);
+        colors.normalColor = selected ? new Color(0.17f, 0.163f, 0.157f, 0.96f) : new Color(0.075f, 0.072f, 0.075f, 0.92f);
+        colors.highlightedColor = selected ? colors.normalColor : new Color(0.13f, 0.125f, 0.12f, 0.95f);
+        colors.pressedColor = new Color(0.24f, 0.23f, 0.22f, 1f);
         colors.selectedColor = colors.normalColor;
         colors.fadeDuration = 0.08f;
         b.colors = colors;
         b.navigation = new Navigation { mode = Navigation.Mode.None };
         b.onClick.AddListener(() => onClick());
+        if (selected) CornerBrackets(rt, 4f, 16f, 2f, BracketColor).SetActive(true);
         return rt;
     }
 
