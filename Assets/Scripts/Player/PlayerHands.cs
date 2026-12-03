@@ -57,7 +57,9 @@ public partial class PlayerHands : MonoBehaviour
     float leftSwap = 1f; // 꺼내거나 넣으며 왼손을 화면 아래로 내린 정도 (1 = 화면 밖)
 
     bool hidden; // 연출(3인칭 장면) 동안 손을 감춘다
-    Vector3 sway;
+    Vector3 sway, swayVel; // 시점을 돌릴 때 손이 늦게 따라오는 돌림 (도: x 끄덕, y 좌우, z 갸웃)과 그 빠르기
+    float lastYaw, lastPitch; bool swayInit;
+    float stepLag; // 손이 발 디딤보다 늦는 몫 (걸음 박자 단위)
     float bobPhase, run, pump; // pump: 달리기 팔 젓기 (-1 뒤 ~ 1 앞, 오른팔 기준. 왼팔은 반대)
     GameObject leftModel;      // 왼손 손전등 모델 (손전등이 없으면 감춘다)
     // 연출용 오른손 고정: 손목 자리·손 방향(월드), 섞는 정도, 손가락 모양
@@ -253,16 +255,35 @@ public partial class PlayerHands : MonoBehaviour
         UpdateWall(dt);
 
         // 마우스를 돌리면 손이 살짝 늦게 따라오고, 걸으면 흔들리고, 가만히 있으면 숨쉬듯 오르내린다
-        var targetSway = Vector3.ClampMagnitude(new Vector3(-look.x, -look.y, 0) * 0.0004f, 0.03f);
-        sway = Vector3.Lerp(sway, targetSway, dt * 8);
+        // (2026-12-04 모션 다듬기 2) 시점 흔들림: 전에는 마우스 이동량(프레임 수에 따라 달라진다)으로 손을 옆으로 밀기만 했다.
+        // 이제 카메라가 도는 빠르기(초당 도)를 재서, 손 전체가 카메라를 축으로 조금 늦게 따라 돌고(든 물건이 기울며 끌려온다) 멈추면 살짝 지나쳤다 돌아온다
+        float yawNow = pc.transform.eulerAngles.y, pitchNow = pc.Pitch;
+        if (!swayInit) { lastYaw = yawNow; lastPitch = pitchNow; swayInit = true; }
+        float yawVel = Mathf.DeltaAngle(lastYaw, yawNow) / dt, pitchVel = (pitchNow - lastPitch) / dt;
+        lastYaw = yawNow; lastPitch = pitchNow;
+        if (pc.InputBlocked || dt > 0.1f) yawVel = pitchVel = 0f; // 연출이 시점을 돌릴 때와 긴 멈춤 뒤에는 끌려가지 않는다
+        var targetSway = new Vector3(Mathf.Clamp(-pitchVel * 0.010f, -2.5f, 2.5f), Mathf.Clamp(-yawVel * 0.012f, -3.5f, 3.5f), Mathf.Clamp(yawVel * 0.006f, -2f, 2f));
+        const float swayW = 2f * Mathf.PI * 6f, swayZeta = 0.5f; // 6 Hz, 조금 덜 감쇠: 멈출 때 한 번 지나쳤다 돌아온다
+        swayVel = (swayVel + dt * swayW * swayW * (targetSway - sway)) / (1f + 2f * swayZeta * swayW * dt + swayW * swayW * dt * dt);
+        sway += swayVel * dt;
         // 발소리 박자에 맞춘다: 한 걸음(pc.Stride)마다 손이 한 번 내려앉고, 두 걸음에 팔이 한 번 왕복한다 (전에는 거리 2.6m마다라 달릴 때 발소리보다 느렸다)
-        bobPhase += dt * speed * (Mathf.PI / (pc != null ? pc.Stride : 1.45f));
-        float moveAmount = Mathf.Clamp01(speed / 3f);
-        var bob = new Vector3(Mathf.Cos(bobPhase * 0.5f) * 0.012f, -Mathf.Abs(Mathf.Sin(bobPhase * 0.5f)) * 0.014f, 0) * moveAmount;
-        handsRoot.localPosition = sway + bob + new Vector3(0, Mathf.Sin(Time.time * 1.6f) * 0.003f, 0);
+        // 걸음: 발소리 박자(pc.StepPhase, 정수가 되는 순간 발소리)를 그대로 쓴다. 전에는 따로 적분해 조금씩 어긋났고 두 걸음에 한 번만 내려앉았다.
+        // 손은 카메라의 자식이라 머리 흔들림을 이미 따라간다. 여기에 얹는 것은 손이 머리보다 조금 늦게(0.06초) 더 내려앉는 몫이다: 디딜 때 든 물건 끝이 살짝 숙여진다
+        // 늦는 몫은 걷는 동안에만 부드럽게 따라간다: 순간 빠르기로 바로 셈하면 멈추거나 달리기로 바꾸는 프레임에 손이 5 mm쯤 튄다 (멈춘 뒤에는 w가 0으로 줄어 보이지 않는다)
+        if (speed > 0.3f) stepLag = Mathf.Lerp(stepLag, 0.06f * speed / pc.Stride, 1f - Mathf.Exp(-dt * 8f));
+        float w = pc.BobWeight, late = pc.StepPhase - stepLag;
+        bobPhase = pc.StepPhase * Mathf.PI;
+        var bob = new Vector3(Mathf.Sin(late * Mathf.PI) * 0.005f, -Mathf.Cos(late * Mathf.PI * 2f) * 0.006f, 0) * w;
+        float stepPitch = Mathf.Cos(late * Mathf.PI * 2f) * 0.7f * w, stepRoll = Mathf.Sin(late * Mathf.PI) * 0.8f * w;
+        // 숨: 카메라와 같은 박자로, 조금 늦게. 지치면 크게 (전에는 늘 같은 3 mm 사인이었다). 착지하면 손이 머리보다 조금 더 가라앉는다
+        float tired = pc.Tired, br = pc.BreathPhase - 0.7f;
+        var breath = new Vector3(Mathf.Sin(br * 0.37f + 1.3f) * 0.0012f, Mathf.Sin(br) * (0.0025f + tired * 0.006f) + pc.LandDip * 0.05f, 0);
+        handsRoot.localPosition = bob + breath;
+        handsRoot.localRotation = Quaternion.Euler(sway.x + stepPitch + Mathf.Sin(br - 0.3f) * (0.35f + tired * 0.9f), sway.y, sway.z + stepRoll);
         run = Mathf.MoveTowards(run, running ? 1f : 0f, dt * 4);
-        // 팔 젓기는 걸음 흔들림과 같은 박자 (한 걸음에 한 팔이 앞으로)
-        pump = Mathf.Sin(bobPhase * 0.5f) * run;
+        // 팔 젓기: 발을 디디는 순간에 팔이 끝까지 간다 (오른발을 디딜 때 오른팔이 뒤, 왼팔이 앞). 두 걸음에 한 번 왕복 (전에는 네 걸음에 한 번이라 달리는 발소리보다 훨씬 느렸다).
+        // 걸을 때도 달릴 때의 5분의 1만큼 젓는다
+        pump = -Mathf.Cos(bobPhase) * Mathf.Max(run, 0.2f * w);
 
         if (moveT < 1f)
         {
@@ -1077,6 +1098,7 @@ public partial class PlayerHands : MonoBehaviour
         leftSwap = 0;
         if (leftModel != null) leftModel.SetActive(true);
         handsRoot.localPosition = Vector3.zero;
+        handsRoot.localRotation = Quaternion.identity;
         PoseRight(10f);
         PoseLeft(10f, true, lightOn, 0f);
         lowerLeft = lightOn ? 0 : 1;

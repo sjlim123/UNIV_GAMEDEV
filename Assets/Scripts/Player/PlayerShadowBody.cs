@@ -371,16 +371,15 @@ public class PlayerShadowBody : MonoBehaviour
 
         // 걸음 주기: 두 걸음(왼발+오른발)에 가는 거리
         // 평소에는 두 걸음이 발소리 한 번 간격(Stride)이고, 오른발이 발소리에 맞춰 디딘다 (발소리는 한 발에만 난다)
-        float cycle = modeA ? pc.Stride : pc.IsRunning ? 2.4f : Mathf.Lerp(1.5f, 1.0f, crouch);
-        if (grounded) phase += speed * dt / cycle * Mathf.PI * 2;
-        if (modeA && grounded && speed > 0.3f)
-        {
-            // 오른발(다리 1)은 phase가 3π/2일 때 디딘다. 발소리(StepProgress 0)에 맞게 조금씩 당긴다 (튀지 않게 초당 1.5 라디안까지)
-            float want = Mathf.PI * 2 * pc.StepProgress + Mathf.PI * 1.5f;
-            float err = Mathf.DeltaAngle(phase * Mathf.Rad2Deg, want * Mathf.Rad2Deg) * Mathf.Deg2Rad;
-            phase += Mathf.Clamp(err * 3f * dt, -1.5f * dt, 1.5f * dt);
-        }
-        float stride = cycle * 0.25f * moveAmount;
+        // (2026-12-04 모션 다듬기 2) 평소에는 발소리 하나에 한 발을 디딘다: 두 걸음 = 발소리 둘. 다리 박자는 발소리 박자(pc.StepPhase)를 그대로 쓴다
+        //  (전에는 발소리 하나에 두 걸음을 걸어 왼발은 소리 없이 디뎠고, 박자도 조금씩 당겨 맞추느라 어긋나 있는 때가 있었다)
+        float cycle = modeA ? pc.Stride * 2f : pc.IsRunning ? 2.4f : Mathf.Lerp(1.5f, 1.0f, crouch);
+        if (modeA) phase = Mathf.PI * pc.StepPhase + Mathf.PI * 1.5f; // 오른발(다리 1)은 phase 3π/2에, 왼발은 π/2에 디딘다
+        else if (grounded) phase += speed * dt / cycle * Mathf.PI * 2;
+        // 발이 몸 앞뒤로 나가는 거리는 다리가 닿는 만큼만 (0.42 m). 발소리 간격(1.45 / 1.9 m)은 그보다 길어서, 디딘 발은 땅에 붙은 채 몸이 지나가고(stanceFrac) 남은 동안 길게 내딛는다
+        float reach = Mathf.Min(cycle * 0.25f, 0.42f);
+        float stride = reach * moveAmount;
+        float stanceFrac = Mathf.Clamp(2f * reach / cycle, 0.05f, 0.5f); // 한 다리 주기에서 발이 땅에 있는 몫: 걷기 0.29, 달리기 0.22, 앉아 걷기 0.47
         float lift = (pc.IsRunning ? 0.24f : 0.13f) * moveAmount;
 
         // 몸은 카메라(눈) 아래 바닥에 선다: 머리 흔들림·출발 연출로 카메라가 옆으로 가면 몸도 같이 간다.
@@ -455,7 +454,11 @@ public class PlayerShadowBody : MonoBehaviour
             Vector3 hip = skinned ? Local(upLeg[i].T) : pelvis + yaw * new Vector3(side * 0.1f, -0.04f, 0);
             // 서면 발은 목·엉덩이 바로 아래 (눈은 목보다 앞이다), 앉으면 조금 앞으로
             Vector3 footRest = new Vector3(side * 0.11f, ankleH, Mathf.Lerp(Mathf.Min(0.02f, neck.z + 0.03f), -0.05f, crouch));
-            Vector3 swing = new Vector3(0, Mathf.Max(0, Mathf.Cos(ph)) * lift, dir * Mathf.Sin(ph) * stride);
+            // 디딘 순간(ph = π/2, 발소리)부터 stanceFrac 동안 발은 몸이 가는 빠르기 그대로 뒤로 간다: 땅 위에서 미끄러지지 않는다. 그 뒤 들어서 앞으로 내딛는다
+            float gait = Mathf.Repeat((ph - Mathf.PI * 0.5f) / (Mathf.PI * 2f), 1f), footZ, footUp;
+            if (gait < stanceFrac) { footZ = stride * (1f - 2f * gait / stanceFrac); footUp = 0f; }
+            else { float sw = (gait - stanceFrac) / (1f - stanceFrac); footZ = -stride * Mathf.Cos(Mathf.PI * sw); footUp = Mathf.Sin(Mathf.PI * sw); }
+            Vector3 swing = new Vector3(0, footUp * lift, dir * footZ);
             // 공중: 무릎을 굽혀 발을 끌어올린다 (한 발은 조금 앞)
             Vector3 tuck = new Vector3(side * 0.12f, 0.32f + hipY - standHip, i == 0 ? 0.12f : -0.1f);
             Vector3 ankle = Vector3.Lerp(yaw * (footRest + swing), tuck, air);
@@ -464,7 +467,7 @@ public class PlayerShadowBody : MonoBehaviour
             Vector3 fwd = yaw * Vector3.forward;
             Vector3 knee = Knee(hip, ankle, thighLen, shinLen, fwd);
             // 발끝: 발을 들 때 살짝 들린다
-            float toeUp = Mathf.Max(0, Mathf.Cos(ph)) * 18f * moveAmount + air * 30f;
+            float toeUp = footUp * 18f * moveAmount + air * 30f;
             if (skinned)
             {
                 // 비틀림 기준은 무릎 경첩 축(엉덩이 오른쪽)에서 얻는다: 허벅지가 수평을 넘어도 뼈가 반 바퀴 돌지 않는다

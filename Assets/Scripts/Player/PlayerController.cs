@@ -19,7 +19,12 @@ public class PlayerController : MonoBehaviour
     Camera cam;
     AudioSource stepSource;
     const float FootstepVolume = 0.9f; // 플레이어 발소리 전체 크기 (11-27 피드백: 10% 줄임)
-    float pitch, verticalVelocity, bobTimer, stepDistance, shake, extraNoise;
+    float pitch, verticalVelocity, shake, extraNoise;
+    // 걸음 박자 (2026-12-04 모션 다듬기 2, 사용자 "모션과 소리 싱크를 중요히"): 발소리 하나가 한 박자다. 머리 흔들림·손 흔들림·팔 젓기·다리가 모두 이 값 하나를 본다.
+    // 전에는 발소리(걸음 길이마다), 머리 흔들림(2.62 m마다), 손 흔들림(따로 적분), 다리(발소리 쪽으로 조금씩 당김)가 저마다 따로 돌았다
+    float stepPhase;   // 지난 발소리에서 다음 발소리까지 (0 ~ 1)
+    int stepCount;     // 지금까지 난 발소리 수 (짝수 = 오른발, 홀수 = 왼발)
+    float bobWeight, bobAmp = 0.028f, breathPhase;
     float staminaRegenTimer;
     bool exhausted; // 스테미너를 다 쓰면 일정량 찰 때까지 달릴 수 없다
     // 카메라 움직임: 착지 출렁임(스프링), 옆걸음 기울기, 시야 넓어짐, 공중에 있던 시간
@@ -48,7 +53,11 @@ public class PlayerController : MonoBehaviour
     public float Pitch => pitch;                          // 위아래 시선 (아래가 +)
     public float LandDip => landDip;                      // 착지 출렁임
     public float EyeBaseHeight => cc != null ? cc.height - 0.15f : standHeight - 0.15f; // 흔들림 없는 눈높이 (플레이어 발밑 기준)
-    public float StepProgress => Mathf.Clamp01(stepDistance / Stride); // 다음 발소리까지 (0 ~ 1)
+    public float StepProgress => stepPhase; // 다음 발소리까지 (0 ~ 1)
+    public float StepPhase => stepCount + stepPhase;      // 발소리 박자: 정수가 되는 순간 발소리가 난다 (짝수 오른발, 홀수 왼발)
+    public float BobWeight => bobWeight;                  // 걷는 정도 (0 서 있음 ~ 1 걷는 중, 부드럽게 오르내린다)
+    public float BreathPhase => breathPhase;              // 숨 박자 (라디안, 지치면 빨라진다)
+    public float Tired => 1 - Mathf.Clamp01(Stamina / 30f); // 지친 정도 (0 ~ 1)
     public Vector3 EyeLocal { get; private set; }         // 흔들림(shake)을 뺀 눈 자리 (플레이어 기준)
 #if UNITY_EDITOR
     public static Vector2 TestMove;                       // 에디터 시험 도구가 넣는 이동 입력 (빌드에는 없다)
@@ -283,15 +292,15 @@ public class PlayerController : MonoBehaviour
         // 머리 흔들림과 발소리
         HorizontalSpeed = new Vector3(cc.velocity.x, 0, cc.velocity.z).magnitude;
         bool moving = HorizontalSpeed > 0.3f && grounded;
-        float bobAmount = IsCrouching ? 0.025f : IsRunning ? 0.07f : 0.045f;
+        // 흔들림 크기: 전에는 2.62 m에 한 번 출렁였고 이제 걸음(1.45 / 1.9 / 0.9 m)마다 출렁이므로, 눈이 움직이는 빠르기가 비슷하게 크기를 줄였다
+        float bobAmount = IsCrouching ? 0.016f : IsRunning ? 0.045f : 0.028f;
         if (moving)
         {
-            bobTimer += dt * HorizontalSpeed * 2.4f;
-            stepDistance += HorizontalSpeed * dt;
-            float stride = Stride;
-            if (stepDistance >= stride)
+            stepPhase += HorizontalSpeed * dt / Stride;
+            if (stepPhase >= 1f)
             {
-                stepDistance = 0;
+                stepPhase %= 1f;
+                stepCount++;
                 stepSource.pitch = Random.Range(0.92f, 1.08f);
                 // 발밑 바닥에 맞는 실제 녹음 발소리 (Footsteps). 웅덩이를 밟으면 물 발소리 (물결과 물방울은 PuddleFx가 낸다)
                 // FootstepVolume: 발소리가 조금 크다는 피드백(11-27)으로 전체를 10% 줄였다
@@ -301,7 +310,9 @@ public class PlayerController : MonoBehaviour
                     stepSource.PlayOneShot(Footsteps.Clip(Footsteps.SurfaceUnder(transform.position, transform)), (IsCrouching ? 0.18f : IsRunning ? 0.85f : 0.5f) * FootstepVolume);
             }
         }
-        else bobTimer = Mathf.Lerp(bobTimer, Mathf.Round(bobTimer / Mathf.PI) * Mathf.PI, dt * 5);
+        // 멈추면 박자는 그 자리에 두고 흔들림 크기만 0으로 줄인다 (다시 걸으면 이어진다). 걷기·달리기·앉기 사이의 크기도 부드럽게 바뀐다
+        bobWeight = Mathf.Lerp(bobWeight, moving ? 1f : 0f, 1f - Mathf.Exp(-dt * 9f));
+        bobAmp = Mathf.Lerp(bobAmp, bobAmount, 1f - Mathf.Exp(-dt * 8f));
 
         // 착지 출렁임 스프링
         landVelocity += (-landDip * 120f - landVelocity * 14f) * dt;
@@ -311,13 +322,18 @@ public class PlayerController : MonoBehaviour
         fovBoost = Mathf.Lerp(fovBoost, IsRunning ? 6f : 0f, dt * 5);
         if (cam != null && sleepBlend <= 0) cam.fieldOfView = GameSettings.Fov + fovBoost;
         // 서 있을 땐 숨쉬듯 아주 조금, 지쳤으면 크게 들썩인다
-        float tired = 1 - Mathf.Clamp01(Stamina / 30f);
-        float breath = Mathf.Sin(Time.time * (1.6f + tired * 2.4f)) * (0.004f + tired * 0.012f);
+        // (전에는 sin(시간 × 빠르기)라 지친 정도가 바뀌는 동안 숨이 덜컥거렸다: 빠르기를 적분한 박자를 쓴다. 손도 같은 박자로 숨쉰다)
+        float tired = Tired;
+        breathPhase += dt * (1.6f + tired * 2.4f);
+        float breath = Mathf.Sin(breathPhase) * (0.004f + tired * 0.012f);
 
         shake = Mathf.MoveTowards(shake, 0, dt * 1.5f);
         Vector3 shakeOffset = Random.insideUnitSphere * shake * 0.08f;
         // 눈 자리는 여기 한 곳에서 정한다. 1인칭 몸(PlayerShadowBody)이 이 값에 머리를 맞춘다. 고개를 숙이면 목을 축으로 눈이 조금 내려가고 앞으로 나간다 (BodyFrame)
-        EyeLocal = new Vector3(Mathf.Cos(bobTimer * 0.5f) * bobAmount * 0.6f, cc.height - 0.15f + Mathf.Sin(bobTimer) * bobAmount + landDip * 0.12f + breath, 0)
+        // 걸음 흔들림: 발을 디디는 순간(발소리)에 눈이 가장 낮고 걸음 사이에 가장 높다. 좌우는 두 걸음에 한 번 (디딘 발 쪽으로 실린다)
+        float bobY = -Mathf.Cos(stepPhase * Mathf.PI * 2f) * bobAmp * bobWeight;
+        float bobX = Mathf.Sin(StepPhase * Mathf.PI) * bobAmp * 0.6f * bobWeight;
+        EyeLocal = new Vector3(bobX, cc.height - 0.15f + bobY + landDip * 0.12f + breath, 0)
                    + BodyFrame.PivotTravel(pitch);
         cameraRoot.localPosition = EyeLocal + shakeOffset;
         cameraRoot.localRotation = Quaternion.Euler(pitch + shakeOffset.y * 20 - landDip * 4f, 0, shakeOffset.x * 15 + strafeTilt);
