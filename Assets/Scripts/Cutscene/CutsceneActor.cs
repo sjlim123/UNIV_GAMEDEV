@@ -61,12 +61,14 @@ public class CutsceneActor : MonoBehaviour
         FootR = new Vector3(0.1f, 0.08f, 0f), KneeR = new Vector3(0.1f, 0.5f, 1f),
     };
 
-    // 속보를 보고 굳어 선 자세: 왼손으로 입을 막고(MouthL: 손바닥이 입 위로 간다) 오른팔은 뻣뻣하게 내린 채, 고개를 살짝 든다
+    // 속보를 보고 굳어 선 자세: 왼손으로 입을 막고(MouthL: 손바닥이 입 위로 간다) 오른팔은 뻣뻣하게 내린 채, 몸을 조금 웅크린다.
+    // 입을 막는 팔은 팔꿈치가 가슴 앞 아래쪽으로 나와 위팔이 앞으로 들리고 아래팔이 비스듬히 올라간다
+    // (예전에는 팔꿈치 목표가 엉덩이 높이 옆이라 위팔이 옆구리에 붙어 수직으로 늘어지고 아래팔만 곧게 서 경첩처럼 보였다, 12-03)
     public static readonly Pose Freeze = new Pose
     {
-        Drop = 0.01f,
-        Body = new Vector3(3, 0, 0), Head = new Vector3(-3, 0, 2),
-        HandL = new Vector3(-0.06f, 1.5f, 0.14f), ElbowL = new Vector3(-0.42f, 1.0f, 0.22f),
+        Drop = 0.015f,
+        Body = new Vector3(5, 0, 0), Head = new Vector3(-2, 0, 2),
+        HandL = new Vector3(-0.06f, 1.5f, 0.14f), ElbowL = new Vector3(-0.3f, 0.82f, 0.4f),
         HandR = new Vector3(0.25f, 0.84f, 0.1f), ElbowR = new Vector3(0.5f, 1.1f, -0.2f),
         FootL = new Vector3(-0.15f, 0.08f, -0.03f), KneeL = new Vector3(-0.15f, 0.5f, 1f),
         FootR = new Vector3(0.14f, 0.08f, 0.07f), KneeR = new Vector3(0.14f, 0.5f, 1f),
@@ -350,8 +352,9 @@ public class CutsceneActor : MonoBehaviour
     static readonly Gait RunGait = new Gait
     {
         Stance = 0.34f, HalfStride = 0.42f, Lift = 0.30f, Lean = 1f, BobDepth = 0.09f, BobAmp = 0.03f,
-        // 팔은 낮게·부드럽게: 어깨 앞뒤 27/24°, 팔꿈치 68~86° (예전 40/34°·90~104°는 손이 가슴까지 올라와 증기기관차 피스톤처럼 보였다)
-        ArmFwd = 27f, ArmBack = 24f, ElbowBase = 68f, ElbowExtra = 18f, ArmOut = 0.13f, HandIn = 0.17f,
+        // 팔은 뒤로 크게, 앞으로는 작게: 어깨 앞 18°·뒤 44°, 팔꿈치는 앞에서 98°로 접히고 뒤에서 62°로 펴진다.
+        // (12-03 전 값 앞 27°·뒤 24°는 몸을 숙인 만큼 팔이 앞으로 더 들려, 뒤로 간 팔도 몸통 앞에 남아 두 손이 늘 가슴 앞에 떠 있었다)
+        ArmFwd = 18f, ArmBack = 44f, ElbowBase = 62f, ElbowExtra = 36f, ArmOut = 0.09f, HandIn = 0.17f,
     };
 
     static readonly Gait WalkGait = new Gait
@@ -421,7 +424,8 @@ public class CutsceneActor : MonoBehaviour
         var shoulder = new Vector3(side * sh.x, Rig.BodyY - p.Drop + sh.y * Mathf.Cos(lean) - sh.z * Mathf.Sin(lean), sh.y * Mathf.Sin(lean) + sh.z * Mathf.Cos(lean));
         float theta = (sw > 0 ? g.ArmFwd * sw : g.ArmBack * sw) * k * Mathf.Deg2Rad;
         float bend = (g.ElbowBase + g.ElbowExtra * (0.5f + 0.5f * swLag)) * Mathf.Deg2Rad * Mathf.Lerp(0.3f, 1f, k);
-        float a = theta + lean;
+        // 팔은 몸통을 따라 다 숙지 않고 중력 쪽으로 늘어진다 (몸 기울기의 40%만 따라간다)
+        float a = theta + lean * 0.4f;
         var upper = new Vector3(side * g.ArmOut, -Mathf.Cos(a), Mathf.Sin(a)).normalized;
         float f = a + bend;
         var fore = new Vector3(-side * g.HandIn * (0.5f + 0.5f * sw), -Mathf.Cos(f), Mathf.Sin(f)).normalized;
@@ -430,7 +434,9 @@ public class CutsceneActor : MonoBehaviour
         // 서 있는 자세(k=0)의 손 자리와 섞어 멈춰 설 때 팔이 자연스럽게 내려온다
         var restHand = left ? stand.HandL : stand.HandR;
         var restElbow = left ? stand.ElbowL : stand.ElbowR;
-        var pole = elbow + new Vector3(side * 0.28f, 0f, -0.18f);
+        // 팔꿈치는 위에서 계산한 자리 그대로 (몸 옆으로 살짝만). 예전 바깥 28cm·뒤 18cm 기준점은 팔꿈치를 옆으로 벌려 들어 올려,
+        // 짧은 모델 팔(위팔 25cm·아래팔 20cm)이 앞으로 뻗어 무언가를 잡으려는 것처럼 보였다 (12-03)
+        var pole = elbow + new Vector3(side * 0.03f, -0.04f, -0.02f);
         var hand = Vector3.Lerp(restHand, wrist, Mathf.Clamp01(k * 1.5f));
         var elbowPole = Vector3.Lerp(restElbow, pole, Mathf.Clamp01(k * 1.5f));
         // 손목: 앞으로 올 때 손등이 젖혀지고 뒤로 갈 때 손바닥이 뒤를 본다. 멈춰 서면 힘을 뺀 손으로 돌아간다
@@ -473,12 +479,13 @@ public class CutsceneActor : MonoBehaviour
             var hr = Rig.Head.right;
             // 손바닥은 입을 보되 손가락 쪽이 얼굴에서 살짝 들리게 12° 기운다: 감긴 손가락이 다시 뺨 쪽으로 내려와 얼굴의 곡면을 감싼다
             var palmNormal = (-hf * 0.978f + hr * 0.208f).normalized;
+            // 손가락은 비스듬히 위로 (가로로 눕히면 손목이 입 옆으로 올라가, 짧은 모델 팔의 팔꿈치가 어깨 높이로 들린다)
             var fingers = (hr * 0.8f + Rig.Head.up * 0.5f).normalized;
             worldRot = HandRotation(left, palmNormal, fingers);
-            var palm = mouthPos + hf * MouthGap - hr * 0.01f;
+            var palm = mouthPos + hf * MouthGap - hr * 0.01f - Rig.Head.up * 0.028f;
             wrist = Vector3.Lerp(wrist, palm - worldRot * new Vector3(0, -Rig.PalmDepth, 0), mouth);
-            // 곧장 직선으로 올라오지 않고 바깥·위로 둥글게 돌아 감싸듯 닿는다 (놀라 입을 막는 손)
-            wrist += (Rig.Head.up * 0.07f - Rig.Head.right * 0.06f + Rig.Head.forward * 0.05f) * Mathf.Sin(mouth * Mathf.PI);
+            // 손은 가슴 앞을 지나 아래·앞에서 올라와 입에 닿는다 (예전에는 바깥·위로 돌아 손이 눈과 이마를 지나간 뒤 내려왔다)
+            wrist += (-Rig.Head.up * 0.06f - Rig.Head.right * 0.03f + Rig.Head.forward * 0.11f) * Mathf.Sin(mouth * Mathf.PI);
             w = mouth;
         }
         float lw = left ? lockWL : lockWR;
