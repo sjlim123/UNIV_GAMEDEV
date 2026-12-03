@@ -11,6 +11,7 @@ public static partial class GameSceneBuilder
 {
     const string ExitSignId = "apt_exit_sign_01";
     static readonly int[] ExitSignTargets = { 300, 800, 4000 }; // 낮음·중간·높음 삼각형 수 (납작한 상자라 배전함과 같게)
+    const float ExitSignStairHeight = 0.3f;                      // 계단실 유도등의 높이 (m)
     const float ExitSignGlow = 0.5f;                             // 빛 세기 (색 텍스처 × 이 값). 0.85에서는 블룸에 그림이 하얗게 날아갔다 (12-03 사진)
 
     [MenuItem("Tools/핵폭발 생존/Tripo 품질별 판·재질 만들기 (102동 비상구 유도등)")]
@@ -53,7 +54,8 @@ public static partial class GameSceneBuilder
                 m.EnableKeyword("_EMISSION");
                 m.SetTexture("_EmissionMap", albedo);
                 m.SetColor("_EmissionColor", new Color(ExitSignGlow, ExitSignGlow, ExitSignGlow, 1f));
-                m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None;
+                // RealtimeEmissive: None(0)이면 URP가 재질을 불러올 때 _EMISSION을 꺼서 유도등이 어두워진다 (12-03 계단실 사진에서 확인, KoreaShops의 KGlowingSignGi 설명과 같다)
+                m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive;
                 EditorUtility.SetDirty(m);
                 mats.Add(m);
                 AssetDatabase.SaveAssetIfDirty(m);
@@ -65,6 +67,36 @@ public static partial class GameSceneBuilder
             foreach (var m in mats) { kCreated.Remove(m); kWritten.Remove(m); }
         }
         Debug.Log(tag + $"재질 {mats.Count}개 (새로 만든 것 {fresh}개, 빛 세기 {ExitSignGlow})");
+    }
+
+    // 계단실 일곱 곳의 초록 등(StairLamps/ExitLamp: 층계참 천장 끝의 작은 상자)을 유도등으로 바꾼다 (12-03 사용자 "계단실 등도 유도등으로").
+    // 천장에서 내려 단 꼴로 둘을 등 맞대어 단다: 층계참에서 올려다볼 때도, 계단을 내려오며 볼 때도 그림이 보인다.
+    // 초록 빛(ExitLight)과 상자 물체·이름은 그대로 두고 상자의 겉모습만 지운다 (못 놓은 자리는 상자 그대로). 난수·콜라이더 없음
+    static int TaExitSignStairs(Transform tower)
+    {
+        if (!kTripoApt || tower == null) return 0;
+        var lamps = tower.Find("StairLamps");
+        if (lamps == null) return 0;
+        var boxes = new List<Transform>();
+        foreach (Transform t in lamps) if (t.name == "ExitLamp") boxes.Add(t);
+        int n = 0;
+        foreach (var t in boxes)
+        {
+            var mr = t.GetComponent<MeshRenderer>();
+            if (mr == null) continue;
+            var lp = tower.InverseTransformPoint(t.position);
+            bool north = lp.z < 0f; // 북쪽으로 오르는 계단: 등은 발치의 남쪽 끝에 있고 층계참(남쪽)을 본다
+            var centre = tower.TransformPoint(new Vector3(lp.x, lp.y - 0.12f, lp.z)); // 상자 가운데(발치 위 2.55)에서 내려 높이 0.3의 가운데가 2.43
+            float yaw = tower.eulerAngles.y + (north ? 180f : 0f);
+            bool front = TaExitSign(lamps, centre, yaw, ExitSignStairHeight);
+            bool back = TaExitSign(lamps, centre, yaw + 180f, ExitSignStairHeight);
+            if (!front && !back) continue;
+            var mf = t.GetComponent<MeshFilter>();
+            Object.DestroyImmediate(mr);
+            if (mf != null) Object.DestroyImmediate(mf);
+            n++;
+        }
+        return n;
     }
 
     // 벽면의 한 점(wallPoint, 월드)에 유도등을 붙인다: 뒷면이 그 점에 닿고 그림은 yaw 0일 때 +Z를 본다. height = 유도등의 높이(m). 놓지 못하면 false

@@ -25,6 +25,8 @@ public static partial class GameSceneBuilder
         }
         var tower = geo.Find("Tower");
         if (tower == null) { Debug.LogError("[GameSceneBuilder] Apt102: 탑이 없어 옥탑 기계실을 짓지 않습니다"); return; }
+        int stairSigns = TaExitSignStairs(tower); // 계단실 초록 등 → 비상구 유도등 (TripoExitSign.cs)
+        Debug.Log($"[GameSceneBuilder] Apt102: 계단실 비상구 유도등 {stairSigns}곳");
         var cab = tower.Find("RelayCabinet");
         if (cab == null) { Debug.LogError("[GameSceneBuilder] Apt102: 통신 중계기함이 없어 옥탑 기계실을 짓지 않습니다"); return; }
 
