@@ -8,7 +8,10 @@ public class Door : Interactable
     public static readonly List<Door> All = new List<Door>();
 
     public float openAngle = 100f;
-    public float speed = 4f;
+    // 여닫는 데 걸리는 느낌 (SmoothDamp 시간, 2026-12-03 사용자 "너무 휙휙 빠르다" → 천천히 가속했다가 멈춘다. 약 1.2초)
+    public float smoothTime = 0.38f;
+    const float BurstSmoothTime = 0.1f; // 감염자가 부수고 들어올 때만 확 열린다
+    float angVel, burstUntil;
 
     Quaternion closedRotation;
     float angle, targetAngle;
@@ -18,6 +21,10 @@ public class Door : Interactable
     float leafWidth = 1.3f, leafHeight = 2.25f;
 
     public bool IsOpen => Mathf.Abs(targetAngle) > 1f;
+    // 문짝 가운데 (경첩이 아니라): 감염자가 문 앞에 붙었는지 볼 때 쓴다
+    public Vector3 LeafCenter => transform.TransformPoint(new Vector3(leafWidth * 0.5f, 1f, 0));
+    // 닫힌 문의 앞쪽 방향 (문틀 기준, OpenAwayFrom과 같은 축)
+    public Vector3 Normal => transform.parent != null ? transform.parent.forward : Vector3.forward;
 
     public override string Prompt => IsOpen ? "문 닫기" : "문 열기";
     // 조준 설명 줄 (Tip이 켜져 있을 때 [F] 안내 아래에 흐리게)
@@ -34,7 +41,44 @@ public class Door : Interactable
             var r = leaf.GetComponent<Renderer>();
             string mat = r != null && r.sharedMaterial != null ? r.sharedMaterial.name : "";
             kind = mat.Contains("Gold") ? Vfx.DoorKind.Gold : mat.Contains("Wood") ? Vfx.DoorKind.Wood : Vfx.DoorKind.Steel;
+            AddHinges();
         }
+    }
+
+    // 경첩 셋 (2026-12-03 점검: 문짝이 아무것도 없는 모서리를 축으로 돌았다). 축의 둥근 마디는 문과 함께 돌고(둥글어서 그대로 보인다),
+    // 문짝 쪽 판은 문짝 양면에, 문틀 쪽 판은 문틀(부모)에 붙여 돌지 않게 한다. 씬은 그대로 두고 실행할 때 붙인다
+    void AddHinges()
+    {
+        var mf = leaf.GetComponent<MeshFilter>();
+        float t = mf != null && mf.sharedMesh != null ? mf.sharedMesh.bounds.size.z : 0.06f;
+        var metal = RuntimeVisuals.Mat(kind == Vfx.DoorKind.Gold ? new Color(0.42f, 0.33f, 0.12f) : new Color(0.13f, 0.12f, 0.11f), 0.45f, 0.7f);
+        float[] heights = { 0.12f, 0.5f, 0.88f };
+        foreach (float k in heights)
+        {
+            float y = leafHeight * k;
+            HingePart(PrimitiveType.Cylinder, transform, new Vector3(0f, y, 0f), new Vector3(0.034f, 0.065f, 0.034f), metal);   // 마디 (높이 13 cm)
+            foreach (float side in new[] { 1f, -1f })
+            {
+                HingePart(PrimitiveType.Cube, transform, new Vector3(0.065f, y, side * (t * 0.5f + 0.003f)), new Vector3(0.11f, 0.09f, 0.005f), metal); // 문짝 판
+                var frame = HingePart(PrimitiveType.Cube, transform, new Vector3(-0.045f, y, side * (t * 0.5f + 0.003f)), new Vector3(0.07f, 0.09f, 0.005f), metal);
+                if (transform.parent != null) frame.SetParent(transform.parent, true); // 문틀 판은 돌지 않는다
+            }
+        }
+    }
+
+    static Transform HingePart(PrimitiveType type, Transform parent, Vector3 local, Vector3 scale, Material mat)
+    {
+        var go = GameObject.CreatePrimitive(type);
+        go.name = "Hinge";
+        var col = go.GetComponent<Collider>();
+        if (col != null) Destroy(col);
+        go.transform.SetParent(parent, false);
+        go.transform.localPosition = local;
+        go.transform.localScale = scale;
+        var r = go.GetComponent<MeshRenderer>();
+        r.sharedMaterial = mat;
+        r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        return go.transform;
     }
 
     // 문틀 위 모서리에서 부스러기가 떨어진다
@@ -70,14 +114,14 @@ public class Door : Interactable
     {
         OpenAwayFrom(from);
         closing = false;
-        speed = 8f;
+        burstUntil = Time.time + 0.6f; // 예전에는 speed를 8로 바꾼 채 두어, 한 번 부서진 문은 그 뒤로 늘 빨리 여닫혔다
         ProceduralAudio.PlayAt(ProceduralAudio.DoorSlam(), transform.position, 1f, 0.8f);
         Debris(2.2f);
     }
 
     void Update()
     {
-        angle = Mathf.Lerp(angle, targetAngle, Time.deltaTime * speed);
+        angle = Mathf.SmoothDamp(angle, targetAngle, ref angVel, Time.time < burstUntil ? BurstSmoothTime : smoothTime);
         transform.localRotation = closedRotation * Quaternion.Euler(0, angle, 0);
         if (closing && Mathf.Abs(angle) < 2f)
         {

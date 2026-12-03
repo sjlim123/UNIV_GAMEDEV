@@ -47,6 +47,7 @@ public class Zombie : MonoBehaviour, IDamageable
     EnemyStats stats;
     bool bossIntroShown; // 보스 등장 연출은 한 번만
     PlayerFlashlight playerLight;
+    float doorProbeT; Vector3 doorProbePos; bool doorBlocked; // 문 앞에서 막혔는지 (TryBreakDoor)
     float health, lostSightTimer, attackTimer, groanTimer, wanderTimer, lookTimer, staggerTimer, repathTimer, doorTimer, animPhase, lunge;
     float windup, windupLength, stepDistance, baseAttackRange, size = 1f;
     float hitReact, mouth; // 맞아서 움찔한 정도, 입을 벌린 정도 (0~1, 저절로 줄어든다)
@@ -652,24 +653,47 @@ public class Zombie : MonoBehaviour, IDamageable
         return true;
     }
 
-    // 닫힌 문 앞에서 막히면 쾅쾅 두드리다 부수고 들어온다
+    // 닫힌 문에 길이 막히면 두드려 부순다 (2026-12-03 고침: 문 밖에서는 부수지 못하던 것).
+    // 예전에는 '속도 0.4 이하'를 한 프레임씩만 보고, 아니면 두드린 시간을 0으로 되돌렸다. 문 밖의 감염자는 끊긴 길(PathPartial) 끝에서
+    // 길을 다시 찾느라 조금씩 미끄러져 그 조건이 깜빡였고, 그래서 시간이 쌓이지 않았다. 이제는 0.5초마다 실제로 움직인 거리로 막힘을 보고,
+    // 문 앞에 있는 동안은 시간을 되돌리지 않고 천천히만 줄인다. 문까지의 거리는 경첩이 아니라 문짝 가운데로 잰다.
+    // 길 상태(hasPath·PathPartial)도 길을 다시 찾을 때마다 깜빡이므로, 가려는 곳이 문 반대편인지로 본다
     void TryBreakDoor(float dt)
     {
-        // 가려는 길이 문에 막혀 멈춰 있을 때만 두드린다 (새총을 겨누느라 멈춘 원거리 좀비 등은 제외)
-        bool stuck = agent.hasPath && windup <= 0 && agent.velocity.magnitude <= 0.4f
-            && (agent.pathStatus != NavMeshPathStatus.PathComplete || agent.remainingDistance > 1.5f);
-        if (!stuck) { doorTimer = 0; return; }
-        float breakTime = IsRaider ? 1.6f : IsBoss ? 1.4f : Kind == ZombieKind.Heavy ? 2f : 3.5f;
+        Door near = null;
+        float best = 2.2f * size;
         foreach (var door in Door.All)
         {
-            if (door.IsOpen || Vector3.Distance(door.transform.position, transform.position) > 2.2f * size) continue;
-            float before = doorTimer;
-            doorTimer += dt;
-            if (Mathf.Floor(before / 0.8f) != Mathf.Floor(doorTimer / 0.8f))
-                ProceduralAudio.PlayAt(ProceduralAudio.DoorSlam(), door.transform.position, 0.9f, Random.Range(0.9f, 1.1f));
-            if (doorTimer > breakTime) { door.ForceOpen(transform.position); doorTimer = 0; }
+            if (door.IsOpen) continue;
+            float d = Vector3.Distance(door.LeafCenter, transform.position + Vector3.up);
+            if (d < best) { best = d; near = door; }
+        }
+        if (near == null) { doorTimer = 0; return; }
+
+        doorProbeT += dt;
+        if (doorProbeT >= 0.5f)
+        {
+            doorBlocked = Vector3.Distance(transform.position, doorProbePos) < 0.35f; // 0.5초에 35 cm도 못 갔다
+            doorProbePos = transform.position;
+            doorProbeT = 0;
+        }
+        // 가려는 곳이 문 반대편인가 (길 상태 hasPath·pathStatus는 0.2초마다 길을 다시 찾을 때마다 깜빡여서 쓰지 않는다)
+        // 목표: 쫓는 중이면 플레이어, 아니면 마지막으로 알아낸 자리 (agent.destination은 길이 막히면 문 이쪽의 가장 가까운 점으로 바뀌어 쓰지 않는다)
+        var pc = PlayerController.Instance;
+        Vector3 dest = state == State.Chase && pc != null ? pc.transform.position : lastKnown, n = near.Normal, c = near.LeafCenter;
+        bool across = Vector3.Dot(dest - c, n) * Vector3.Dot(transform.position - c, n) < 0f
+            && Vector3.Distance(transform.position, dest) > 1.2f;
+        if (windup > 0 || !across || !doorBlocked)
+        {
+            doorTimer = Mathf.Max(0, doorTimer - dt * 0.5f);
             return;
         }
+        float breakTime = IsRaider ? 1.6f : IsBoss ? 1.4f : Kind == ZombieKind.Heavy ? 2f : 3.5f;
+        float before = doorTimer;
+        doorTimer += dt;
+        if (Mathf.Floor(before / 0.8f) != Mathf.Floor(doorTimer / 0.8f))
+            ProceduralAudio.PlayAt(ProceduralAudio.DoorSlam(), near.transform.position, 0.9f, Random.Range(0.9f, 1.1f));
+        if (doorTimer > breakTime) { near.ForceOpen(transform.position); doorTimer = 0; }
     }
 
     void FaceTowards(Vector3 pos)
