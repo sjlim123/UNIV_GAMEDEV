@@ -82,6 +82,7 @@ public class PlayerHotbar : MonoBehaviour
         else if (def.Id == "flashlight") { if (PlayerFlashlight.Instance != null) PlayerFlashlight.Instance.Toggle(); } // 우클릭으로도 켜고 끈다 (손전등 키와 같다)
         else if (def.Id == "raw_meat") gm.UI.ShowMessage("생고기는 그냥 먹을 수 없다. 방공호 화로에서 구워야 한다.", 3f);
         else if (def.Id == ItemDatabase.LighterId) gm.UI.ShowMessage($"라이터를 들고 {KeyBindings.Label(GameAction.Attack)}하면 적에게 불을 붙인다. 방공호에서는 화로에 불을 붙인다.");
+        else if (def.Weapon == WeaponKind.Swing) { if (PlayerCombat.Instance != null) PlayerCombat.Instance.Smash(def); } // 방망이: 두 손으로 내리찍기 (12-03)
         else if (def.IsWeapon) gm.UI.ShowMessage($"{def.Name}{Eun(def.Name)} 좌클릭으로 " + (def.Weapon == WeaponKind.Sling ? $"돌을 쏜다. 돌 1개로 {gm.State.ShotsPerStone(def)}발." : "공격한다."));
         else if (def.Slot != EquipSlot.None) Equip(def.Id); // 가방·방어구는 우클릭하면 장비 칸에 착용한다
         else if (def.Id == "fuel") gm.UI.ShowMessage($"연료통은 방공호 발전기에 넣는다 ({KeyBindings.Label(GameAction.Interact)}). 트럭 재료로도 쓴다.");
@@ -160,6 +161,7 @@ public class PlayerHotbar : MonoBehaviour
         float dmg = def.IsWeapon && st != null ? st.WeaponDamage(def) : def.Damage; // 부착물을 더한 공격력
         if (def.Weapon == WeaponKind.Sling) return $"좌클릭: 쏘기 · 공격력 {dmg:0} · {SlingAmmoText()}";
         if (def.Weapon == WeaponKind.Stab) return $"좌클릭: 찌르기 · 공격력 {dmg:0}";
+        if (def.Weapon == WeaponKind.Swing) return $"{KeyBindings.Label(GameAction.Attack)}: 휘두르기 · {KeyBindings.Label(GameAction.UseItem)}: 두 손 내리찍기 · 공격력 {dmg:0}";
         if (def.IsWeapon) return $"좌클릭: 휘두르기 · 공격력 {dmg:0}";
         if (def.Id == "flashlight") return $"{KeyBindings.Label(GameAction.Flashlight)}·우클릭: 켜기/끄기 · {KeyBindings.Label(GameAction.Reload)}: 배터리 교체";
         if (def.Id == "raw_meat") return "날로는 못 먹는다 · 방공호 화로에서 굽기";

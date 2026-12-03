@@ -15,6 +15,22 @@ public class PlayerCombat : MonoBehaviour
     float cooldown;
     AudioSource source;
 
+    public static PlayerCombat Instance { get; private set; }
+    void Awake() => Instance = this;
+    void OnDestroy() { if (Instance == this) Instance = null; }
+
+    // 방망이 두 손 내리찍기 (아이템 사용 키, 기본 우클릭. 2026-12-03 사용자 요청). 수치는 임시: 서동건 님 테스트 뒤 밸런싱 세션이 조정한다
+    public const float SmashDamageMultiplier = 1.6f; // 공격력 배율
+    public const float SmashInterval = 1.6f;         // 다음 공격까지 (초, 부착물 손잡이가 줄인 비율도 똑같이 적용)
+    public const float SmashNoise = 1.8f;            // 소음 (휘두르기 1.2)
+
+    // 핫바에서 방망이를 들고 아이템 사용 키를 누르면 (PlayerHotbar.UseSelected)
+    public void Smash(ItemDef bat)
+    {
+        if (bat == null || bat.Weapon != WeaponKind.Swing || cooldown > 0 || PlayerController.Instance.InputBlocked) return;
+        Melee(bat, false, true);
+    }
+
     void Start()
     {
         source = gameObject.AddComponent<AudioSource>();
@@ -34,23 +50,28 @@ public class PlayerCombat : MonoBehaviour
     }
 
     // weapon이 null이면 주먹 (lighter면 라이터 불을 들이댄다)
-    void Melee(ItemDef weapon, bool lighter)
+    void Melee(ItemDef weapon, bool lighter, bool smash = false)
     {
         var b = GameBalance.Data;
         cooldown = weapon != null ? GameManager.Instance.State.WeaponDelay(weapon) : b.playerAttackDelay; // 부착물(손잡이)이 간격을 줄인다
+        if (smash && weapon != null) cooldown *= SmashInterval / Mathf.Max(0.01f, weapon.AttackDelay);
+        // 손 몸짓이 무기가 닿는 순간과 휘두르는 소리 때를 알려 준다 (손이 없으면 예전 값)
+        var timing = new PlayerHands.MeleeTiming { Contact = ContactDelay(weapon, smash), Whoosh = 0f };
         if (PlayerHands.Instance != null)
         {
-            if (weapon != null && weapon.Weapon == WeaponKind.Swing) PlayerHands.Instance.PlaySwing();
-            else if (weapon != null && weapon.Weapon == WeaponKind.Stab) PlayerHands.Instance.PlaySlash(); // 단검: 대각선 베기를 번갈아
-            else PlayerHands.Instance.PlayPunch(); // 주먹·라이터 들이대기
+            if (smash) timing = PlayerHands.Instance.PlaySmash();
+            else if (weapon != null && weapon.Weapon == WeaponKind.Swing) timing = PlayerHands.Instance.PlaySwing();
+            else if (weapon != null && weapon.Weapon == WeaponKind.Stab) timing = PlayerHands.Instance.PlaySlash(); // 단검: 대각선 베기를 번갈아
+            else timing = PlayerHands.Instance.PlayPunch(); // 주먹·라이터 들이대기
         }
-        // 휘두르는 쪽으로 카메라가 살짝 기운다 (방망이 크게, 단검·주먹 작게)
-        CameraMotion.Roll(weapon != null && weapon.Weapon == WeaponKind.Swing ? -3f : weapon != null && weapon.Weapon == WeaponKind.Stab ? 2f : -1.5f);
-        // 휘두르는 소리는 무기마다 다르다. 방망이는 뒤로 젖혔다가 내려칠 때 바람 소리가 나도록 조금 늦게 낸다
+        float contact = timing.Contact;
+        // 카메라는 손 몸짓이 휘두르는 쪽으로 함께 돌린다 (PlayerHands.Melee의 CAM 키. 12-03: 예전에는 누르는 순간 반대쪽으로 한 번 기울었다)
+        // 휘두르는 소리는 무기가 빨라지는 때에 맞춘다
         var swing = EffectAudio.MeleeSwing(weapon);
-        if (weapon != null && weapon.Weapon == WeaponKind.Swing) StartCoroutine(OneShotLater(swing, 0.4f, 0.1f));
+        if (timing.Whoosh > 0f) StartCoroutine(OneShotLater(swing, smash ? 0.5f : 0.4f, timing.Whoosh));
         else source.PlayOneShot(swing, 0.4f);
-        PlayerController.Instance.MakeNoise(1.2f);
+        PlayerController.Instance.MakeNoise(smash ? SmashNoise : 1.2f);
+        float damageMul = smash ? SmashDamageMultiplier : 1f;
         GameManager.Instance.UI.KickCrosshair();
 
         // 맨손 사거리는 보통 좀비의 공격 사거리(1.6m)보다 2% 길다 (먼저 닿을 수 있게)
@@ -69,41 +90,42 @@ public class PlayerCombat : MonoBehaviour
         // 때리기 전에 본다 (이번 타격으로 쓰러뜨린 것은 처치로 친다)
         if (target != null && IsDead(target))
         {
-            StartCoroutine(SurfaceHit(hit, weapon, range, ContactDelay(weapon)));
+            StartCoroutine(SurfaceHit(hit, weapon, range, contact));
             return;
         }
         // 산 적: 누른 순간 멈칫하고 공격 준비가 끊기며(예전과 같은 난이도), 피해·피·소리·X·화면 멈칫은 벽과 같이 무기가 닿는 순간
         // (11-29: 예전에는 모두 누른 순간이라 방망이가 내려오기도 전에 피가 튀었다. 피해까지 늦추면 그 사이 좀비·들개가 먼저 물어 싸움이 어려워졌다)
         if (target != null)
         {
-            if (target is Zombie braceZombie) braceZombie.Brace(ContactDelay(weapon));
-            else if (target is Animal braceAnimal) braceAnimal.Brace(ContactDelay(weapon));
-            StartCoroutine(EnemyHit(target, hit, weapon, lighter, range));
+            if (target is Zombie braceZombie) braceZombie.Brace(contact);
+            else if (target is Animal braceAnimal) braceAnimal.Brace(contact);
+            StartCoroutine(EnemyHit(target, hit, weapon, lighter, range, contact, damageMul, smash));
             return;
         }
         // 벽·물건·바닥을 쳤다. 벽에 몸을 붙이고 휘두르면 구가 처음부터 벽에 닿아 있어 구 판정이 벽을 건너뛰므로, 그때는 조준선 한 줄로 다시 찾는다
         else if (struck || PlayerRaycast.Raycast(cam.transform.position, cam.transform.forward, range, transform, QueryTriggerInteraction.Ignore, out hit))
         {
             var other = hit.collider.GetComponentInParent<IDamageable>();
-            if (other == null || IsDead(other)) StartCoroutine(SurfaceHit(hit, weapon, range, ContactDelay(weapon)));
+            if (other == null || IsDead(other)) StartCoroutine(SurfaceHit(hit, weapon, range, contact));
         }
     }
 
     // 무기가 눈에 보이게 닿는 순간 (휘두르기 동작에서 잰 값): 주먹·라이터는 내지른 끝, 단검은 베는 중간, 방망이는 내려치는 호의 가운데.
     // 적도 벽도 이때 맞는다 (방망이가 닿기 전에 피·먼지가 튀지 않게)
-    static float ContactDelay(ItemDef weapon) => weapon == null ? 0.09f : weapon.Weapon == WeaponKind.Stab ? 0.12f : 0.3f;
+    // 12-03: 손 몸짓(PlayerHands.Melee)이 돌려주는 값을 쓰고, 이것은 손이 없을 때만 쓴다
+    static float ContactDelay(ItemDef weapon, bool smash = false) => weapon == null ? 0.09f : weapon.Weapon == WeaponKind.Stab ? 0.15f : smash ? 0.45f : 0.3f;
 
     // 산 적을 친다: 누른 순간 고른 적에게 무기가 닿는 순간(ContactDelay) 피해·소리·피·멈칫·X를 준다.
     // 맞은 자리는 그 적의 몸을 따라 움직인다. 그 사이 다른 공격(불·새총)에 먼저 쓰러졌으면 쓰러진 몸을 친 것으로 (살 타격음과 작은 피만),
     // 적이 사라지거나 사거리 밖으로 멀어지면(플레이어가 물러난 경우 등) 헛손질, 그 사이 플레이어가 죽었으면 아무 일도 없다
-    IEnumerator EnemyHit(IDamageable target, RaycastHit hit, ItemDef weapon, bool lighter, float range)
+    IEnumerator EnemyHit(IDamageable target, RaycastHit hit, ItemDef weapon, bool lighter, float range, float contact, float damageMul, bool smash)
     {
         var b = GameBalance.Data;
         var col = hit.collider;
         var body = col.transform;
         var local = body.InverseTransformPoint(hit.point);
         var forward = cam.transform.forward;
-        yield return new WaitForSeconds(ContactDelay(weapon));
+        yield return new WaitForSeconds(contact);
 
         var targetObj = target as Component;
         if (targetObj == null || body == null || !targetObj.gameObject.activeInHierarchy) yield break;
@@ -118,7 +140,7 @@ public class PlayerCombat : MonoBehaviour
             yield break;
         }
         bool armored = target is Zombie armoredZombie && armoredZombie.ArmorLeft; // 맞기 전에 본다 (이번 타격에 조각이 떨어질 수 있다)
-        target.TakeDamage(weapon != null ? GameManager.Instance.State.WeaponDamage(weapon) : b.playerDamage, forward); // 부착물(머리)이 공격력을 더한다
+        target.TakeDamage((weapon != null ? GameManager.Instance.State.WeaponDamage(weapon) : b.playerDamage) * damageMul, forward); // 부착물(머리)이 공격력을 더한다, 내리찍기는 배율
         bool killed = IsDead(target);
         // 무기마다 다른 타격음. 쓰러뜨리면 더 무거운 마무리 소리, 가죽 갑옷을 치면 가죽 소리에 살 소리를 작게 겹친다
         var armorClip = armored && !killed ? EffectAudio.ArmorHit(weapon) : null;
@@ -130,7 +152,10 @@ public class PlayerCombat : MonoBehaviour
         else source.PlayOneShot(EffectAudio.MeleeHit(weapon, killed), 1f);
         if (PlayerController.Instance != null) PlayerController.Instance.Shake(killed ? 0.55f : 0.18f); // 처치 때는 크게 흔들린다
         // 타격감: 맞히면 아주 잠깐 멈칫, 처치하면 더 길게 멈칫하고 시야가 잠깐 조였다 풀린다
-        CameraMotion.HitStop(killed ? 0.07f : 0.035f);
+        // 무기마다 멈칫 길이가 다르다 (12-03: 무거운 것일수록 길게)
+        bool bat = weapon != null && weapon.Weapon == WeaponKind.Swing, knife = weapon != null && weapon.Weapon == WeaponKind.Stab;
+        CameraMotion.HitStop(smash ? (killed ? 0.1f : 0.07f) : bat ? (killed ? 0.08f : 0.05f) : knife ? (killed ? 0.06f : 0.03f) : (killed ? 0.07f : 0.035f));
+        if (PlayerHands.Instance != null) PlayerHands.Instance.Impact(false); // 살을 치면 손이 조금 밀고 들어간다
         if (killed) CameraMotion.FovPunch(-5f);
         HitEffects.PlayerHit(targetObj, point, forward, killed);
         if (lighter && !killed)
@@ -183,6 +208,8 @@ public class PlayerCombat : MonoBehaviour
         if (col == null || !col.gameObject.activeInHierarchy) yield break;
 
         if (visible) Vfx.Impact(kind, point, normal, forward, along, strength, hardTool, mark, col);
+        // 벽·물건을 치면 무기가 튕겨 나온다, 쓰러진 몸은 살처럼 (12-03). 늦게 닿은 몸(delay 0)은 손 몸짓이 이미 지나갔다
+        if (delay > 0f && PlayerHands.Instance != null) PlayerHands.Instance.Impact(victim == null && kind != Vfx.ImpactKind.Flesh);
         // 12-03: 쓰러진 몸을 치면 녹음된 시체 타격음 (없으면 예전처럼 재질 소리 → 합성 FleshHit)
         var clip = victim != null && IsDead(victim) ? EffectAudio.Action("corpse_hit") : null;
         if (clip == null) clip = EffectAudio.Impact(kind, hardTool, fist);

@@ -10,7 +10,7 @@ using UnityEngine.Rendering;
 // 연출(방공호 문 열기)에서는 SetStowed로 든 물건을 내려놓고(손이 내려갔다 빈손으로 올라온다) LockRight·LockLeft로 두 손을 바깥 세계의 한 점에 붙일 수 있다 (왼손은 든 손전등을 잠시 감춘다).
 // 그때 팔뚝은 어깨(화면 오른쪽 아래)에서 굽힌 팔꿈치를 거쳐 손목으로 오게 두어, 손이 멀리 있어도 팔이 몸에서 떨어져 보이지 않는다.
 // 조명 아래 플레이어 그림자는 그림자 전용 몸(PlayerShadowBody)이 이 팔들을 따라 움직이며 드리운다.
-public class PlayerHands : MonoBehaviour
+public partial class PlayerHands : MonoBehaviour
 {
     public static PlayerHands Instance { get; private set; }
 
@@ -36,7 +36,7 @@ public class PlayerHands : MonoBehaviour
     bool flickPending;
 
     // 몸짓
-    enum Move { None, Punch, Stab, Swing, Shoot, Use, Flick, Toss, SlashLR, SlashRL }
+    enum Move { None, Punch, Stab, Swing, Shoot, Use, Flick, Toss, SlashLR, SlashRL, Smash }
     bool slashRight; // 다음 베기는 오른쪽 위에서 시작하는가 (번갈아)
     Move move;
     float moveT = 1f, moveTime = 1f;
@@ -115,6 +115,7 @@ public class PlayerHands : MonoBehaviour
         tip.localPosition = ItemVisuals.Anchor(model, "LightTip", new Vector3(0, 0.028f, 0.125f)); // 렌즈 1 cm 앞 (Tripo 모델은 프리팹의 LightTip)
         if (flashlight != null && flashlight.spot != null)
         {
+            spotTip = tip; // 두 손 내리찍기 동안 불빛을 가슴으로 옮겼다가 돌려놓을 자리
             flashlight.spot.transform.SetParent(tip, false);
             flashlight.spot.transform.localPosition = Vector3.zero;
             flashlight.spot.transform.localRotation = Quaternion.identity;
@@ -140,13 +141,22 @@ public class PlayerHands : MonoBehaviour
     // ---------- 몸짓 시작 (다른 스크립트가 부른다) ----------
 
     // 공격 키: 빈손이면 주먹, 무언가 들었으면 그것으로 찌르듯 내민다 (단검·라이터)
-    public void PlayPunch() => StartMove(heldId == null ? Move.Punch : Move.Stab, heldId == null ? 0.3f : 0.34f);
-    public void PlaySwing() => StartMove(Move.Swing, 0.5f);
-    // 단검: 왼쪽 위→오른쪽 아래, 오른쪽 위→왼쪽 아래 대각선 베기를 번갈아
-    public void PlaySlash()
+    // 돌려주는 값: 무기가 닿는 순간과 휘두르는 소리를 낼 때 (초). PlayerCombat이 피해·소리를 여기에 맞춘다
+    public MeleeTiming PlayPunch()
     {
-        StartMove(slashRight ? Move.SlashRL : Move.SlashLR, 0.42f);
+        if (heldId == null) return StartMelee(Move.Punch, FistPunch);
+        StartMove(Move.Stab, 0.34f); // 무기가 아닌 것(라이터 등)은 예전처럼 내민다
+        return new MeleeTiming { Contact = 0.10f, Whoosh = 0f };
+    }
+    public MeleeTiming PlaySwing() => StartMelee(Move.Swing, BatSwing);
+    // 단검: 오른쪽 위→왼쪽 아래, 왼쪽 위→오른쪽 아래 대각선 베기를 번갈아. 1.2초 넘게 쉬었으면 첫 베기는 늘 오른쪽 위에서 (자연스러운 첫 동작)
+    public MeleeTiming PlaySlash()
+    {
+        if (Time.time - lastSlashAt > 1.2f) slashRight = true;
+        lastSlashAt = Time.time;
+        var t = StartMelee(slashRight ? Move.SlashRL : Move.SlashLR, slashRight ? SlashForehand : SlashBackhand);
         slashRight = !slashRight;
+        return t;
     }
     // 버리기: 손을 앞·아래로 휙 내리며 놓는다
     public void PlayToss() => StartMove(Move.Toss, 0.32f);
@@ -178,6 +188,7 @@ public class PlayerHands : MonoBehaviour
         // (구운 고기는 첫 소리가 0.45초(EffectAudio.MeatBiteAt)에 있어, 그 전에 끊기면 먹은 소리가 하나도 나지 않았다).
         // 새 쓰기 몸짓의 시작(UpdateSwap)은 뺀다: 거기서는 useCues가 이미 새 아이템 것이라 첫 소리가 두 번 난다
         if (m != Move.Use) CutUse();
+        melee = null; // 키 몸짓이면 StartMelee가 이어서 정한다
         move = m;
         moveTime = seconds;
         moveT = 0;
@@ -256,7 +267,8 @@ public class PlayerHands : MonoBehaviour
         if (moveT < 1f)
         {
             float before = moveT;
-            moveT = Mathf.Min(1f, moveT + dt / moveTime);
+            moveT = Mathf.Min(1f, moveT + (melee != null ? MeleeAdvance(dt) : dt) / moveTime);
+            if (moveT >= 1f && melee != null) ClearMelee();
             // 라이터: 엄지로 휠을 긁는 순간 불이 붙는다
             if (move == Move.Flick && before < 0.45f && moveT >= 0.45f && lighterFlame != null)
             {
@@ -329,8 +341,10 @@ public class PlayerHands : MonoBehaviour
         tip.SetParent(model, false);
         tip.localPosition = spec.Point + spec.Axis.normalized * (0.32f / Mathf.Max(0.3f, spec.Scale));
         trail = tip.gameObject.AddComponent<TrailRenderer>();
-        trail.time = 0.14f;
-        trail.startWidth = 0.035f;
+        // 짧고 가는 꼬리 (12-03: 0.14초·3.5 cm는 휘두른 자리에 띠가 오래 남았다). 방망이는 조금 굵게
+        bool bat = spec.Pose == HoldPose.Upright;
+        trail.time = bat ? 0.08f : 0.06f;
+        trail.startWidth = bat ? 0.05f : 0.02f;
         trail.endWidth = 0f;
         trail.minVertexDistance = 0.005f;
         trail.sharedMaterial = Resources.Load<Material>("Effects/M_WeatherRain");
@@ -344,7 +358,8 @@ public class PlayerHands : MonoBehaviour
     void UpdateTrail()
     {
         if (trail == null) return;
-        bool swinging = (move == Move.Swing || move == Move.Stab || move == Move.SlashLR || move == Move.SlashRL) && moveT > 0.1f && moveT < 0.65f;
+        // 키 몸짓은 무기가 가장 빠른 구간(표의 TrailFrom~TrailTo)에만, 예전 찌르기는 예전처럼
+        if (!MeleeTrail(out bool swinging)) swinging = move == Move.Stab && moveT > 0.1f && moveT < 0.65f;
         if (trail.emitting == swinging) return;
         if (swinging) trail.Clear();
         trail.emitting = swinging;
@@ -634,15 +649,19 @@ public class PlayerHands : MonoBehaviour
 
         // 달리기: 양팔을 엇갈려 앞뒤로 젓는다 (빈손이면 크게, 물건을 들었으면 작게). 바꿔 들 때는 화면 아래로 내린다
         float l = Ease(lower);
-        float pr = pump * (heldSpec == null ? 1f : 0.45f);
+        float pr = pump * (heldSpec == null ? 1f : 0.45f) * (1f - 0.7f * meleeEnv); // 휘두르는 동안은 달리기 팔 젓기를 줄인다
         wrist += new Vector3(-0.02f * pr - 0.025f * run, -0.04f * run + 0.085f * pr, 0.13f * pr - 0.02f * run) + new Vector3(0.03f, -0.2f, -0.08f) * l;
         rot = Quaternion.Euler(16f * run + 45 * l - 28f * pr, -5f * pr, 9f * pr) * rot;
         float wr = Ease(wallR); // 벽이 가까우면 아래·몸 쪽으로 내리고 앞으로 숙인다
         wrist += WallPull * wr;
         rot = Quaternion.Euler(WallTilt * wr, 0f, 0f) * rot;
         // 손은 turn만큼 돌고, 팔뚝은 그 일부만 돈다
-        var forearm = Quaternion.Slerp(Quaternion.identity, turn, ArmShare) * rot;
-        var wristBend = Quaternion.Inverse(forearm) * turn * rot * bend;
+        // (주먹·방망이·단검은 팔뚝이 손목 이동을 따라간다: MeleeForearm)
+        if (!MeleeForearm(rot, turn, bend, out var forearm, out var wristBend))
+        {
+            forearm = Quaternion.Slerp(Quaternion.identity, turn, ArmShare) * rot;
+            wristBend = Quaternion.Inverse(forearm) * turn * rot * bend;
+        }
         // 연출로 손을 붙이면 든 물건은 잠시 감춘다 (연출이 직접 들게 한 물건은 그대로 보인다)
         bool showHeld = lockWeight <= 0.3f || (scriptItem != null && heldId == scriptItem);
         if (heldModel != null && heldModel.activeSelf != showHeld) heldModel.SetActive(showHeld);
@@ -710,17 +729,21 @@ public class PlayerHands : MonoBehaviour
     void ApplyLeftLock(ref Vector3 wrist, ref Quaternion forearm, ref Quaternion bend)
     {
         if (lockWeightL <= 0) return;
+        BlendLeftLock(ref wrist, ref forearm, ref bend, handsRoot.InverseTransformPoint(lockWristL), Quaternion.Inverse(handsRoot.rotation) * lockRotL, lockWeightL);
+    }
+
+    // 왼손 손목을 화면 좌표 local에 두고 손이 localRot을 향하게 weight만큼 섞는다 (팔꿈치는 바깥 아래, 손목은 사람만큼만 꺾인다)
+    void BlendLeftLock(ref Vector3 wrist, ref Quaternion forearm, ref Quaternion bend, Vector3 local, Quaternion localRot, float weight)
+    {
         var shoulder = new Vector3(-ShoulderLocal.x, ShoulderLocal.y, ShoulderLocal.z);
-        var local = handsRoot.InverseTransformPoint(lockWristL);
-        var localRot = Quaternion.Inverse(handsRoot.rotation) * lockRotL;
         var elbow = ElbowFor(shoulder, local, shoulder + new Vector3(-0.35f, -0.6f, 0.1f));
         var foreRot = Quaternion.LookRotation(local - elbow, localRot * Vector3.up);
         var bendRot = Quaternion.Inverse(foreRot) * localRot;
         float bendAngle = Quaternion.Angle(Quaternion.identity, bendRot);
         if (bendAngle > MaxWristBend) bendRot = Quaternion.Slerp(Quaternion.identity, bendRot, MaxWristBend / bendAngle);
-        wrist = Vector3.Lerp(wrist, local, lockWeightL);
-        forearm = Quaternion.Slerp(forearm, foreRot, lockWeightL);
-        bend = Quaternion.Slerp(bend, bendRot, lockWeightL);
+        wrist = Vector3.Lerp(wrist, local, weight);
+        forearm = Quaternion.Slerp(forearm, foreRot, weight);
+        bend = Quaternion.Slerp(bend, bendRot, weight);
     }
 
     // 연출용: 든 물건을 내려놓는다(true) / 다시 든다(false). 손이 화면 아래로 내려갔다가 빈손으로 올라온다
@@ -757,6 +780,7 @@ public class PlayerHands : MonoBehaviour
     // 몸짓을 기본 자세 위에 얹는다 (손목을 화면 좌표로 옮기고, 손을 turn만큼 돌린다)
     void ApplyMove(ref Vector3 wrist, ref Quaternion turn)
     {
+        if (melee != null) { ApplyMelee(ref wrist, ref turn); return; } // 주먹·방망이·단검 (PlayerHands.Melee.cs)
         float t = moveT;
         float p = Mathf.Sin(t * Mathf.PI);
         // 빨리 나갔다가 천천히 돌아오는 곡선
@@ -764,41 +788,16 @@ public class PlayerHands : MonoBehaviour
         Vector3 d = Vector3.zero, e = Vector3.zero;
         switch (move)
         {
-            case Move.Punch:
-                d = new Vector3(-0.08f, 0.06f, 0.24f) * thrust;
-                e = new Vector3(-10, -15, 0) * thrust;
-                HandRig.Blend(target, HandRig.Fist, Mathf.Clamp01(p * 3), target);
-                break;
             case Move.Stab:
                 d = new Vector3(-0.06f, 0.04f, 0.22f) * thrust;
                 e = new Vector3(-6, -8, 0) * thrust;
                 break;
-            case Move.Swing:
-            {
-                // 오른쪽 위로 젖혔다가 왼쪽 아래로 크게 휘두른다
-                float w = t < 0.3f ? Ease(t / 0.3f) : 1 - Ease((t - 0.3f) / 0.7f);
-                float s = t < 0.3f ? 0 : Mathf.Sin((t - 0.3f) / 0.7f * Mathf.PI);
-                d = new Vector3(0.05f * w - 0.25f * s, 0.06f * w - 0.08f * s, -0.02f * w + 0.08f * s);
-                e = new Vector3(-20 * w + 45 * s, 0, -20 * w + 75 * s);
-                break;
-            }
             case Move.Toss:
                 // 손을 앞·아래로 휙 내리며 손가락을 편다 (아이템은 PickupItem.Throw가 날린다)
                 d = new Vector3(-0.02f, -0.06f, 0.14f) * thrust;
                 e = new Vector3(38f, 0, 0) * thrust;
                 HandRig.Blend(target, HandRig.Open, Mathf.Clamp01((t - 0.2f) * 3f), target);
                 break;
-            case Move.SlashLR:
-            case Move.SlashRL:
-            {
-                // 반대쪽 위로 젖혔다가(w) 대각선으로 그어 내린다(c): 왼쪽 위→오른쪽 아래, 다음 번엔 오른쪽 위→왼쪽 아래
-                float sideSign = move == Move.SlashLR ? 1f : -1f;
-                float w = t < 0.22f ? Ease(t / 0.22f) : t < 0.55f ? 1f - Ease((t - 0.22f) / 0.33f) : 0f;
-                float c = t < 0.22f ? 0f : t < 0.55f ? Ease((t - 0.22f) / 0.33f) : 1f - Ease((t - 0.55f) / 0.45f);
-                d = new Vector3(-0.12f * sideSign * w + 0.14f * sideSign * c, 0.08f * w - 0.09f * c, -0.03f * w + 0.1f * c);
-                e = new Vector3(-15f * w + 20f * c, 30f * sideSign * w - 35f * sideSign * c, -25f * sideSign * w + 40f * sideSign * c);
-                break;
-            }
             case Move.Shoot:
             {
                 // 고무줄을 놓는 순간 손이 앞으로 튕겼다가 돌아온다
@@ -935,9 +934,14 @@ public class PlayerHands : MonoBehaviour
         }
         else leftSwap = Mathf.MoveTowards(leftSwap, 0f, dt / 0.26f);
         float swap = Ease(leftSwap);
-        if (leftModel != null && leftHolds && leftModel.activeSelf == lockWeightL > 0.3f) leftModel.SetActive(lockWeightL <= 0.3f); // 연출로 왼손을 붙이면 손전등은 잠시 감춘다
+        // 연출로 왼손을 붙이면 손전등은 잠시 감춘다. 두 손 내리찍기 동안은 주머니에 꽂아 감추고 불빛은 가슴에서 비춘다
+        float smashGrip = SmashGrip();
+        bool pocketed = leftHolds && SmashDip() > 0.7f; // 손이 화면 아래로 내려가 있는 동안
+        bool hideLeft = lockWeightL > 0.3f || pocketed;
+        if (leftModel != null && leftHolds && leftModel.activeSelf == hideLeft) leftModel.SetActive(!hideLeft);
+        PocketLight(pocketed);
 
-        bool show = leftHolds || leftSwap < 1f || wrap > 0.001f || run > 0.01f || lockWeightL > 0f;
+        bool show = leftHolds || leftSwap < 1f || wrap > 0.001f || run > 0.01f || lockWeightL > 0f || smashGrip > 0f;
         if (left.Elbow.gameObject.activeSelf != show) left.Elbow.gameObject.SetActive(show);
         if (!show) return;
         if (!leftHolds)
@@ -979,6 +983,8 @@ public class PlayerHands : MonoBehaviour
         }
         // 벽이 가까우면 손을 거둔다 (불빛 방향은 그대로). 켠 손전등은 아래로 내리면 불빛이 화면 밑으로 빠져 벽을 못 비추므로 몸 쪽으로만 당긴다
         wrist += Vector3.Lerp(WallPullLight, new Vector3(-WallPull.x, WallPull.y, WallPull.z), l) * Ease(wallL);
+        MeleeLeft(ref wrist, ref forearm, true, on); // 휘두르는 동안 몸통이 돌아 왼팔도 함께 돈다
+        SmashLeft(ref wrist, ref forearm, ref bend, true); // 두 손 내리찍기: 손전등을 주머니에 꽂고 손잡이를 쥔다
         ApplyLeftLock(ref wrist, ref forearm, ref bend);
         left.Place(wrist, forearm, bend);
 
@@ -987,6 +993,7 @@ public class PlayerHands : MonoBehaviour
         leftFingers[3] += 30 * c;
         if (k > 0) HandRig.Blend(leftFingers, HandRig.Open, k, leftFingers);
         if (lockWeightL > 0 && lockFingersL != null) HandRig.Blend(leftFingers, lockFingersL, lockWeightL, leftFingers);
+        if (smashGrip > 0f) HandRig.Blend(leftFingers, gripPose, smashGrip, leftFingers); // 방망이 손잡이를 감아쥔다 (오른손 쥔 모양, 두 손은 거울)
         left.Apply(leftFingers);
     }
 
@@ -1009,10 +1016,14 @@ public class PlayerHands : MonoBehaviour
         }
         var bend = Quaternion.identity;
         wrist += new Vector3(-WallPull.x, WallPull.y, WallPull.z) * Ease(wallL); // 벽이 가까우면 아래·몸 쪽으로 내린다
+        MeleeLeft(ref wrist, ref forearm, false, false);
+        SmashLeft(ref wrist, ref forearm, ref bend, false);
         ApplyLeftLock(ref wrist, ref forearm, ref bend);
         left.Place(wrist, forearm, bend);
         HandRig.Blend(HandRig.Relaxed, HandRig.Open, Mathf.Max(0.85f * run, k), leftFingers);
         if (lockWeightL > 0 && lockFingersL != null) HandRig.Blend(leftFingers, lockFingersL, lockWeightL, leftFingers);
+        float smashGrip = SmashGrip();
+        if (smashGrip > 0f) HandRig.Blend(leftFingers, gripPose, smashGrip, leftFingers);
         left.Apply(leftFingers);
     }
 
