@@ -174,7 +174,8 @@ public class GameBalance : ScriptableObject
     // 2026-12-01부터 보스 셋의 값도 GameBalance.asset에 저장돼 있다 (값 그대로). 바꿀 때는 인스펙터에서 고쳐 저장하고, 아래 기본값도 같은 값으로 맞춘다 (기본값만 고치면 반영되지 않는다)
     public EnemyStats bossFire = new EnemyStats("불탄 소방관", 550, 22, 9, 2.6f, 67);
     public EnemyStats bossChief = new EnemyStats("관리소장", 650, 28, 7, 3f, 67);
-    public EnemyStats bossTech = new EnemyStats("통신 수리공", 500, 20, 10, 2.2f, 67);
+    // 12-03 (사용자 "수리공 손보기"): 70일째 배율로 재니 수리공만 회복 없이 못 버텼다 (끌어당겨 연달아 맞음, 145~358). 피해 20 → 15
+    public EnemyStats bossTech = new EnemyStats("통신 수리공", 500, 15, 10, 2.2f, 67);
     [Tooltip("좀비가 배회할 때 속도(m/s)")]
     public float zombieWanderSpeed = 0.7f;
     public float zombieSightRange = 11f;

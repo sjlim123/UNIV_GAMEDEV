@@ -6,7 +6,8 @@ using UnityEngine.AI;
 // 102동 보스 방 = 옥탑 기계실 (2026-12-01, 사용자 "보스전 진입식으로 해서 다른 공간으로 이동", "옥탑 기계실", "상자를 보스 방 안으로",
 // "나갈수 있도록 하되 보스전은 매번 초기화").
 // 옥상 남쪽 끝의 철문을 열면 화면이 어두워졌다가 기계실 안으로, 안의 철문으로 다시 옥상으로 나온다 (같은 높이의 먼 곳에 지은 방이라 떨어짐 판정이 없다).
-// 싸움은 웨이브 셋 (사용자 12-01): 1웨이브 감염자 둘 → 2웨이브 원거리 감염자 셋 (공격 속도 75%) → 3웨이브 보스. 앞 웨이브를 다 쓰러뜨리면 3초 쉬고 다음.
+// 싸움은 웨이브 셋 (사용자 12-01): 1웨이브 감염자 둘 → 2웨이브 원거리 감염자 셋 (공격 속도 75%) → 3웨이브 보스. 앞 웨이브를 다 쓰러뜨리면 5초 쉬고 다음.
+// 쉬는 5초 동안 체력이 15 차오른다 (사용자 12-01 "웨이브 사이 회복하되 3초 말고 5초": 잘 피하는 대본으로도 통신 수리공 판은 회복 없이 128을 받았다).
 // 나가면 남은 놈은 사라지고, 다시 들어오면 1웨이브부터 (보스는 처음 체력). 보스를 쓰러뜨렸으면 더는 아무것도 나오지 않는다.
 // 웨이브 놈은 아무것도 떨어뜨리지 않는다 (드나들며 되풀이해 줍지 못하게). 통신 중계기함은 방 안쪽 벽에 있고, 보스가 살아 있으면 뜯을 수 없다 (LootCache.guard)
 public class BossRoom : MonoBehaviour
@@ -24,7 +25,8 @@ public class BossRoom : MonoBehaviour
     public int Wave { get; private set; } // 0 = 아직 (또는 밖), 1·2 = 감염자 웨이브, 3 = 보스
     public bool Cleared => Boss != null && Boss.IsDead;
 
-    const float FadeSeconds = 0.35f, FirstWaveDelay = 1.5f, WaveRest = 3f;
+    const float FadeSeconds = 0.35f, FirstWaveDelay = 1.5f, WaveRest = 5f;
+    const float RestHeal = 15f; // 웨이브 사이 쉬는 동안 차오르는 체력 (5초에 걸쳐 고르게)
     const float WaveRangedAttackSpeed = 0.75f; // 사용자 12-01 "보스전 한정으로 원거리 공격자의 공격속도 75%"
     static readonly ZombieKind[][] Waves =
     {
@@ -113,6 +115,10 @@ public class BossRoom : MonoBehaviour
         }
         if (nextWaveAt > 0f)
         {
+            // 1·2웨이브 뒤 쉬는 동안 체력이 고르게 차오른다 (처음 들어와 1웨이브를 기다리는 동안은 아니다)
+            var gm = GameManager.Instance;
+            if (Wave >= 1 && gm != null && gm.State != null && gm.State.Health > 0f)
+                gm.State.Health = Mathf.Min(gm.State.MaxHealth, gm.State.Health + RestHeal / WaveRest * Time.deltaTime);
             if (Time.time >= nextWaveAt) StartWave(Wave + 1);
             return;
         }
@@ -127,7 +133,7 @@ public class BossRoom : MonoBehaviour
         if (Wave >= 1 && Wave <= Waves.Length && AllDown())
         {
             nextWaveAt = Time.time + WaveRest;
-            GameManager.Instance?.UI.ShowMessage(Wave == Waves.Length ? "기계 뒤에서 묵직한 발소리가 다가온다…" : "어둠 속에서 또 무언가 기어 나온다…", 2.5f);
+            GameManager.Instance?.UI.ShowMessage("숨을 고른다… " + (Wave == Waves.Length ? "기계 뒤에서 묵직한 발소리가 다가온다." : "어둠 속에서 또 무언가 기어 나온다."), 3f);
         }
     }
 

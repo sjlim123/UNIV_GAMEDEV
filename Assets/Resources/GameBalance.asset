@@ -135,7 +135,7 @@ MonoBehaviour:
   bossTech:
     displayName: "\uD1B5\uC2E0 \uC218\uB9AC\uACF5"
     health: 500
-    damage: 20
+    damage: 15
     speed: 10
     attackDelay: 2.2
     fromTurn: 67

@@ -450,7 +450,7 @@ public class Zombie : MonoBehaviour, IDamageable
         ProceduralAudio.PlayAt(ProceduralAudio.Hit(), playerPos, 0.9f, HeavyBody ? 0.6f : 0.9f);
         UIManager.LastHitFrom = transform.position;
         // 통신 수리공 보스: 낚아채 제 쪽으로 끌어당긴다
-        if (Kind == ZombieKind.BossTech) PushPlayer(player, transform.position - playerPos, Mathf.Min(1.4f, Mathf.Max(0f, dist - 1.2f)));
+        if (Kind == ZombieKind.BossTech) PushPlayer(player, transform.position - playerPos, Mathf.Min(0.7f, Mathf.Max(0f, dist - 1.2f))); // 12-03: 1.4 → 0.7 m (끌려가 벽 쪽에서 연달아 맞던 것)
         GameManager.Instance.Damage(damage, DeathReason());
     }
 
