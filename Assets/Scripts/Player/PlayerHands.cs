@@ -681,7 +681,7 @@ public partial class PlayerHands : MonoBehaviour
             wristBend = Quaternion.Slerp(wristBend, bendRot, lockWeight);
             if (lockFingers != null) HandRig.Blend(target, lockFingers, lockWeight, target);
         }
-        right.Place(wrist, forearm, wristBend);
+        PlaceArm(right, ref springR, wrist, forearm, wristBend, dt, lockWeight); // 완충 + 어깨 기준 팔뚝 (PlayerHands.Arm.cs)
 
         float k = 1 - Mathf.Exp(-dt * 28);
         for (int i = 0; i < HandRig.PoseLength; i++) fingers[i] = Mathf.Lerp(fingers[i], target[i], k);
@@ -943,10 +943,10 @@ public partial class PlayerHands : MonoBehaviour
 
         bool show = leftHolds || leftSwap < 1f || wrap > 0.001f || run > 0.01f || lockWeightL > 0f || smashGrip > 0f;
         if (left.Elbow.gameObject.activeSelf != show) left.Elbow.gameObject.SetActive(show);
-        if (!show) return;
+        if (!show) { springL.Valid = false; return; } // 다시 보일 때는 완충 없이 제자리에서 시작한다
         if (!leftHolds)
         {
-            PoseLeftEmpty(wrap, swap);
+            PoseLeftEmpty(dt, wrap, swap);
             return;
         }
         if (on != wasOn)
@@ -986,7 +986,7 @@ public partial class PlayerHands : MonoBehaviour
         MeleeLeft(ref wrist, ref forearm, true, on); // 휘두르는 동안 몸통이 돌아 왼팔도 함께 돈다
         SmashLeft(ref wrist, ref forearm, ref bend, true); // 두 손 내리찍기: 손전등을 주머니에 꽂고 손잡이를 쥔다
         ApplyLeftLock(ref wrist, ref forearm, ref bend);
-        left.Place(wrist, forearm, bend);
+        PlaceArm(left, ref springL, wrist, forearm, bend, dt, Mathf.Max(lockWeightL, smashGrip));
 
         System.Array.Copy(leftGrip, leftFingers, HandRig.PoseLength);
         leftFingers[2] += 25 * c;
@@ -999,7 +999,7 @@ public partial class PlayerHands : MonoBehaviour
 
     // 손전등을 넣어 둔 왼손: 힘을 뺀 빈손(오른손 빈손의 거울). 달리면 오른손과 엇갈려 젓고 손을 편다. 붕대를 감을 때는 팔을 든다.
     // swap: 꺼내거나 넣으며 화면 아래로 내린 정도
-    void PoseLeftEmpty(float wrap, float swap)
+    void PoseLeftEmpty(float dt, float wrap, float swap)
     {
         var wrist = new Vector3(-ReadyWrist.x, ReadyWrist.y, ReadyWrist.z);
         var forearm = HandRig.Look(new Vector3(-ReadyFingers.x, ReadyFingers.y, ReadyFingers.z), new Vector3(-ReadyThumb.x, ReadyThumb.y, ReadyThumb.z));
@@ -1019,7 +1019,7 @@ public partial class PlayerHands : MonoBehaviour
         MeleeLeft(ref wrist, ref forearm, false, false);
         SmashLeft(ref wrist, ref forearm, ref bend, false);
         ApplyLeftLock(ref wrist, ref forearm, ref bend);
-        left.Place(wrist, forearm, bend);
+        PlaceArm(left, ref springL, wrist, forearm, bend, dt, Mathf.Max(lockWeightL, SmashGrip()));
         HandRig.Blend(HandRig.Relaxed, HandRig.Open, Mathf.Max(0.85f * run, k), leftFingers);
         if (lockWeightL > 0 && lockFingersL != null) HandRig.Blend(leftFingers, lockFingersL, lockWeightL, leftFingers);
         float smashGrip = SmashGrip();
