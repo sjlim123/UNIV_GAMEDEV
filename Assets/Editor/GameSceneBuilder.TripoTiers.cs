@@ -150,6 +150,8 @@ public static partial class GameSceneBuilder
     {
         { "shelter_radio_01", TtRadioCone },
     };
+    // TtTriFilter = 판을 만들기 전에 원본 면을 거른다 (떨어진 작은 덩어리 빼기, 아이템 spec.dropShells, 2026-12-03 전자기판). 남긴 면이 쓰지 않는 꼭짓점은 자리를 옮겨도 된다
+    static readonly Dictionary<string, System.Func<Vector3[], int[], int[]>> TtTriFilter = new Dictionary<string, System.Func<Vector3[], int[], int[]>>();
 
     // 라디오 스피커 (판 좌표, 앞면이 -Z, 모델 가로 = 1): 축 x·y, 떼는 반지름, 앞판 z, 콘에서 가장 깊은 곳 z. 11-27 텍스처 색과 깊이로 잰 값 —
     // 축 둘레 반지름 0.06 안은 먼지 덮개, 0.1925까지 황토색 종이, 0.195~0.2425는 검은 테두리(엣지), 그 밖은 쇠 테.
@@ -378,6 +380,7 @@ public static partial class GameSceneBuilder
         // 원본 꼭짓점을 '앞 = +Z' 좌표로
         var pos = src.vertices; var nrm = src.normals; var uv = src.uv; var tri0 = src.triangles;
         for (int i = 0; i < pos.Length; i++) { pos[i] = mm.MultiplyPoint3x4(pos[i]); nrm[i] = nm.MultiplyVector(nrm[i]).normalized; }
+        if (TtTriFilter.TryGetValue(id, out var triFilter)) tri0 = triFilter(pos, tri0);
         string deformNote = TtDeform.TryGetValue(id, out var deform) ? deform(pos, nrm) : null;
         TtCut.TryGetValue(id, out var cut);
         var srcTex = new Texture2D(2, 2, TextureFormat.RGBA32, true);

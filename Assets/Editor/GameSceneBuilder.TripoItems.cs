@@ -62,6 +62,7 @@ public static partial class GameSceneBuilder
         public ItMarkRow[] marks = new ItMarkRow[0];
         public ItCutRow cut = new ItCutRow();
         public ItWorldOnlyRow[] worldOnly = new ItWorldOnlyRow[0]; // 다른 아이템 폴더의 모델을 WorldOnly/<name>으로 (바닥·아이콘에만, 손에 들면 감춤: 라이터 옆 부싯돌, 2026-11-30)
+        public int dropShells; // 0 = 안 뺌. 면 수가 이 이하인 따로 떨어진 덩어리를 모든 판에서 뺀다 (꼭짓점을 0.01 mm 격자로 이어 잰다, 2026-12-03 전자기판의 떠 있는 부품)
     }
 
     struct ItFit { public float k; public Vector3 off; }
@@ -280,6 +281,29 @@ public static partial class GameSceneBuilder
         if (s.rebake != null && s.rebake.Length > 0) TtForceRebake[fid] = s.rebake; else TtForceRebake.Remove(fid);
         TtDeform[fid] = (p, n) => ItNormalize(s, fid, p, n);
         if (ItHasCut(s)) TtCut[fid] = v => ItInCut(s, fid, v); else TtCut.Remove(fid);
+        if (s.dropShells > 0) TtTriFilter[fid] = (p, tr) => ItDropShells(fid, p, tr, s.dropShells); else TtTriFilter.Remove(fid);
+    }
+
+    // 떨어진 작은 덩어리 빼기: 같은 자리 꼭짓점을 이어 면을 덩어리로 묶고, 면 수가 limit 이하인 덩어리를 뺀다.
+    // 빠진 면만 쓰던 꼭짓점은 남은 꼭짓점 하나의 자리로 옮긴다 (맞추기·굽기 경계 상자가 빠진 조각을 세지 않게)
+    static int[] ItDropShells(string fid, Vector3[] p, int[] tri, int limit)
+    {
+        var weld = new Dictionary<Vector3Int, int>(); var wid = new int[p.Length];
+        for (int i = 0; i < p.Length; i++) { var k = Vector3Int.RoundToInt(p[i] * 100000f); if (!weld.TryGetValue(k, out int w)) { w = weld.Count; weld[k] = w; } wid[i] = w; }
+        var par = new int[weld.Count]; for (int i = 0; i < par.Length; i++) par[i] = i;
+        System.Func<int, int> find = null; find = x => { while (par[x] != x) { par[x] = par[par[x]]; x = par[x]; } return x; };
+        for (int t = 0; t < tri.Length; t += 3) { int a = find(wid[tri[t]]), b = find(wid[tri[t + 1]]), c = find(wid[tri[t + 2]]); par[b] = a; par[find(c)] = find(a); }
+        var cnt = new Dictionary<int, int>(); for (int t = 0; t < tri.Length; t += 3) { int r = find(wid[tri[t]]); cnt[r] = (cnt.TryGetValue(r, out int c0) ? c0 : 0) + 1; }
+        var keep = new List<int>(tri.Length); var used = new bool[p.Length]; int dropF = 0; var dropR = new HashSet<int>();
+        for (int t = 0; t < tri.Length; t += 3)
+        {
+            int r = find(wid[tri[t]]);
+            if (cnt[r] <= limit) { dropF++; dropR.Add(r); continue; }
+            for (int k = 0; k < 3; k++) { keep.Add(tri[t + k]); used[tri[t + k]] = true; }
+        }
+        if (keep.Count > 0) { var anchor = p[keep[0]]; for (int i = 0; i < p.Length; i++) if (!used[i]) p[i] = anchor; }
+        Debug.Log($"[GameSceneBuilder] {fid}: 떨어진 작은 덩어리 {dropR.Count}개 · 면 {dropF}개 뺌 (남은 면 {keep.Count / 3})");
+        return keep.ToArray();
     }
 
     // 들여오기 설정: FBX는 재질·애니메이션 없이 (Tripo.cs와 같다), q3 jpg는 tex[3] 크기에 밉 제한을 받지 않게 (손에 든 q3은 '낮음'에서도 줄지 않는다, Docs/텍스처_규칙.md)
