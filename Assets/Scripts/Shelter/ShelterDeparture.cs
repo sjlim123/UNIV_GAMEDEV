@@ -56,7 +56,7 @@ public class ShelterDeparture : MonoBehaviour
 
         front = -door.forward;                      // 문의 앞면은 -Z (복도 쪽)
         pRight = Vector3.Cross(Vector3.up, -front); // 문을 보고 선 사람의 오른쪽
-        float eyeHeight = pc.cameraRoot.position.y - pc.transform.position.y;
+        float eyeHeight = pc.EyeBaseHeight; // 시선 각도에 따라 눈이 조금 움직이므로(BodyFrame) 흔들림 없는 눈높이를 쓴다
         wheelC = wheel != null ? wheel.position : door.position + front * 0.1f + Vector3.up * 0.05f;
         wheelRot0 = wheel != null ? wheel.rotation : Quaternion.identity;
         if (Vector3.Dot(Radial(60f), pRight) < 0) spin = -1f;

@@ -71,6 +71,20 @@ public class PlayerShadowBody : MonoBehaviour
     Transform model;
     SkinnedMeshRenderer[] tiers;
     int tierOn = -2;
+    // 화면에 보이는 몸 (12-03 '몸 하나로 합치기', player_fp_body): 머리를 잘라 낸 몸통·다리와 왼팔·오른팔. 그림자는 드리우지 않는다
+    // (그림자는 머리까지 있는 그림자 메시 Shadow_q*가 같은 뼈대로 드리운다). 1인칭 팔이 화면에 있는 쪽 팔은 감춘다
+    public static bool FpVisible = true;       // 끄면 예전처럼 그림자만 (전후 사진용 스위치)
+    SkinnedMeshRenderer visBody, visArmL, visArmR;
+    Transform eyeLT, eyeRT;
+    bool visOn;
+    // 연출(출발·연료 붓기)에서 카메라가 걸어갈 때: 몸은 카메라 밑을 따라가며 그만큼 걷는다
+    public static bool HideInCinematic;        // 연출이 몸을 감추고 싶을 때 (연료 붓기에서 몸통이 통을 가리면)
+    Vector3 cineLast, cineVel;
+    bool cineHas;
+    // 품질이 높으면(세부 묘사 높음 이상) 보이는 몸에 텍스처 1024 재질 (q2 재질, 같은 UV). 프리팹의 Vis_MatHi가 들고 있다
+    Material visMatLo, visMatHi;
+    int visMatOn = -1;
+    static readonly RaycastHit[] footHits = new RaycastHit[8];
     Bone hips, chest, neckB, headB;
     Bone[] upLeg = new Bone[2], loLeg = new Bone[2], footB = new Bone[2];
     Bone[] upArm = new Bone[2], loArm = new Bone[2], handB = new Bone[2];
@@ -95,7 +109,8 @@ public class PlayerShadowBody : MonoBehaviour
         cc = GetComponent<CharacterController>();
         root = new GameObject("ShadowBody").transform;
         root.SetParent(transform, false);
-        var prefab = Resources.Load<GameObject>("Player/player_shadow_body");
+        var prefab = Resources.Load<GameObject>("Player/player_fp_body");
+        if (prefab == null) prefab = Resources.Load<GameObject>("Player/player_shadow_body");
         if (prefab != null && BuildSkinned(prefab)) skinned = true;
         else BuildCapsules();
     }
@@ -110,15 +125,27 @@ public class PlayerShadowBody : MonoBehaviour
         tiers = new SkinnedMeshRenderer[2];
         foreach (var r in model.GetComponentsInChildren<SkinnedMeshRenderer>(true))
         {
+            r.enabled = false;
+            if (r.name == "Vis_Body") { visBody = r; visMatLo = r.sharedMaterial; }
+            else if (r.name == "Vis_ArmL") visArmL = r;
+            else if (r.name == "Vis_ArmR") visArmR = r;
+            if (r.name.StartsWith("Vis_"))
+            {
+                r.shadowCastingMode = ShadowCastingMode.Off;
+                r.receiveShadows = true;
+                continue;
+            }
             if (r.name == "Shadow_q0") tiers[0] = r;
             else if (r.name == "Shadow_q1") tiers[1] = r;
-            r.enabled = false;
             r.shadowCastingMode = ShadowCastingMode.ShadowsOnly;
             r.receiveShadows = false;
         }
         var all = model.GetComponentsInChildren<Transform>(true);
         System.Func<string, Transform> find = n => { foreach (var t in all) if (t.name == n) return t; return null; };
         var hipsT = find("Hips"); var neckT = find("Neck"); var eyeL = find("Left_Eye"); var eyeR = find("Right_Eye");
+        eyeLT = eyeL; eyeRT = eyeR;
+        foreach (var mr in model.GetComponentsInChildren<MeshRenderer>(true))
+            if (mr.name == "Vis_MatHi") { visMatHi = mr.sharedMaterial; mr.enabled = false; }
         if (tiers[0] == null || tiers[1] == null || hipsT == null || neckT == null || eyeL == null || eyeR == null)
         {
             Destroy(model.gameObject);
@@ -279,10 +306,39 @@ public class PlayerShadowBody : MonoBehaviour
         bool hide = pc.SleepBlend > 0.05f || pc.IsDead || (hands != null && hands.IsHidden);
         if (root.gameObject.activeSelf == hide) root.gameObject.SetActive(!hide);
         if (hide) return;
+        // 평소(연출·잠이 아닐 때)에는 몸이 카메라를 읽지 않는다: 발은 플레이어 발밑, 눈은 PlayerController가 정한 눈 자리(EyeLocal)
+        bool modeA = pc.CinematicBlend <= 0f && pc.SleepBlend <= 0f;
+        bool wantVis = skinned && FpVisible && visBody != null && pc.SleepBlend <= 0f && (modeA || !HideInCinematic);
+        // 연출: 몸은 카메라(눈) 밑에 서서 카메라가 보는 쪽을 보고, 카메라가 움직인 만큼 걷는다
+        Vector3 cineRootPos = Vector3.zero; Quaternion cineRootRot = Quaternion.identity; float cineEyeY = 0f;
+        if (!modeA)
+        {
+            var camT = pc.cameraRoot;
+            Vector3 eyeP = transform.InverseTransformPoint(camT.position);
+            Vector3 f = transform.InverseTransformDirection(camT.forward); f.y = 0;
+            if (f.sqrMagnitude > 1e-4f) cineRootRot = Quaternion.LookRotation(f.normalized, Vector3.up);
+            cineRootPos = new Vector3(eyeP.x, -cc.skinWidth, eyeP.z);
+            cineEyeY = eyeP.y + cc.skinWidth;
+            Vector3 wp = transform.TransformPoint(cineRootPos);
+            if (cineHas && (wp - cineLast).sqrMagnitude < 1f) cineVel = Vector3.Lerp(cineVel, (wp - cineLast) / dt, Mathf.Clamp01(dt * 10f));
+            else cineVel = Vector3.zero; // 처음이거나 순간이동
+            cineLast = wp; cineHas = true;
+        }
+        else cineHas = false;
         if (skinned)
         {
             ApplyTier();
-            if (tierOn < 0) return; // 그림자를 끄면 자세도 잡지 않는다
+            if (visOn != wantVis) { visOn = wantVis; visBody.enabled = wantVis; }
+            int hi = GameSettings.DetailQ >= 2 && visMatHi != null ? 1 : 0;
+            if (visBody != null && hi != visMatOn)
+            {
+                visMatOn = hi;
+                var m = hi == 1 ? visMatHi : visMatLo;
+                visBody.sharedMaterial = m;
+                if (visArmL != null) visArmL.sharedMaterial = m;
+                if (visArmR != null) visArmR.sharedMaterial = m;
+            }
+            if (tierOn < 0 && !visOn) return; // 그림자도 보이는 몸도 없으면 자세도 잡지 않는다
         }
 
         var balance = GameBalance.Data;
@@ -291,9 +347,17 @@ public class PlayerShadowBody : MonoBehaviour
         v.y = 0;
         float speed = pc.HorizontalSpeed;
         bool grounded = pc.IsGrounded;
+        if (!modeA)
+        {
+            v = Quaternion.Inverse(transform.rotation * cineRootRot) * cineVel; v.y = 0;
+            speed = v.magnitude;
+            grounded = true;
+        }
         moveAmount = Mathf.MoveTowards(moveAmount, grounded ? Mathf.Clamp01(speed / Mathf.Max(0.1f, balance.WalkSpeed * 0.8f)) : 0f, dt * 5);
         air = Mathf.MoveTowards(air, grounded ? 0f : 1f, dt * 6);
         crouch = Mathf.Clamp01(Mathf.InverseLerp(pc.standHeight, pc.crouchHeight, cc.height));
+        // 연출 카메라가 낮으면(연료 붓기) 그 눈높이에 맞게 앉는다
+        if (!modeA) crouch = Mathf.Max(crouch, Mathf.Clamp01(Mathf.InverseLerp(pc.standHeight - 0.15f + cc.skinWidth, pc.crouchHeight - 0.15f + cc.skinWidth, cineEyeY)));
 
         // 다리는 가는 쪽을 본다. 뒤로 가면 뒷걸음, 옆으로 가면 엉덩이를 틀어 옆걸음
         if (speed > 0.3f)
@@ -306,22 +370,44 @@ public class PlayerShadowBody : MonoBehaviour
         else legYaw = Mathf.MoveTowardsAngle(legYaw, 0, dt * 240f);
 
         // 걸음 주기: 두 걸음(왼발+오른발)에 가는 거리
-        float cycle = pc.IsRunning ? 2.4f : Mathf.Lerp(1.5f, 1.0f, crouch);
+        // 평소에는 두 걸음이 발소리 한 번 간격(Stride)이고, 오른발이 발소리에 맞춰 디딘다 (발소리는 한 발에만 난다)
+        float cycle = modeA ? pc.Stride : pc.IsRunning ? 2.4f : Mathf.Lerp(1.5f, 1.0f, crouch);
         if (grounded) phase += speed * dt / cycle * Mathf.PI * 2;
+        if (modeA && grounded && speed > 0.3f)
+        {
+            // 오른발(다리 1)은 phase가 3π/2일 때 디딘다. 발소리(StepProgress 0)에 맞게 조금씩 당긴다 (튀지 않게 초당 1.5 라디안까지)
+            float want = Mathf.PI * 2 * pc.StepProgress + Mathf.PI * 1.5f;
+            float err = Mathf.DeltaAngle(phase * Mathf.Rad2Deg, want * Mathf.Rad2Deg) * Mathf.Deg2Rad;
+            phase += Mathf.Clamp(err * 3f * dt, -1.5f * dt, 1.5f * dt);
+        }
         float stride = cycle * 0.25f * moveAmount;
         float lift = (pc.IsRunning ? 0.24f : 0.13f) * moveAmount;
 
         // 몸은 카메라(눈) 아래 바닥에 선다: 머리 흔들림·출발 연출로 카메라가 옆으로 가면 몸도 같이 간다.
         // 플레이어 발밑은 바닥에서 캐릭터 컨트롤러 피부 두께만큼 떠 있으니 몸은 그만큼 내린다
         var cam = pc.cameraRoot;
-        Vector3 eyeP = transform.InverseTransformPoint(cam.position);
         float skin = cc.skinWidth;
-        root.localPosition = new Vector3(eyeP.x, -skin, eyeP.z);
-        Vector3 eye = new Vector3(0, eyeP.y + skin, 0);
-
-        // 머리: 고개는 시선을 따라 숙이고 든다 (목을 축으로 돈다)
-        float pitch = Mathf.DeltaAngle(0, cam.localEulerAngles.x);
-        var headRot = Quaternion.Euler(Mathf.Clamp(pitch, -60, 60) * 0.8f, 0, 0);
+        Vector3 eye; float pitch; Quaternion headRot;
+        if (modeA)
+        {
+            // 평소: 발은 플레이어 발밑에 서고, 눈은 EyeLocal (걸음 흔들림은 무릎이 받는다). 머리는 시선의 일부만 숙이고 나머지는 눈을 굴리는 셈 (BodyFrame)
+            root.localPosition = new Vector3(0, -skin, 0);
+            root.localRotation = Quaternion.identity;
+            var eyeL0 = pc.EyeLocal;
+            eye = new Vector3(eyeL0.x, eyeL0.y + skin, eyeL0.z);
+            pitch = pc.Pitch;
+            headRot = Quaternion.Euler(BodyFrame.HeadPitch(pitch), 0, 0);
+        }
+        else
+        {
+            // 연출(출발·연료 붓기): 카메라가 옮겨 가므로 몸이 카메라 밑을 따라가며 카메라가 보는 쪽을 본다
+            root.localPosition = cineRootPos;
+            root.localRotation = cineRootRot;
+            eye = new Vector3(0, cineEyeY, 0);
+            Vector3 fwd = root.InverseTransformDirection(cam.forward);
+            pitch = -Mathf.Asin(Mathf.Clamp(fwd.y, -1f, 1f)) * Mathf.Rad2Deg;
+            headRot = Quaternion.Euler(BodyFrame.HeadPitch(pitch), 0, 0);
+        }
         Vector3 neck = eye + headRot * eyeToNeck;
 
         // 엉덩이: 서면 무릎이 거의 펴지는 높이, 앉으면 낮아지며 뒤로 빠진다. 걸으면 걸음마다 살짝 출렁인다
@@ -330,7 +416,7 @@ public class PlayerShadowBody : MonoBehaviour
         hipY = Mathf.Min(hipY, neck.y - 0.3f);
         float dy = neck.y - hipY;
         float lean = Mathf.Sqrt(Mathf.Max(0, torsoLen * torsoLen - dy * dy));
-        Vector3 pelvis = new Vector3(0, hipY, neck.z - lean - (pc.IsRunning ? -0.05f : 0f));
+        Vector3 pelvis = new Vector3(0, hipY, neck.z - lean - (pc.IsRunning ? -0.05f : 0f) - BodyFrame.BackPush(pitch));
         var up = (neck - pelvis).normalized;
         var yaw = Quaternion.Euler(0, legYaw, 0);
         float dir = backward ? -1f : 1f;
@@ -344,6 +430,12 @@ public class PlayerShadowBody : MonoBehaviour
             if (chest != null) TurnBone(chest, torsoRot);
             if (neckB != null) TurnBone(neckB, Quaternion.Slerp(torsoRot, headRot, 0.5f));
             if (headB != null) TurnBone(headB, headRot);
+            // 남은 오차 바로잡기: 모델 두 눈 가운데가 정확히 눈 자리(카메라)에 오게 엉덩이째 옮긴다. 다리는 아래에서 다시 풀어 발은 바닥에 그대로
+            if (eyeLT != null && eyeRT != null)
+            {
+                Vector3 d = eye - root.InverseTransformPoint((eyeLT.position + eyeRT.position) * 0.5f);
+                if (d.sqrMagnitude < 0.04f) hips.T.position += root.TransformVector(d);
+            }
         }
         else
         {
@@ -367,6 +459,8 @@ public class PlayerShadowBody : MonoBehaviour
             // 공중: 무릎을 굽혀 발을 끌어올린다 (한 발은 조금 앞)
             Vector3 tuck = new Vector3(side * 0.12f, 0.32f + hipY - standHip, i == 0 ? 0.12f : -0.1f);
             Vector3 ankle = Vector3.Lerp(yaw * (footRest + swing), tuck, air);
+            // 벽·가구 앞에서는 발(발끝까지)이 그 안으로 들어가지 않게 당긴다 (보이는 몸이 켜져 있을 때만)
+            if (visOn && air < 0.5f) ankle = KeepFootOut(ankle);
             Vector3 fwd = yaw * Vector3.forward;
             Vector3 knee = Knee(hip, ankle, thighLen, shinLen, fwd);
             // 발끝: 발을 들 때 살짝 들린다
@@ -397,6 +491,8 @@ public class PlayerShadowBody : MonoBehaviour
             Vector3 e = Vector3.zero, w = Vector3.zero;
             Quaternion hr = Quaternion.identity;
             bool follow = hands != null && hands.ArmPose(rightArm, out e, out w, out hr);
+            var visArm = rightArm ? visArmR : visArmL;
+            if (visArm != null && visArm.enabled != (visOn && !follow)) visArm.enabled = visOn && !follow;
             if (follow)
             {
                 // 1인칭 팔은 화면 아래에 보이게 눈(카메라) 바로 앞에 놓인다. 그 자리를 그대로 쓰면 그림자 몸이 두 손을 얼굴 앞에 든
@@ -475,6 +571,29 @@ public class PlayerShadowBody : MonoBehaviour
         var fl = fingers[i]; var fa = fingerAxis[i];
         for (int k = 0; k < fl.Length; k++)
             fl[k].T.localRotation = fl[k].BindLocal * Quaternion.AngleAxis(Mathf.Lerp(fl[k].CurlRest, fl[k].CurlGrip, grip[i]), fa[k]);
+    }
+
+    // 발끝(발목 앞 0.2 m)까지 벽·가구에 닿지 않게 발목을 몸 쪽으로 당긴다 (몸 기준). 움직이는 것(적·물건)은 세지 않는다
+    Vector3 KeepFootOut(Vector3 ankle)
+    {
+        var flat = new Vector3(ankle.x, 0, ankle.z);
+        float len = flat.magnitude;
+        if (len < 0.03f) return ankle;
+        const float Toe = 0.2f, Gap = 0.03f;
+        Vector3 o = root.TransformPoint(new Vector3(0, 0.22f, 0)), d = root.TransformDirection(flat / len);
+        int n = Physics.SphereCastNonAlloc(o, 0.05f, d, footHits, len + Toe + Gap, ~0, QueryTriggerInteraction.Ignore);
+        float room = len + Toe + Gap;
+        for (int k = 0; k < n; k++)
+        {
+            var h = footHits[k];
+            if (h.distance <= 0f || h.collider.attachedRigidbody != null || h.collider.transform.IsChildOf(transform)) continue;
+            if (h.collider.GetComponentInParent<UnityEngine.AI.NavMeshAgent>() != null) continue;
+            room = Mathf.Min(room, h.distance);
+        }
+        float keep = Mathf.Max(0f, room - Toe - Gap);
+        if (keep >= len) return ankle;
+        float s = keep / len;
+        return new Vector3(ankle.x * s, ankle.y, ankle.z * s);
     }
 
     // 두 마디 다리의 무릎 자리: 엉덩이~발목 거리에 맞춰 무릎을 앞(forward) 쪽으로 굽힌다

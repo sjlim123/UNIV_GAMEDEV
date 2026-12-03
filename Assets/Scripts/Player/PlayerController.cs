@@ -44,6 +44,15 @@ public class PlayerController : MonoBehaviour
     public float Noise { get; private set; }
     // 잠든 정도 (손을 감추는 데 쓴다)
     public float SleepBlend => sleepBlend;
+    // 1인칭 몸(PlayerShadowBody)이 읽는 값 (12-03): 몸은 카메라를 읽지 않고 이 값들로 자세를 잡아, 눈(EyeLocal)이 몸 머리의 눈 자리에 오게 한다
+    public float Pitch => pitch;                          // 위아래 시선 (아래가 +)
+    public float LandDip => landDip;                      // 착지 출렁임
+    public float EyeBaseHeight => cc != null ? cc.height - 0.15f : standHeight - 0.15f; // 흔들림 없는 눈높이 (플레이어 발밑 기준)
+    public float StepProgress => Mathf.Clamp01(stepDistance / Stride); // 다음 발소리까지 (0 ~ 1)
+    public Vector3 EyeLocal { get; private set; }         // 흔들림(shake)을 뺀 눈 자리 (플레이어 기준)
+#if UNITY_EDITOR
+    public static Vector2 TestMove;                       // 에디터 시험 도구가 넣는 이동 입력 (빌드에는 없다)
+#endif
 
     // 짐이 무거운가 (들 수 있는 무게의 heavyLoadRatio 이상)
     public bool IsHeavy
@@ -194,6 +203,9 @@ public class PlayerController : MonoBehaviour
             if (KeyBindings.Held(GameAction.MoveBack)) move.y -= 1;
             if (KeyBindings.Held(GameAction.MoveRight)) move.x += 1;
             if (KeyBindings.Held(GameAction.MoveLeft)) move.x -= 1;
+#if UNITY_EDITOR
+            move += TestMove;
+#endif
             if (KeyBindings.Pressed(GameAction.Crouch))
             {
                 // 머리 위가 막혀 있으면 일어설 수 없다
@@ -304,7 +316,10 @@ public class PlayerController : MonoBehaviour
 
         shake = Mathf.MoveTowards(shake, 0, dt * 1.5f);
         Vector3 shakeOffset = Random.insideUnitSphere * shake * 0.08f;
-        cameraRoot.localPosition = new Vector3(Mathf.Cos(bobTimer * 0.5f) * bobAmount * 0.6f, cc.height - 0.15f + Mathf.Sin(bobTimer) * bobAmount + landDip * 0.12f + breath, 0) + shakeOffset;
+        // 눈 자리는 여기 한 곳에서 정한다. 1인칭 몸(PlayerShadowBody)이 이 값에 머리를 맞춘다. 고개를 숙이면 목을 축으로 눈이 조금 내려가고 앞으로 나간다 (BodyFrame)
+        EyeLocal = new Vector3(Mathf.Cos(bobTimer * 0.5f) * bobAmount * 0.6f, cc.height - 0.15f + Mathf.Sin(bobTimer) * bobAmount + landDip * 0.12f + breath, 0)
+                   + BodyFrame.PivotTravel(pitch);
+        cameraRoot.localPosition = EyeLocal + shakeOffset;
         cameraRoot.localRotation = Quaternion.Euler(pitch + shakeOffset.y * 20 - landDip * 4f, 0, shakeOffset.x * 15 + strafeTilt);
 
         // 잠자기: 침대에 누운 시점으로 옮긴다
