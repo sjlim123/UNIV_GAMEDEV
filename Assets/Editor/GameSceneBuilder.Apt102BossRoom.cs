@@ -59,17 +59,8 @@ public static partial class GameSceneBuilder
         AptTBox("ControlPanel", room, x0, x0 + 0.5f, y, y + 2.0f, c.z - 4.4f, c.z - 2.6f, M["steelGrey"]);
         AptTBox("ControlPanel", room, x0, x0 + 0.5f, y, y + 2.0f, c.z + 3.0f, c.z + 4.6f, M["steelGrey"]);
 
-        // 배관 (천장 아래로 물탱크를 잇는 굵은 관과 벽을 따라가는 관, 판정 없음)
-        var pipes = new List<CombineInstance>();
-        float py = top - 0.35f;
-        KRod(pipes, new Vector3(x0 + 0.3f, py, c.z + 1.5f), new Vector3(x1 - 0.3f, py, c.z + 1.5f), 0.09f);
-        KRod(pipes, new Vector3(c.x - 5f, py, c.z + 1.5f), new Vector3(c.x - 5f, y + 2.6f, c.z + 1.5f), 0.09f);
-        KRod(pipes, new Vector3(c.x + 5f, py, c.z - 1.5f), new Vector3(c.x + 5f, y + 2.6f, c.z - 1.5f), 0.09f);
-        KRod(pipes, new Vector3(c.x + 5f, py, c.z - 1.5f), new Vector3(c.x + 5f, py, c.z + 1.5f), 0.09f);
-        KRod(pipes, new Vector3(x0 + 0.15f, y + 0.4f, z0 + 0.3f), new Vector3(x0 + 0.15f, y + 0.4f, z1 - 0.3f), 0.05f);
-        KRod(pipes, new Vector3(x0 + 0.15f, y + 0.4f, z1 - 0.3f), new Vector3(x0 + 0.15f, top - 0.2f, z1 - 0.3f), 0.05f);
-        KRod(pipes, new Vector3(x1 - 0.15f, y + 2.8f, z0 + 0.3f), new Vector3(x1 - 0.15f, y + 2.8f, z1 - 2.2f), 0.06f);
-        CombineInto(room, "Pipes", pipes, M["steelGrey"]);
+        // 배관: 껍데기 패스(Apt102BossRoomShell)가 켜져 있으면 거기서 걸이·플랜지·밸브가 달린 배관으로 짓는다 (못 지으면 그쪽에서 예전 원통을 부른다)
+        if (!Apt102BossShell) BossRoomCodePipes(room);
 
         // 남쪽 벽의 철문 (안쪽 = 옥상으로 나간다)
         BossRoomDoorFrame(room, br, new Vector3(c.x, y, z0), 0f, true);
@@ -103,7 +94,30 @@ public static partial class GameSceneBuilder
             Box("EmergencyLamp", room, new Vector3(c.x, y + 2.6f, z0 + 0.08f), new Vector3(0.3f, 0.14f, 0.12f), M["redLamp"], 1f, false, null, false);
             PointLight("EmergencyLight", room, new Vector3(c.x, y + 2.5f, z0 + 0.5f), new Color(1f, 0.2f, 0.15f), 3f, 9f);
         }
+        // 상자의 겉모습을 Tripo 모델로 (물탱크·권상기·제어반·철문·형광등, GameSceneBuilder.TripoBossRoom.cs). 방을 다 지은 뒤, 충돌체·이름·자리·빛은 그대로
+        // 다른 곳에서 이미 불렀으면 다시 부르지 않는다 (두 번 부르면 모델이 겹쳐 놓인다). 철문 모델은 문짝 아래로 옮긴다 (조준 윤곽선)
+        if (!BsTripoPlaced(room)) TaBossRoomModels(room);
+        BsDoorOutline(room);
+        // 벽·바닥·천장·배관·옥상 출입구의 껍데기 (GameSceneBuilder.Apt102BossRoomShell.cs). 겉모습만: 충돌체·빛·내비메시는 그대로
+        Apt102BossRoomShell(room);
         Debug.Log($"[GameSceneBuilder] Apt102: 옥탑 기계실 (보스 방) {x1 - x0:0}×{z1 - z0:0} m, 중계기함을 안으로 옮김, 옥상 철문 {roofDoorPos}");
+    }
+
+    // 예전 원통 배관 (천장 아래로 물탱크를 잇는 굵은 관과 벽을 따라가는 관, 판정 없음). 껍데기 패스가 꺼져 있거나 새 배관을 짓지 못했을 때 쓴다
+    static void BossRoomCodePipes(Transform room)
+    {
+        var c = BossRoomCentre;
+        float y = c.y, x0 = c.x - BossRoomHalfX, x1 = c.x + BossRoomHalfX, z0 = c.z - BossRoomHalfZ, z1 = c.z + BossRoomHalfZ, top = y + BossRoomHeight;
+        var pipes = new List<CombineInstance>();
+        float py = top - 0.35f;
+        KRod(pipes, new Vector3(x0 + 0.3f, py, c.z + 1.5f), new Vector3(x1 - 0.3f, py, c.z + 1.5f), 0.09f);
+        KRod(pipes, new Vector3(c.x - 5f, py, c.z + 1.5f), new Vector3(c.x - 5f, y + 2.6f, c.z + 1.5f), 0.09f);
+        KRod(pipes, new Vector3(c.x + 5f, py, c.z - 1.5f), new Vector3(c.x + 5f, y + 2.6f, c.z - 1.5f), 0.09f);
+        KRod(pipes, new Vector3(c.x + 5f, py, c.z - 1.5f), new Vector3(c.x + 5f, py, c.z + 1.5f), 0.09f);
+        KRod(pipes, new Vector3(x0 + 0.15f, y + 0.4f, z0 + 0.3f), new Vector3(x0 + 0.15f, y + 0.4f, z1 - 0.3f), 0.05f);
+        KRod(pipes, new Vector3(x0 + 0.15f, y + 0.4f, z1 - 0.3f), new Vector3(x0 + 0.15f, top - 0.2f, z1 - 0.3f), 0.05f);
+        KRod(pipes, new Vector3(x1 - 0.15f, y + 2.8f, z0 + 0.3f), new Vector3(x1 - 0.15f, y + 2.8f, z1 - 2.2f), 0.06f);
+        CombineInto(room, "Pipes", pipes, M["steelGrey"]);
     }
 
     // FRP 판넬 물탱크 2.6×2.6×2.6 (흰 줄눈 띠)
