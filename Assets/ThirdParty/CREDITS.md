@@ -1,6 +1,6 @@
 # 벙커랩 (BUNKER LAB) — 외부 에셋 목록
 
-갱신: 2026-12-01 · 항목 77개
+갱신: 2026-12-03 · 항목 78개
 
 > 게임에 쓰인 외부(직접 만들지 않은) 에셋 전부. 이 JSON이 원본이고, 같은 폴더의 .md와 .pdf는 build_credits.py로 만든다. 새 에셋을 쓰면 여기에 한 항목을 더하고 스크립트를 다시 돌린다. CC0는 출처 표기 의무가 없고 SIL OFL은 글꼴 파일을 그대로 넣을 때 라이선스 문서를 같이 두면 된다.
 
@@ -95,6 +95,7 @@
 | 75 | 3D 모델 | 아이템 1차 10종 (손전등·배터리·물병 뚜껑·통조림·붕대·연료통·천·막대기·고철·돌, item_<id>) — Tripo AI 웹 스튜디오로 글→그림→3D 모델<br><small>그림: Nano Banana Pro, 구독 무료 그림 횟수 (0크레딧). 예전 게임 아이템의 색·모양을 잇는 후보 중 사용자 선택 (붕대·물은 사용자 참고 그림을 따름), 모델: H3.5 프리뷰 고정밀 (4K · 6만), 하나에 60크레딧. 쓰는 것 10개 = 600크레딧 (손전등 8cb74049 · 배터리 433a4f2e · 뚜껑 7ae0257e · 통조림 54691455 · 붕대 b1f2bb96 · 연료통 b30d4fd3 · 천 db2a1c16 · 막대기 cb761482 · 고철 6e0afd5a · 돌 083ebd94). 사용자가 되돌린 첫 모델 7개(420크레딧)는 쓰지 않음, 품질 4단계, 통조림·배터리 라벨과 붕대 띠 글씨는 코드로 그려 표면에 붙임, 물병은 투명 병을 코드로 두고 뚜껑만 Tripo. Blender 점검 통과 (구멍 0, 비침 0 px)</small> | Tripo AI (Holymolly Ltd)로 생성, 맵 모델링 세션 | Tripo-유료 | `Assets/ThirdParty/Tripo/Models/item_<id>/ (만든 방법: 폴더마다 SOURCE.md), Assets/Resources/Items/<id>.prefab` | 아이템 10종의 바닥·손·아이콘 모델 — ItemVisuals.Build → ItemVisuals.Tripo.cs (TripoBuild), GameSceneBuilder.TripoItems.cs. 유료 구독 중에 웹 스튜디오 구독 크레딧으로 만듦 | 2026-11-29 | 사용 |
 | 76 | 3D 모델 | 아이템 2차 11종 (야구 배트·나사 배트·합금 방망이·단검·새총·망치·생고기·구운 고기·구급상자·라이터+부싯돌·돌주머니, item_<id>) — Tripo AI 웹 스튜디오로 글→그림→3D 모델<br><small>그림: Nano Banana Pro, 구독 무료 그림 횟수 (0크레딧). 지금 게임 모델의 색·모양을 잇는 설명문 24개 × 4장 중 사용자 선택 ('추천대로 생성'), 모델: H3.5 프리뷰 고정밀 (4K · 6만), 하나에 60크레딧, 12개 = 720크레딧 (라이터와 부싯돌은 모델 둘). 작업 번호는 폴더마다 SOURCE.md, 품질 4단계, 구급상자 앞 표지판 글씨는 코드로, 부싯돌은 라이터의 바닥용 부품. Blender 점검 통과 (구멍 0, 비침 0 px)</small> | Tripo AI (Holymolly Ltd)로 생성, 맵 모델링 세션 | Tripo-유료 | `Assets/ThirdParty/Tripo/Models/item_<id>/ (만든 방법: 폴더마다 SOURCE.md), Assets/Resources/Items/<id>.prefab` | 아이템 11종의 바닥·손·아이콘 모델 — ItemVisuals.Build → ItemVisuals.Tripo.cs, GameSceneBuilder.TripoItems.cs. 유료 구독 중에 웹 스튜디오 구독 크레딧으로 만듦 | 2026-11-30 | 사용 |
 | 77 | 3D 모델 | 아이템 3차 10종 (낡은 가방·일반 가방·고급 가방·가죽 방어구·철 방어구·합금 갑옷·밧줄·구리선·고무·가죽, item_<id>) — Tripo AI 웹 스튜디오로 글→그림→3D 모델<br><small>그림: Nano Banana Pro, 구독 무료 그림 횟수 (0크레딧). 지금 게임 모델의 색·모양을 잇는 설명문 20개 × 4장 중 사용자 선택, 모델: H3.5 프리뷰 고정밀 (4K · 6만), 하나에 60크레딧, 10개 = 600크레딧. 작업 번호는 폴더마다 SOURCE.md, 품질 4단계, 가방 아이콘은 지금 PNG 그대로. Blender 점검 통과 (구멍 0, 비침 0 px)</small> | Tripo AI (Holymolly Ltd)로 생성, 맵 모델링 세션 | Tripo-유료 | `Assets/ThirdParty/Tripo/Models/item_<id>/ (만든 방법: 폴더마다 SOURCE.md), Assets/Resources/Items/<id>.prefab` | 아이템 10종의 바닥·손·아이콘 모델 — ItemVisuals.Build → ItemVisuals.Tripo.cs, GameSceneBuilder.TripoItems.cs. 유료 구독 중에 웹 스튜디오 구독 크레딧으로 만듦 | 2026-12-01 | 사용 |
+| 78 | 3D 모델 | 102동 비상구 유도등 (apt_exit_sign_01) — Tripo AI 웹 스튜디오로 글→그림→3D 모델<br><small>H3.5 프리뷰 고정밀 (텍스처 4K · 폴리곤 6만 설정, 울트라 메시), 삼각형 55,716개, 색 텍스처 4K 원본 → 2048로 줄여 넣음, 작업 52f9a4c3-33f5-4b71-b9e7-3af539a91e88, 70크레딧 (그림은 Nano Banana Pro, 구독 무료 횟수). 사용자가 찍은 유도등 사진을 참고해 글로 설명 (제조사 로고는 넣지 않음, 그림은 표준 비상구 그림), 품질 4단계: 낮음 296 · 중간 800 · 높음 4,000 · 매우 높음 55,716 (텍스처 256 · 512 · 1024 · 2048). 재질이 스스로 빛난다</small> | Tripo AI (Holymolly Ltd)로 생성, 적 모델링 세션 | Tripo-유료 | `Assets/ThirdParty/Tripo/Models/apt_exit_sign_01/ (만든 방법: SOURCE.md)` | 삼일아파트 102동 옥탑 기계실(보스 방) 철문 위의 유도등 1개 (콜라이더 없는 장식). Max 플랜 유료 구독 중에 웹 스튜디오 구독 크레딧으로 만듦 | 2026-12-03 | 사용 |
 
 ## 출처 링크
 
@@ -175,6 +176,7 @@
 - 아이템 1차 10종 (손전등·배터리·물병 뚜껑·통조림·붕대·연료통·천·막대기·고철·돌, item_<id>) — Tripo AI 웹 스튜디오로 글→그림→3D 모델 — https://studio.tripo3d.ai/
 - 아이템 2차 11종 (야구 배트·나사 배트·합금 방망이·단검·새총·망치·생고기·구운 고기·구급상자·라이터+부싯돌·돌주머니, item_<id>) — Tripo AI 웹 스튜디오로 글→그림→3D 모델 — https://studio.tripo3d.ai/
 - 아이템 3차 10종 (낡은 가방·일반 가방·고급 가방·가죽 방어구·철 방어구·합금 갑옷·밧줄·구리선·고무·가죽, item_<id>) — Tripo AI 웹 스튜디오로 글→그림→3D 모델 — https://studio.tripo3d.ai/
+- 102동 비상구 유도등 (apt_exit_sign_01) — Tripo AI 웹 스튜디오로 글→그림→3D 모델 — https://studio.tripo3d.ai/
 
 ## 메모
 

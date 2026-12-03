@@ -31,6 +31,7 @@ public static partial class GameSceneBuilder
         "city_crate_01", "city_slab_01", "city_water_tank_01", "city_water_tank_01_blue",
         "city_mattress_01", "shelter_table_01", "shelter_chair_01",
         "apt_relay_cabinet_01", "apt_guard_booth_01", "apt_slide_01", "apt_sofa_01", "apt_wardrobe_01", "apt_low_table_01",
+        "apt_exit_sign_01", // 옥탑 기계실 비상구 유도등 (TripoExitSign.cs의 메뉴가 판과 재질을 만든다)
     };
 
     // 경비실 모델을 위 축으로 돌려 놓는 각도 (0·90·180·270). 모델은 문과 창이 +Z, 창 하나가 +X이고, 코드 경비실은 창이 +Z(정문 쪽)·+X(진입로 쪽), 문이 -X다.

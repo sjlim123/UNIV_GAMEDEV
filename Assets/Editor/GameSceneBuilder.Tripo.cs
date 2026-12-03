@@ -82,6 +82,8 @@ public static partial class GameSceneBuilder
         { "shelter_fuse_box_01",     new TripoSpec(new Color(0.6f, 0.6f, 0.6f), 0.4f, 0.3f, 0f) },
         // 방공호 탁자 위 라디오 (11-27 웹 스튜디오 H3.5 프리뷰: 종이 진동판이 드러난 스피커). 코드 라디오처럼 앞면이 -Z를 보게 180°. 재질 값은 넣을 때 사진으로 맞춘다
         { "shelter_radio_01",        new TripoSpec(new Color(0.6f, 0.6f, 0.6f), 0.3f, 0.25f, 180f) },
+        // 102동 옥탑 기계실의 비상구 유도등 (12-03 웹 스튜디오 H3.5 프리뷰, 사용자 사진 참고). 앞면(그림)이 +Z. 판·빛나는 재질·놓기는 GameSceneBuilder.TripoExitSign.cs
+        { "apt_exit_sign_01",        new TripoSpec(new Color(0.4f, 0.4f, 0.4f), 0f, 0.35f, 0f) }, // 스스로 빛나므로 바탕색은 어둡게 (받는 빛 + 내는 빛이 하얗게 날아가지 않게)
     };
 
     // 도시 씬을 만드는 동안만 켠다: 같은 함수(소화전·정류장·불 드럼통 등)를 메인 메뉴·컷씬도 쓰지만, 사용자가 정할 때까지 그 씬들은 예전 모습 그대로 둔다

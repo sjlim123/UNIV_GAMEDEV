@@ -92,9 +92,15 @@ public static partial class GameSceneBuilder
         // 불빛: 형광등 셋 (빛은 가운데 하나만: 씬의 빛 한도 20개, Apt102Probe B3) 과 철문 위 붉은 비상등
         foreach (var p in new[] { new Vector3(c.x - 4f, top - 0.1f, c.z - 3f), new Vector3(c.x + 1f, top - 0.1f, c.z + 1f), new Vector3(c.x + 5f, top - 0.1f, c.z + 4f) })
             Box("Lamp", room, p, new Vector3(1.2f, 0.06f, 0.18f), M["bulb"], 1f, false, null, false);
-        PointLight("LampLight", room, new Vector3(c.x + 1f, top - 0.4f, c.z + 1f), new Color(1f, 0.86f, 0.62f), 2.4f, 12f);
-        Box("EmergencyLamp", room, new Vector3(c.x, y + 2.6f, z0 + 0.08f), new Vector3(0.3f, 0.14f, 0.12f), M["redLamp"], 1f, false, null, false);
-        PointLight("EmergencyLight", room, new Vector3(c.x, y + 2.5f, z0 + 0.5f), new Color(1f, 0.2f, 0.15f), 2.2f, 7f);
+        PointLight("LampLight", room, new Vector3(c.x + 1f, top - 0.4f, c.z + 1f), new Color(1f, 0.86f, 0.62f), 6f, 18f); // 12-03 사용자 "C": 2.4/12 → 6/18 (빌드에서 적이 잘 안 보였다)
+        // 철문 위 비상구 유도등 (12-03 사용자: Tripo 모델, 참고 사진). 초록빛이 문 둘레를 비춘다. 모델을 놓지 못하면 예전 붉은 비상등 상자 그대로
+        if (TaExitSign(room, new Vector3(c.x, y + 2.52f, z0), 0f, 0.4f))
+            PointLight("ExitSignLight", room, new Vector3(c.x, y + 2.15f, z0 + 1.1f), new Color(0.5f, 1f, 0.62f), 2.2f, 8f); // 유도등 바로 앞에 두면 그림이 날아간다: 문 앞 1.1 m, 조금 아래
+        else
+        {
+            Box("EmergencyLamp", room, new Vector3(c.x, y + 2.6f, z0 + 0.08f), new Vector3(0.3f, 0.14f, 0.12f), M["redLamp"], 1f, false, null, false);
+            PointLight("EmergencyLight", room, new Vector3(c.x, y + 2.5f, z0 + 0.5f), new Color(1f, 0.2f, 0.15f), 3f, 9f);
+        }
         Debug.Log($"[GameSceneBuilder] Apt102: 옥탑 기계실 (보스 방) {x1 - x0:0}×{z1 - z0:0} m, 중계기함을 안으로 옮김, 옥상 철문 {roofDoorPos}");
     }
 

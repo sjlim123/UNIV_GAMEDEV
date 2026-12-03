@@ -1,6 +1,6 @@
 {
   "title": "벙커랩 (BUNKER LAB) — 외부 에셋 목록",
-  "updated": "2026-12-01",
+  "updated": "2026-12-03",
   "note": "게임에 쓰인 외부(직접 만들지 않은) 에셋 전부. 이 JSON이 원본이고, 같은 폴더의 .md와 .pdf는 build_credits.py로 만든다. 새 에셋을 쓰면 여기에 한 항목을 더하고 스크립트를 다시 돌린다. CC0는 출처 표기 의무가 없고 SIL OFL은 글꼴 파일을 그대로 넣을 때 라이선스 문서를 같이 두면 된다.",
   "licenses": {
     "CC0": {
@@ -1256,6 +1256,22 @@
       "location": "Assets/ThirdParty/Tripo/Models/item_<id>/ (만든 방법: 폴더마다 SOURCE.md), Assets/Resources/Items/<id>.prefab",
       "used_for": "아이템 10종의 바닥·손·아이콘 모델 — ItemVisuals.Build → ItemVisuals.Tripo.cs, GameSceneBuilder.TripoItems.cs. 유료 구독 중에 웹 스튜디오 구독 크레딧으로 만듦",
       "added": "2026-12-01",
+      "status": "사용",
+      "source": "https://studio.tripo3d.ai/"
+    },
+    {
+      "kind": "3D 모델",
+      "name": "102동 비상구 유도등 (apt_exit_sign_01) — Tripo AI 웹 스튜디오로 글→그림→3D 모델",
+      "items": [
+        "H3.5 프리뷰 고정밀 (텍스처 4K · 폴리곤 6만 설정, 울트라 메시), 삼각형 55,716개, 색 텍스처 4K 원본 → 2048로 줄여 넣음",
+        "작업 52f9a4c3-33f5-4b71-b9e7-3af539a91e88, 70크레딧 (그림은 Nano Banana Pro, 구독 무료 횟수). 사용자가 찍은 유도등 사진을 참고해 글로 설명 (제조사 로고는 넣지 않음, 그림은 표준 비상구 그림)",
+        "품질 4단계: 낮음 296 · 중간 800 · 높음 4,000 · 매우 높음 55,716 (텍스처 256 · 512 · 1024 · 2048). 재질이 스스로 빛난다"
+      ],
+      "author": "Tripo AI (Holymolly Ltd)로 생성, 적 모델링 세션",
+      "license": "Tripo-유료",
+      "location": "Assets/ThirdParty/Tripo/Models/apt_exit_sign_01/ (만든 방법: SOURCE.md)",
+      "used_for": "삼일아파트 102동 옥탑 기계실(보스 방) 철문 위의 유도등 1개 (콜라이더 없는 장식). Max 플랜 유료 구독 중에 웹 스튜디오 구독 크레딧으로 만듦",
+      "added": "2026-12-03",
       "status": "사용",
       "source": "https://studio.tripo3d.ai/"
     }
