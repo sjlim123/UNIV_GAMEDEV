@@ -13,6 +13,7 @@ public partial class UIManager
     readonly List<ItemSlotView> invBarSlots = new List<ItemSlotView>();
     readonly List<UnityEngine.UI.Text> invBarCounts = new List<UnityEngine.UI.Text>(), invBarKeys = new List<UnityEngine.UI.Text>();
     readonly List<Image> invBarGlows = new List<Image>();
+    readonly List<GameObject> invBarBrackets = new List<GameObject>(); // 들고 있는 칸의 흰 모서리 꺾쇠 (HUD 핫바와 같게)
     RectTransform dragGhost;
     ItemSlotView dragView;
     string dragId;
@@ -44,6 +45,7 @@ public partial class UIManager
             glow.raycastTarget = false;
             glow.enabled = false;
             invBarGlows.Add(glow);
+            invBarBrackets.Add(CornerBrackets(v.Rect, 4f, 14f, 2f, BracketColor));
             var key = NewText(v.Rect, (i + 1).ToString(), 14, TextAnchor.UpperLeft, new Color(1, 1, 1, 0.5f), FontSemiBold);
             Stretch(key.rectTransform, 5, 2);
             invBarKeys.Add(key);
@@ -72,7 +74,10 @@ public partial class UIManager
             invBarSlots[i].Fill.raycastTarget = true;
             int n = id != null ? s.Carried.Count(id) : 0;
             invBarCounts[i].text = n > 1 ? n.ToString() : "";
-            invBarKeys[i].color = i == held ? Accent : new Color(1, 1, 1, 0.5f);
+            bool heldHere = i == held && id != null;
+            invBarBrackets[i].SetActive(heldHere);
+            invBarSlots[i].Frame.enabled = !heldHere;
+            invBarKeys[i].color = i == held ? BracketColor : new Color(1, 1, 1, 0.5f);
             invBarSlots[i].Rect.GetComponent<InvDragSource>().Id = id;
         }
     }

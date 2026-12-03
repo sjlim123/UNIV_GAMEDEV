@@ -453,6 +453,66 @@ public static class UIStyle
         return Finish(tex, px, Vector4.zero);
     }
 
+    // ---------- 붓 자국·먹 판 (UI 개편 3, 2026-12-03: 테두리 없는 메뉴·창) ----------
+    static Sprite brush, inkPanel;
+
+    // 가로로 그은 마른 붓 자국 (512x96, 흰색 알파). 왼쪽은 붓을 댄 자리라 진하고 둥글게, 오른쪽 끝은 결이 갈라지며 가늘어진다.
+    // 가로 9-slice(양 끝 64px)라 어떤 길이로 늘려도 끝 모양이 그대로다. 색은 Image.color (밝은 종이색·먹·장미색)
+    public static Sprite Brush => brush != null ? brush : brush = MakeBrush();
+    // 가장자리가 먹처럼 번져 흐려지는 판 (256px, 9-slice 72px). 창·알림 띠의 바탕. 테두리 선이 없다
+    public static Sprite InkPanel => inkPanel != null ? inkPanel : inkPanel = MakeInkPanel();
+
+    static Sprite MakeBrush()
+    {
+        const int w = 512, h = 96;
+        var tex = NewTex("UIBrush", w, h, TextureWrapMode.Clamp);
+        var px = new Color32[w * h];
+        for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++)
+            {
+                float u = (x + 0.5f) / w, v = (y + 0.5f) / h * 2 - 1;
+                // 붓 폭: 가운데는 고르게, 왼쪽은 붓을 댄 둥근 머리, 오른쪽 끝 22%는 점점 가늘게
+                float body = 0.8f + 0.12f * (Noise(x * 0.012f, 3.7f, 301) - 0.5f);
+                body *= 0.62f + 0.38f * Mathf.SmoothStep(0f, 1f, u / 0.06f);
+                body *= Mathf.Lerp(0.38f, 1f, Mathf.Clamp01((1f - u) / 0.22f));
+                // 들쭉날쭉한 위아래 가장자리 (굵은 굴곡 + 잔 털)
+                float side = v > 0 ? 11.3f : 27.9f;
+                float edge = body + 0.16f * (Noise(x * 0.06f, side, 302) - 0.5f) + 0.07f * (Noise(x * 0.35f, y * 0.35f, 303) - 0.5f);
+                float a = Mathf.Clamp01((edge - Mathf.Abs(v)) / 0.05f + 0.5f);
+                // 붓털 결: 가로로 긴 줄무늬가 오른쪽 끝과 위아래 가장자리로 갈수록 마르며 비어 간다
+                float streak = Noise(x * 0.007f, y * 0.5f, 304) * 0.7f + Noise(x * 0.03f, y * 0.9f, 305) * 0.3f;
+                float dry = 0.7f * Mathf.SmoothStep(0.72f, 1f, u) + 0.35f * Mathf.Clamp01((Mathf.Abs(v) - 0.62f) / 0.3f);
+                a *= Mathf.Clamp01((streak - dry * 0.55f) / 0.1f + 0.5f);
+                // 먹의 농담 (글자가 올라가므로 가운데는 거의 고르게)
+                a *= 0.92f + 0.08f * Noise(x * 0.025f, y * 0.06f, 306);
+                if (x < 2 || x > w - 3) a = 0; // 맨 끝 두 칸은 비운다 (늘렸을 때 가장자리 픽셀이 번지지 않게)
+                px[y * w + x] = new Color32(255, 255, 255, (byte)(Mathf.Clamp01(a) * 255));
+            }
+        return Finish(tex, px, new Vector4(64, 0, 64, 0));
+    }
+
+    static Sprite MakeInkPanel()
+    {
+        const int s = 256, border = 72;
+        const float R = 36f;
+        var tex = NewTex("UIInkPanel", s, s, TextureWrapMode.Clamp);
+        var px = new Color32[s * s];
+        for (int y = 0; y < s; y++)
+            for (int x = 0; x < s; x++)
+            {
+                float dx = Mathf.Min(x, s - 1 - x), dy = Mathf.Min(y, s - 1 - y);
+                float d = Mathf.Min(dx, dy);
+                if (dx < R && dy < R) d = R - Mathf.Sqrt((R - dx) * (R - dx) + (R - dy) * (R - dy));
+                // 번진 가장자리: 굵은 얼룩 + 종이 섬유
+                float n = (Noise(x * 0.05f, y * 0.05f, 311) - 0.5f) * 22f + (Noise(x * 0.3f, y * 0.3f, 312) - 0.5f) * 8f;
+                float a = Mathf.Clamp01((d + n - 6f) / 34f);
+                a = a * a * (3 - 2 * a);
+                a *= 0.93f + 0.07f * Noise(x * 0.02f, y * 0.02f, 313);
+                px[y * s + x] = new Color32(255, 255, 255, (byte)(Mathf.Clamp01(a) * 255));
+            }
+        return Finish(tex, px, new Vector4(border, border, border, border));
+    }
+
     // ---------- 더러운 강판 메뉴 (시안 B) ----------
     static Sprite wornFrame, dust;
 

@@ -8,8 +8,8 @@ using UnityEngine.UI;
 // 칠이 군데군데 벗겨진 가는 테두리와 오른쪽 끝 붉은 막대를 둔다. 마우스를 올리면 판이 밝아지고 막대가 빛난다. 일시정지는 멈춘 화면을 흐리게 깐다
 public partial class UIManager
 {
-    const string GameTitle = "벙커랩";
-    const string GameSubtitle = "BUNKER  LAB   ·   NUCLEAR  SURVIVAL";
+    const string GameTitle = "BUNKER LAB"; // 메인 메뉴 제목은 영문 (사용자 12-03. 전에는 '벙커랩')
+    const string GameSubtitle = "NUCLEAR   SURVIVAL";
     const float MenuColumnWidth = 640; // (옛 유리 기둥 폭, FitMenuGlass가 쓴다)
     // 메뉴 판: 왼쪽 여백, 판 크기. 포인트 색은 핏빛 붉은색(제목 막대·버튼 끝 막대), 글자 강조는 호박색 그대로
     const float MenuLeft = 96, SlabW = 440, SlabH = 52;
@@ -106,25 +106,36 @@ public partial class UIManager
         shade.rectTransform.anchorMin = Vector2.zero;
         shade.rectTransform.anchorMax = new Vector2(0.6f, 1);
         shade.rectTransform.offsetMin = shade.rectTransform.offsetMax = Vector2.zero;
+        // 메뉴 줄 뒤: 장미색 얼룩 위에 큰 먹 그늘 (테두리 없는 메뉴 글이 바탕에 묻히지 않게, UI 개편 3)
+        float k = strength / 0.7f;
+        Stain(parent, "MenuRose", new Vector2(0, 1), new Vector2(MenuLeft - 40, -300), new Vector2(720, 520), WithA(RoseInk, 0.11f * k));
+        Stain(parent, "MenuInk", new Vector2(0, 1), new Vector2(MenuLeft - 150, -170), new Vector2(880, 760), new Color(0, 0, 0, 0.55f * k));
     }
 
-    // 제목 묶음: 왼쪽 핏빛 세로 막대 + 큰 제목 + 작은 영문 부제 + 가는 가로선
+    // 제목 묶음 (UI 개편 3): 큰 제목 뒤 장미색 번짐 + 붉게 번지는 그림자, 작은 영문 부제, 붓으로 그은 가는 선.
+    // (전에는 왼쪽 핏빛 세로 막대 + 1px 선)
     static void TitleBlock(RectTransform parent, string title, string subtitle, int size, float top)
     {
-        var bar = NewRect("TitleBar", parent);
-        Place(bar, new Vector2(0, 1), new Vector2(MenuLeft - 22, top + 12), new Vector2(6, size + 4));
-        bar.pivot = new Vector2(0, 1);
-        bar.anchoredPosition = new Vector2(MenuLeft - 22, top + 12);
-        bar.gameObject.AddComponent<Image>().color = MenuRed;
-
         var t = NewText(parent, title, size, TextAnchor.LowerLeft, Text, FontTitle);
-        t.gameObject.AddComponent<Shadow>().effectColor = new Color(0, 0, 0, 0.8f);
+        // 제목 뒤 장미색 번짐: 제목 글 너비에 맞춘다 (영문 'BUNKER LAB'은 한글 '일시정지'보다 길다). 글보다 먼저 그려지게 앞으로 옮긴다
+        var stain = Stain(parent, "TitleRose", new Vector2(0, 1), new Vector2(MenuLeft - 20, top + size * 0.05f), new Vector2(t.preferredWidth * 1.15f + 60f, size * 1.25f), WithA(RoseInk, 0.13f));
+        stain.transform.SetSiblingIndex(t.transform.GetSiblingIndex());
+        var rose = t.gameObject.AddComponent<Shadow>(); // 붉게 번진 그림자
+        rose.effectColor = new Color(0.47f, 0.05f, 0.12f, 0.6f);
+        rose.effectDistance = new Vector2(3, -4);
+        var dark = t.gameObject.AddComponent<Shadow>();
+        dark.effectColor = new Color(0, 0, 0, 0.75f);
+        dark.effectDistance = new Vector2(0, -2);
         Place(t.rectTransform, new Vector2(0, 1), new Vector2(MenuLeft + 6, top), new Vector2(620, size + 28));
         var sub = NewText(parent, subtitle, 17, TextAnchor.UpperLeft, PaleDim, FontMono);
         Place(sub.rectTransform, new Vector2(0, 1), new Vector2(MenuLeft + 10, top - size - 30), new Vector2(620, 26));
         var line = NewRect("Rule", parent);
-        Place(line, new Vector2(0, 1), new Vector2(MenuLeft + 8, top - size - 62), new Vector2(SlabW - 8, 1));
-        line.gameObject.AddComponent<Image>().color = new Color(1, 1, 1, 0.14f);
+        Place(line, new Vector2(0, 1), new Vector2(MenuLeft + 4, top - size - 58), new Vector2(SlabW, 7));
+        var li = line.gameObject.AddComponent<Image>();
+        li.sprite = UIStyle.Brush;
+        li.type = Image.Type.Sliced;
+        li.color = new Color(0.92f, 0.89f, 0.83f, 0.32f);
+        li.raycastTarget = false;
     }
 
     // ---------- Tip 스위치 (일시정지 메뉴): 'Tip' 글자 옆의 좌우 알약 스위치 ----------
@@ -150,13 +161,7 @@ public partial class UIManager
         tipTrack.sprite = UIStyle.Capsule;
         tipTrack.type = Image.Type.Sliced;
         tipTrack.pixelsPerUnitMultiplier = 32f / TipSwitchH; // 알약 양 끝이 정확한 반원 (작은 사각형 그림을 늘리면 흐리고 끝이 잘려 보였다)
-        var frame = NewRect("Frame", sw).gameObject.AddComponent<Image>();
-        Stretch(frame.rectTransform);
-        frame.sprite = UIStyle.CapsuleFrame;
-        frame.type = Image.Type.Sliced;
-        frame.pixelsPerUnitMultiplier = 32f / TipSwitchH;
-        frame.color = new Color(1, 1, 1, 0.3f);
-        frame.raycastTarget = false;
+        // (알약 테두리는 뺐다 — UI 개편 3)
         tipKnob = NewRect("Knob", sw);
         tipKnob.anchorMin = tipKnob.anchorMax = new Vector2(0, 0.5f);
         tipKnob.pivot = new Vector2(0.5f, 0.5f);
@@ -195,7 +200,7 @@ public partial class UIManager
         if (tipKnob == null) return;
         bool on = GameSettings.Tips;
         // 켜지면 핏빛 붉은색, 꺼지면 어두운 강판색 (2026-11-05 저녁: 호박색에서 메인 메뉴 팔레트로)
-        tipTrack.color = on ? new Color(0.62f, 0.09f, 0.07f, 0.96f) : new Color(0.1f, 0.1f, 0.105f, 0.96f);
+        tipTrack.color = on ? new Color(0.58f, 0.1f, 0.17f, 0.96f) : new Color(0.1f, 0.1f, 0.105f, 0.96f); // 켜짐: 장미색 (UI 개편 3)
         tipKnobImg.color = on ? Pale : new Color(0.5f, 0.49f, 0.46f);
         tipState.text = on ? "켜짐  ·  할 일 · 나침반 · 대상 불빛 · 힌트 · 조작키" : "꺼짐  ·  안내 없이 플레이";
         if (instant) tipKnob.anchoredPosition = new Vector2(TipKnobX(on), 0);
@@ -268,76 +273,78 @@ public partial class UIManager
         return glow;
     }
 
-    // 창 제목 왼쪽의 핏빛 세로 막대 (일반 창·패치노트·소지품·제작대·트럭). pos = 왼쪽 위 기준 자리
+    // 창 제목 왼쪽 표식 (일반 창·패치노트·소지품·제작대·트럭): 장미색 네 갈래 별 (UI 개편 3. 전에는 핏빛 세로 막대). pos = 옛 막대의 왼쪽 위
     static void RedTitleBar(RectTransform parent, Vector2 pos, float height)
     {
-        var bar = NewRect("TitleMark", parent);
-        Place(bar, new Vector2(0, 1), pos, new Vector2(5, height));
-        var img = bar.gameObject.AddComponent<Image>();
-        img.color = MenuRed;
+        var mark = NewRect("TitleMark", parent);
+        Place(mark, new Vector2(0, 1), new Vector2(pos.x - 14, pos.y - height / 2f + 11), new Vector2(22, 22));
+        var img = mark.gameObject.AddComponent<Image>();
+        img.sprite = UIStyle.Sparkle;
+        img.color = RosePoint;
         img.raycastTarget = false;
     }
 
     // 작은 강판 버튼 (창 '닫기', 컷씬 '다음', 끝 화면 '메인 메뉴로'): 더러운 강판 + 오른쪽 끝 붉은 막대, 왼쪽 이름(제목 글꼴) + 오른쪽 영문 꼬리표(모노).
     // 크기·자리는 부르는 쪽이 Place로 정한다. 자식 "RedGlow"는 다른 코드가 깜빡이게 쓸 수 있다 (컷씬 '다음')
+    // (UI 개편 3) 판·테두리·붉은 막대 대신 붓 자국: 아래부터 장미색 번짐("RedGlow" — 컷씬 '다음'이 숨 쉬듯 빛나게 쓴다) → 어두운 붓 자국 →
+    // 마우스를 올리면 밝은 붓 자국이 깔리고 글자가 어두워진다. barHeight는 옛 붉은 막대 높이라 쓰지 않는다
     Button PlateButton(Transform parent, string label, string tag, Action onClick, int fontSize = 20, float barHeight = 22f)
     {
         var rt = NewRect("PlateButton", parent);
-        var slab = rt.gameObject.AddComponent<Image>();
-        slab.sprite = UIStyle.Fill;
-        slab.type = Image.Type.Sliced;
-        slab.color = PlateFill;
-        var frame = DirtyPlate(rt, 0.8f);
+        var area = ClickArea(rt);
+        var rose = BrushLayer(rt, "RedGlow", new Vector4(6, 4, 10, 4), WithA(RoseInk, 0f), new Vector2(5, -4));
+        BrushLayer(rt, "Brush", new Vector4(6, 4, 10, 4), BrushDark);
+        var light = BrushLayer(rt, "BrushLight", new Vector4(6, 4, 10, 4), WithA(BrushLight, 0f));
         var b = rt.gameObject.AddComponent<Button>();
-        b.targetGraphic = slab;
+        b.targetGraphic = area;
         b.transition = Selectable.Transition.None;
         b.navigation = new Navigation { mode = Navigation.Mode.None };
         b.onClick.AddListener(() => onClick());
         UIPress.Attach(b, 1.02f);
-        var glow = RedBar(rt, 10, new Vector2(3, barHeight), 36, 0.25f);
+        BrushPressFlash(b);
         bool hasTag = !string.IsNullOrEmpty(tag);
         var t = NewText(rt, label, fontSize, hasTag ? TextAnchor.MiddleLeft : TextAnchor.MiddleCenter, Text, FontTitle);
         Stretch(t.rectTransform, 16, 0);
         t.rectTransform.offsetMax = new Vector2(-22, 0);
-        t.gameObject.AddComponent<Shadow>().effectColor = new Color(0, 0, 0, 0.7f);
+        t.gameObject.AddComponent<Shadow>().effectColor = new Color(0, 0, 0, 0.6f);
         var hover = rt.gameObject.AddComponent<UIHover>();
         hover.Gate = b;
-        hover.Add(slab, PlateFill, PlateHover)
-             .Add(frame, new Color(1, 1, 1, 0.3f), new Color(1, 1, 1, 0.75f))
-             .Add(t, Text, Color.white)
-             .Add(glow, new Color(MenuRed.r, MenuRed.g, MenuRed.b, 0.25f), new Color(1f, 0.25f, 0.15f, 0.8f));
+        hover.Add(light, WithA(BrushLight, 0f), BrushLight)
+             .Add(rose, WithA(RoseInk, 0f), WithA(RoseInk, 0.8f))
+             .Add(t, Text, LabelOnLight);
         if (hasTag)
         {
             var tg = NewText(rt, tag, 11, TextAnchor.MiddleRight, PaleDim, FontMono);
             Stretch(tg.rectTransform, 16, 0);
             tg.rectTransform.offsetMax = new Vector2(-22, 0);
-            hover.Add(tg, PaleDim, Pale);
+            hover.Add(tg, PaleDim, RoseTagOnLight);
         }
         return b;
     }
 
     // 메뉴 버튼: 더러운 강판 위에 한글 이름(왼쪽)과 영문 꼬리표(오른쪽), 오른쪽 끝 붉은 막대.
     // 마우스를 올리면 판이 밝아지고 테두리가 또렷해지며 막대가 붉게 빛난다. note가 null이 아니면 꼬리표 자리에 설명 줄(이어하기의 최근 저장)을 둔다
+    // (UI 개편 3, 시안 A) 판·테두리·붉은 막대 없이 글자만. 마우스를 올리면 밝은 붓 자국이 깔리고 그 밑으로 장미색이 배어 나오며 글자가 어두워진다
     Button MenuButton(Transform parent, string label, string tag, Vector2 pos, Action onClick, bool interactable = true, string note = null)
     {
         var rt = NewRect("MenuButton", parent);
         Place(rt, new Vector2(0, 1), pos, new Vector2(SlabW, SlabH));
-        var slab = rt.gameObject.AddComponent<Image>(); // 판. 클릭을 받는다
-        slab.color = PlateFill;
-        var frame = DirtyPlate(rt);
+        var area = ClickArea(rt); // 누름을 받는 투명 바탕
+        var rose = BrushLayer(rt, "Rose", new Vector4(18, 10, 34, 10), WithA(RoseInk, 0f), new Vector2(6, -5));
+        var light = BrushLayer(rt, "Brush", new Vector4(14, 10, 30, 10), WithA(BrushLight, 0f));
 
         var b = rt.gameObject.AddComponent<Button>();
-        b.targetGraphic = slab;
+        b.targetGraphic = area;
         b.transition = Selectable.Transition.None; // 색은 UIHover가 바꾼다
         b.navigation = new Navigation { mode = Navigation.Mode.None };
         b.interactable = interactable;
         if (onClick != null) b.onClick.AddListener(() => onClick());
         UIPress.Attach(b, 1.01f);
+        BrushPressFlash(b);
 
-        var glow = RedBar(rt, 12, new Vector2(4, 28), 44, 0.25f);
-        var t = NewText(rt, label, 27, TextAnchor.MiddleLeft, Text, FontTitle);
+        var t = NewText(rt, label, 28, TextAnchor.MiddleLeft, Text, FontTitle);
         Stretch(t.rectTransform, 22, 0);
-        t.gameObject.AddComponent<Shadow>().effectColor = new Color(0, 0, 0, 0.7f);
+        t.gameObject.AddComponent<Shadow>().effectColor = new Color(0, 0, 0, 0.55f);
         var tg = NewText(rt, tag, 13, TextAnchor.MiddleRight, PaleDim, FontMono);
         Stretch(tg.rectTransform, 30, 0);
         UnityEngine.UI.Text nt = null;
@@ -351,12 +358,11 @@ public partial class UIManager
 
         var hover = rt.gameObject.AddComponent<UIHover>();
         hover.Gate = b;
-        hover.Add(slab, PlateFill, PlateHover)                                                           // 0 판
-             .Add(frame, new Color(1, 1, 1, 0.3f), new Color(1, 1, 1, 0.75f))                             // 1 테두리
-             .Add(t, Text, Color.white)                                                                    // 2 이름
-             .Add(tg, PaleDim, Pale)                                                                       // 3 꼬리표
-             .Add(glow, new Color(MenuRed.r, MenuRed.g, MenuRed.b, 0.25f), new Color(1f, 0.25f, 0.15f, 0.8f)); // 4 붉은 빛
-        if (nt != null) hover.Add(nt, PaleDim, Pale);                                                      // 5 설명 줄
+        hover.Add(light, WithA(BrushLight, 0f), BrushLight)       // 0 밝은 붓 자국
+             .Add(rose, WithA(RoseInk, 0f), WithA(RoseInk, 0.78f)) // 1 장미색 번짐
+             .Add(t, Text, LabelOnLight)                           // 2 이름
+             .Add(tg, PaleDim, RoseTagOnLight);                    // 3 꼬리표
+        if (nt != null) hover.Add(nt, PaleDim, NoteOnLight);       // 4 설명 줄
         hover.Move = t.rectTransform;
         hover.MoveFrom = Vector2.zero;
         hover.MoveTo = new Vector2(6, 0);
@@ -364,59 +370,66 @@ public partial class UIManager
         return b;
     }
 
-    // 메뉴 버튼의 글자 색 (누를 수 있을 때 / 없을 때). UIHover 항목 순서: 0 판, 1 테두리, 2 이름, 3 꼬리표, 4 붉은 빛, 5 설명
+    // 메뉴 버튼의 글자 색 (누를 수 있을 때 / 없을 때). UIHover 항목 순서: 0 밝은 붓, 1 장미색 번짐, 2 이름, 3 꼬리표, 4 설명
     static void SetMenuButtonColors(UIHover hover, bool on)
     {
         var off = new Color(1, 1, 1, 0.3f);
-        hover.SetColors(2, on ? Text : off, on ? Color.white : off);
-        hover.SetColors(3, on ? PaleDim : off, on ? Pale : off);
-        hover.SetColors(5, on ? PaleDim : off, on ? Pale : off);
+        hover.SetColors(2, on ? Text : off, on ? LabelOnLight : off);
+        hover.SetColors(3, on ? PaleDim : off, on ? RoseTagOnLight : off);
+        hover.SetColors(4, on ? PaleDim : off, on ? NoteOnLight : off);
     }
 
     // 오른쪽 아래 큰 주요 버튼: 더러운 강판 + 오른쪽 끝 붉은 막대, 이름은 막대 옆에 오른쪽 정렬.
     // info면 위에 흙색 정보 판(최근 저장: 제목 + noteText)을 붙인다 — RefreshContinueButton이 글을 채우고 저장이 없으면 감춘다
     Button PrimaryButton(RectTransform parent, string label, Action onClick, out UnityEngine.UI.Text labelText, out UnityEngine.UI.Text noteText, bool info = false)
     {
+        // (UI 개편 3) 판·붉은 막대 없이 큰 글자 + 옅은 장미색 번짐 + 장미색 붓 밑줄. 마우스를 올리면 메뉴 줄처럼 밝은 붓 자국이 깔린다.
+        // 위의 '최근 저장'도 판 없이 오른쪽 정렬 글 두 줄
         var rt = NewRect("PrimaryButton", parent);
         Place(rt, new Vector2(1, 0), new Vector2(-56, 68), new Vector2(380, 72));
-        var slab = rt.gameObject.AddComponent<Image>();
-        slab.color = PlateFill;
-        var frame = DirtyPlate(rt);
+        var area = ClickArea(rt);
+        Stain(rt, "RoseStain", new Vector2(1, 0.5f), new Vector2(10, 0), new Vector2(330, 96), WithA(RoseInk, 0.2f));
+        var rose = BrushLayer(rt, "Rose", new Vector4(-90, 6, 14, 6), WithA(RoseInk, 0f), new Vector2(6, -5));
+        var light = BrushLayer(rt, "Brush", new Vector4(-90, 6, 10, 6), WithA(BrushLight, 0f));
+        var under = NewRect("Underline", rt);
+        Place(under, new Vector2(1, 0), new Vector2(-24, 2), new Vector2(250, 7));
+        var ui = under.gameObject.AddComponent<Image>();
+        ui.sprite = UIStyle.Brush;
+        ui.type = Image.Type.Sliced;
+        ui.color = WithA(RosePoint, 0.85f);
+        ui.raycastTarget = false;
         var b = rt.gameObject.AddComponent<Button>();
-        b.targetGraphic = slab;
+        b.targetGraphic = area;
         b.transition = Selectable.Transition.None;
         b.navigation = new Navigation { mode = Navigation.Mode.None };
         b.onClick.AddListener(() => onClick());
         UIPress.Attach(b, 1.03f);
-        var glow = RedBar(rt, 16, new Vector2(6, 40), 72, 0.35f);
+        BrushPressFlash(b);
 
-        labelText = NewText(rt, label, 34, TextAnchor.MiddleRight, Text, FontTitle);
+        labelText = NewText(rt, label, 40, TextAnchor.MiddleRight, Text, FontTitle);
         Stretch(labelText.rectTransform, 28, 0);
-        labelText.rectTransform.offsetMax = new Vector2(-44, 0);
+        labelText.rectTransform.offsetMax = new Vector2(-30, 0);
+        var rs = labelText.gameObject.AddComponent<Shadow>();
+        rs.effectColor = new Color(0.47f, 0.05f, 0.12f, 0.55f);
+        rs.effectDistance = new Vector2(2, -3);
         labelText.gameObject.AddComponent<Shadow>().effectColor = new Color(0, 0, 0, 0.7f);
 
         var hover = rt.gameObject.AddComponent<UIHover>();
         hover.Gate = b;
-        hover.Add(slab, PlateFill, PlateHover)
-             .Add(frame, new Color(1, 1, 1, 0.3f), new Color(1, 1, 1, 0.75f))
-             .Add(labelText, Text, Color.white)
-             .Add(glow, new Color(MenuRed.r, MenuRed.g, MenuRed.b, 0.35f), new Color(1f, 0.25f, 0.15f, 0.9f));
+        hover.Add(light, WithA(BrushLight, 0f), BrushLight)
+             .Add(rose, WithA(RoseInk, 0f), WithA(RoseInk, 0.8f))
+             .Add(labelText, Text, LabelOnLight);
 
         noteText = null;
         if (info)
         {
             var panel = NewRect("Info", parent);
-            Place(panel, new Vector2(1, 0), new Vector2(-56, 68 + 72 + 10), new Vector2(380, 66));
-            var fill = panel.gameObject.AddComponent<Image>();
-            fill.color = InfoFill;
-            fill.raycastTarget = false;
-            var f = DirtyPlate(panel, 0.8f);
-            f.color = new Color(1, 1, 1, 0.18f);
-            primaryInfoTitle = NewText(panel, "최근 저장", 20, TextAnchor.UpperLeft, Text, FontTitle);
-            Place(primaryInfoTitle.rectTransform, new Vector2(0, 1), new Vector2(18, -9), new Vector2(340, 26));
-            // 'SLOT n · n일차 · 날짜'에 한글이 섞여 모노 글꼴 대신 프리텐다드 SemiBold 15px (2026-11-19)
-            noteText = NewText(panel, "", 16, TextAnchor.UpperLeft, PaleDim, FontSemiBold);
-            Place(noteText.rectTransform, new Vector2(0, 1), new Vector2(18, -36), new Vector2(340, 22));
+            Place(panel, new Vector2(1, 0), new Vector2(-56, 68 + 72 + 4), new Vector2(380, 56));
+            primaryInfoTitle = NewText(panel, "최근 저장", 18, TextAnchor.UpperRight, new Color(Text.r, Text.g, Text.b, 0.85f), FontTitle);
+            Place(primaryInfoTitle.rectTransform, new Vector2(1, 1), new Vector2(-30, -2), new Vector2(340, 24));
+            // 'SLOT n · n일차 · 날짜'에 한글이 섞여 모노 글꼴 대신 프리텐다드 SemiBold (2026-11-19)
+            noteText = NewText(panel, "", 16, TextAnchor.UpperRight, PaleDim, FontSemiBold);
+            Place(noteText.rectTransform, new Vector2(1, 1), new Vector2(-30, -28), new Vector2(340, 22));
             noteText.horizontalOverflow = HorizontalWrapMode.Overflow;
             primaryInfo = panel.gameObject;
         }
@@ -493,6 +506,8 @@ public partial class UIManager
         var c = exists ? Pale : Dim;
         var badge = Box(card, "Number", new Color(c.r, c.g, c.b, exists ? 0.14f : 0.05f), new Color(c.r, c.g, c.b, exists ? 0.6f : 0.22f));
         badge.GetComponent<Image>().raycastTarget = false;
+        var badgeFrame = badge.Find("Frame");
+        if (badgeFrame != null) badgeFrame.gameObject.SetActive(false); // 테두리 없이 (UI 개편 3)
         var ble = badge.gameObject.AddComponent<LayoutElement>();
         ble.minWidth = ble.preferredWidth = 80;
         ble.minHeight = ble.preferredHeight = 80;
@@ -795,12 +810,10 @@ public partial class UIManager
     {
         var cap = NewRect("Key", row);
         var img = cap.gameObject.AddComponent<Image>();
-        img.sprite = UIStyle.Fill;
+        img.sprite = UIStyle.Brush; // 테두리 없는 어두운 붓 자국 (UI 개편 3)
         img.type = Image.Type.Sliced;
-        img.color = new Color(0.04f, 0.04f, 0.045f, 0.95f);
+        img.color = new Color(0.17f, 0.165f, 0.16f, 0.92f);
         img.raycastTarget = false;
-        var frame = DirtyPlate(cap, 0.6f);
-        frame.color = new Color(1, 1, 1, 0.4f);
         var le = cap.gameObject.AddComponent<LayoutElement>();
         le.preferredWidth = le.minWidth = 190;
         var t = NewText(cap, key, 20, TextAnchor.MiddleCenter, Pale, FontTitle);

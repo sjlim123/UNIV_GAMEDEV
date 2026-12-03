@@ -475,7 +475,8 @@ public partial class UIManager
 
         // 바탕 위, 테두리·글씨 아래에 막대를 깐다
         var track = NewRect("Progress", rt);
-        track.SetSiblingIndex(0);
+        var brushT = rt.Find("Brush");
+        track.SetSiblingIndex(brushT != null ? brushT.GetSiblingIndex() + 1 : 0); // 붓 자국 위, 글씨 아래 (UI 개편 3)
         Stretch(track, 4, 4);
         smeltFill = NewRect("Fill", track);
         smeltFill.anchorMin = Vector2.zero;

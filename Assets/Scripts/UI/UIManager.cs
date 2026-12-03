@@ -71,7 +71,7 @@ public partial class UIManager : MonoBehaviour
 
     const int SlotCount = 8;
     readonly List<ItemSlotView> hotbarSlots = new List<ItemSlotView>();
-    readonly List<Image> slotGlows = new List<Image>(), slotSelects = new List<Image>();
+    readonly List<GameObject> slotBrackets = new List<GameObject>(); // 들고 있는 칸의 흰 모서리 꺾쇠 (UIManager.Corner.cs)
     readonly List<UnityEngine.UI.Text> slotCounts = new List<UnityEngine.UI.Text>(), slotKeys = new List<UnityEngine.UI.Text>();
     // 핫바에 지금 그려 둔 아이템과 고른 칸. 바뀌었을 때만 다시 그린다 (매 프레임 비교용 문자열을 만들지 않게)
     readonly List<KeyValuePair<string, int>> hotbarShown = new List<KeyValuePair<string, int>>();
@@ -343,22 +343,8 @@ public partial class UIManager : MonoBehaviour
             s.sizeDelta = new Vector2(slot, slot);
             hotbarSlots.Add(v);
 
-            // 고른 칸: 호박색 테두리 + 칸 뒤에서 번지는 호박빛
-            var sel = NewRect("Select", s).gameObject.AddComponent<Image>();
-            Stretch(sel.rectTransform, -3, -3);
-            sel.sprite = UIStyle.Frame;
-            sel.type = Image.Type.Sliced;
-            sel.pixelsPerUnitMultiplier = 0.7f; // 테두리를 조금 굵게
-            sel.color = Accent;
-            sel.raycastTarget = false;
-            slotSelects.Add(sel);
-            var halo = NewRect("Halo", s).gameObject.AddComponent<Image>();
-            Place(halo.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(slot + 36, slot + 36));
-            halo.sprite = UIStyle.Glow;
-            halo.color = new Color(Accent.r, Accent.g, Accent.b, 0.32f);
-            halo.raycastTarget = false;
-            halo.transform.SetAsFirstSibling();
-            slotGlows.Add(halo);
+            // 들고 있는 칸: 칸 바깥 왼쪽 위·오른쪽 아래 모서리에만 흰 꺾쇠 (UI 개편 3, 사용자 예시 2. 전에는 호박색 테두리 + 칸 뒤 호박빛)
+            slotBrackets.Add(CornerBrackets(s, 5f, 18f, 2f, BracketColor));
 
             var key = NewText(s, (i + 1).ToString(), 14, TextAnchor.UpperLeft, PaleDim, FontMono);
             Stretch(key.rectTransform, 6, 3);
@@ -814,8 +800,11 @@ public partial class UIManager : MonoBehaviour
             bool isSel = i == selected;
             SetItemSlot(hotbarSlots[i], hotbarItems[i].Key);
             slotCounts[i].text = has && hotbarItems[i].Value > 1 ? hotbarItems[i].Value.ToString() : "";
-            slotGlows[i].enabled = slotSelects[i].enabled = isSel;
-            slotKeys[i].color = isSel ? Accent : PaleDim;
+            // 아이템을 든 칸만 꺾쇠를 켜고 그 칸의 테두리는 숨긴다 (빈 칸을 고르면 번호만 밝아진다)
+            bool held = isSel && has;
+            slotBrackets[i].SetActive(held);
+            hotbarSlots[i].Frame.enabled = !held;
+            slotKeys[i].color = isSel ? BracketColor : PaleDim;
         }
 
         if (selected >= 0 && hotbarItems[selected].Key != null)
@@ -1004,14 +993,20 @@ public partial class UIManager : MonoBehaviour
 
     NoticeBand MakeNoticeBand(RectTransform parent, Vector2 anchor, Vector2 pos, Vector2 size, bool accentBar)
     {
-        var box = Box(parent, "Notice", new Color(0.1f, 0.09f, 0.07f, 0.96f), new Color(Accent.r, Accent.g, Accent.b, 0.55f));
+        // (UI 개편 3) 테두리·금색 막대 없이 먹 번진 판. 머리글은 장미색. accentBar는 옛 금색 막대라 쓰지 않는다
+        var box = NewRect("Notice", parent);
+        var boxImg = box.gameObject.AddComponent<Image>();
+        boxImg.sprite = UIStyle.InkPanel;
+        boxImg.type = Image.Type.Sliced;
+        boxImg.pixelsPerUnitMultiplier = 2.5f;
+        boxImg.color = new Color(0.015f, 0.014f, 0.016f, 0.92f);
+        boxImg.raycastTarget = false;
         Place(box, anchor, pos, size);
-        if (accentBar) AccentBar(box);
-        var band = new NoticeBand { Rect = box, BaseHeight = size.y, LeftPad = accentBar ? 24 : 16 };
+        var band = new NoticeBand { Rect = box, BaseHeight = size.y, LeftPad = 20 };
         band.Group = box.gameObject.AddComponent<CanvasGroup>();
         band.Group.alpha = 0;
         band.Group.blocksRaycasts = false;
-        band.Label = NewText(box, "힌트 :", 18, TextAnchor.MiddleLeft, Accent, FontSemiBold);
+        band.Label = NewText(box, "힌트 :", 18, TextAnchor.MiddleLeft, RosePoint, FontSemiBold);
         var lr = band.Label.rectTransform;
         lr.anchorMin = new Vector2(0, 0);
         lr.anchorMax = new Vector2(0, 1);
@@ -1287,17 +1282,16 @@ public partial class UIManager : MonoBehaviour
 
     // ---------- 강판 창 공통 (2026-11-05 저녁) ----------
 
-    // 창 판: 어두운 강판 + 흙먼지·긁힘·가장자리 그늘 + 칠이 벗겨진 가는 테두리("Frame"). 설정·조작법·제작진·패치노트·소지품·제작대·트럭 창이 쓴다
+    // 창 판 (UI 개편 3): 가장자리가 먹처럼 번져 흐려지는 어두운 판 + 제목 쪽 옅은 장미색 얼룩. 테두리 선 없음.
+    // (전에는 어두운 강판 + 흙먼지·긁힘 + 칠이 벗겨진 테두리.) 설정·조작법·제작진·패치노트·소지품·제작대·트럭 창이 쓴다
     static RectTransform PlateWindow(Transform parent, string name)
     {
         var rt = NewRect(name, parent);
         var img = rt.gameObject.AddComponent<Image>();
-        img.sprite = UIStyle.Fill;
+        img.sprite = UIStyle.InkPanel;
         img.type = Image.Type.Sliced;
-        img.color = WindowFill;
-        var frame = DirtyPlate(rt, 0.85f, 0.4f); // 큰 판: 무늬를 2.5배 키워 되풀이가 눈에 띄지 않게
-        frame.name = "Frame";
-        frame.color = new Color(1, 1, 1, 0.3f);
+        img.color = WindowInk;
+        Stain(rt, "RoseStain", new Vector2(0, 1), new Vector2(14, -8), new Vector2(520, 150), WithA(RoseInk, 0.09f));
         return rt;
     }
 
@@ -1306,7 +1300,7 @@ public partial class UIManager : MonoBehaviour
     {
         box.GetComponent<Image>().enabled = on;
         foreach (Transform c in box)
-            if (c.name == "Dust" || c.name == "Grime" || c.name == "Shade" || c.name == "Frame") c.gameObject.SetActive(on);
+            if (c.name == "Dust" || c.name == "Grime" || c.name == "Shade" || c.name == "Frame" || c.name == "RoseStain") c.gameObject.SetActive(on);
     }
 
     // 창 제목 옆 영문 꼬리표 (메인 메뉴 버튼의 꼬리표와 같은 꼴)
@@ -1481,16 +1475,16 @@ public partial class UIManager : MonoBehaviour
     // 켜진 상태의 토글 버튼 (다른 클래스에서 쓴다: 상인 창의 '거래 가능만 보기')
     public static void MarkOn(Button b) => AccentButton(b);
 
-    // 주요 동작 버튼 (고른 탭·기본 동작): '최근 저장' 판과 같은 흙색 강판 + 오른쪽 끝 붉은 막대
+    // 주요 동작 버튼 (고른 탭·기본 동작): 밝은 붓 자국 + 그 밑으로 배어 나온 장미색, 글자는 어둡게 (UI 개편 3)
     static void AccentButton(Button b) =>
-        TintButton(b, new Color(0.3f, 0.28f, 0.18f, 0.95f), new Color(0.4f, 0.37f, 0.25f, 1f), new Color(1, 1, 1, 0.55f));
+        TintButton(b, BrushLight, new Color(0.95f, 0.92f, 0.86f, 0.97f), LabelOnLight, LabelOnLight, WithA(RoseInk, 0.85f));
 
-    // 되돌릴 수 없는 동작 버튼 (어두운 핏빛 강판 + 붉은 막대)
+    // 되돌릴 수 없는 동작 버튼: 짙은 장미색 붓 자국
     static void DangerButton(Button b) =>
-        TintButton(b, new Color(0.34f, 0.08f, 0.06f, 0.95f), new Color(0.46f, 0.12f, 0.09f, 1f), new Color(1f, 0.6f, 0.5f, 0.45f));
+        TintButton(b, new Color(0.46f, 0.07f, 0.11f, 0.95f), new Color(0.6f, 0.1f, 0.15f, 1f), Text, Color.white, new Color(0.22f, 0.02f, 0.04f, 0.85f));
 
-    // MakeButton으로 만든 버튼의 바탕·테두리 색을 바꾸고 오른쪽 끝 붉은 막대를 켠다 (누를 수 없는 버튼은 그대로 둔다)
-    static void TintButton(Button b, Color normal, Color highlight, Color frame)
+    // MakeButton으로 만든 버튼의 붓 자국 색·글자 색·밑으로 번지는 색("Frame")을 바꾼다 (누를 수 없는 버튼은 그대로 둔다)
+    static void TintButton(Button b, Color normal, Color highlight, Color label, Color labelHover, Color bleed)
     {
         if (b == null || !b.interactable) return;
         var colors = b.colors;
@@ -1498,11 +1492,9 @@ public partial class UIManager : MonoBehaviour
         colors.highlightedColor = highlight;
         b.colors = colors;
         var hover = b.GetComponent<UIHover>();
-        if (hover != null) hover.SetColors(0, frame, Color.Lerp(frame, Color.white, 0.3f));
-        var bar = b.transform.Find("RedBar");
-        if (bar != null) bar.GetComponent<Image>().color = MenuRed;
-        var glow = b.transform.Find("RedGlow");
-        if (glow != null) glow.GetComponent<Image>().color = new Color(MenuRed.r, MenuRed.g, MenuRed.b, 0.3f);
+        if (hover != null) hover.SetColors(0, label, labelHover);
+        var frame = b.transform.Find("Frame");
+        if (frame != null) frame.GetComponent<Image>().color = bleed;
     }
 
     // ---------- 창 내용 만들기 도우미 ----------
@@ -1521,25 +1513,12 @@ public partial class UIManager : MonoBehaviour
         var r = NewRect("Row", parent);
         if (background)
         {
+            // 줄 바탕 (UI 개편 3): 흙먼지·칠이 벗겨진 테두리 없이 옅은 먹. 마우스를 올리면 조금 밝아진다
             var bg = r.gameObject.AddComponent<Image>();
             bg.sprite = UIStyle.Fill;
             bg.type = Image.Type.Sliced;
-            bg.color = RowFill;
-            // 흙먼지 + 칠이 벗겨진 테두리 (둘 다 줄 배치에서 빠진다)
-            var dust = NewRect("Dust", r).gameObject.AddComponent<Image>();
-            dust.gameObject.AddComponent<LayoutElement>().ignoreLayout = true;
-            Stretch(dust.rectTransform);
-            dust.sprite = UIStyle.Dust;
-            dust.type = Image.Type.Tiled;
-            dust.color = new Color(0.45f, 0.36f, 0.22f, 0.14f);
-            dust.raycastTarget = false;
-            var frame = NewRect("Frame", r).gameObject.AddComponent<Image>();
-            frame.gameObject.AddComponent<LayoutElement>().ignoreLayout = true;
-            Stretch(frame.rectTransform);
-            frame.sprite = UIStyle.WornFrame;
-            frame.type = Image.Type.Tiled;
-            frame.raycastTarget = false;
-            r.gameObject.AddComponent<UIHover>().Add(bg, RowFill, RowFillHover).Add(frame, RowFrame, RowFrameHover);
+            bg.color = RowInk;
+            r.gameObject.AddComponent<UIHover>().Add(bg, RowInk, RowInkHover);
         }
         var h = r.gameObject.AddComponent<HorizontalLayoutGroup>();
         h.spacing = 8;
@@ -1690,42 +1669,38 @@ public partial class UIManager : MonoBehaviour
 
     // 강판 버튼 (2026-11-05 저녁, 메인 메뉴와 같은 '더러운 강판'): 어두운 강판 + 흙먼지·긁힘 + 칠이 벗겨진 테두리("Frame"), 오른쪽 끝에 평소엔 감춘 붉은 막대
     // (AccentButton·DangerButton이 켠다). 마우스를 올리면 판이 밝아지고 테두리가 또렷해진다. 자식 "Frame"·"Edge"는 다른 창이 찾아 쓰므로 이름을 바꾸지 않는다
+    // (UI 개편 3) 강판·테두리·붉은 막대 대신 붓 자국 버튼. 아래부터 "Frame"(밑으로 배어 나오는 색 — 평소엔 안 보이고 강조 버튼의 장미색·녹이는 중 진행색이 쓴다.
+    // 제작대 녹이기 버튼이 이름으로 찾는다) → "Brush"(붓 자국, 색은 버튼 상태가 바꾼다). 마우스를 올리면 붓 자국이 밝아지고 글자가 어두워진다
     Button MakeButton(Transform parent, string label, Action onClick, bool interactable, int fontSize = 20)
     {
         var rt = NewRect("Button", parent);
-        var img = rt.gameObject.AddComponent<Image>();
-        img.sprite = UIStyle.Fill;
-        img.type = Image.Type.Sliced;
-        img.color = Color.white;
-        var frame = DirtyPlate(rt, 0.7f);
-        frame.name = "Frame";
-        frame.color = interactable ? ButtonFrame : ButtonFrameOff;
+        ClickArea(rt);
+        BrushLayer(rt, "Frame", new Vector4(4, 3, 6, 3), Color.clear, new Vector2(4, -4));
+        var brushImg = BrushLayer(rt, "Brush", new Vector4(4, 3, 6, 3), Color.white);
         var b = rt.gameObject.AddComponent<Button>();
-        b.targetGraphic = img;
+        b.targetGraphic = brushImg;
         var colors = b.colors;
-        colors.normalColor = ButtonFill;
-        colors.highlightedColor = PlateHover;
-        colors.pressedColor = new Color(0.24f, 0.23f, 0.22f, 1f);
+        colors.normalColor = BrushDark;
+        colors.highlightedColor = BrushLight;
+        colors.pressedColor = new Color(0.7f, 0.67f, 0.6f, 1f);
         colors.selectedColor = colors.normalColor;
-        colors.disabledColor = new Color(0.06f, 0.06f, 0.062f, 0.7f);
+        colors.disabledColor = new Color(0.1f, 0.1f, 0.1f, 0.55f);
         colors.fadeDuration = 0.08f;
         b.colors = colors;
         b.navigation = new Navigation { mode = Navigation.Mode.None };
         b.interactable = interactable;
         b.onClick.AddListener(() => onClick());
         UIPress.Attach(b);
-        GlassEdge(rt, interactable ? 0.05f : 0.02f);
-        RedBar(rt, 9, new Vector2(3, 18), 32, 0f);
-        rt.Find("RedBar").GetComponent<Image>().color = Color.clear; // 평소엔 감춘다 (TintButton이 켠다)
+        BrushPressFlash(b);
+        var t = NewText(rt, label, fontSize, TextAnchor.MiddleCenter, interactable ? Text : new Color(0.45f, 0.44f, 0.4f), FontTitle);
+        Stretch(t.rectTransform);
+        t.gameObject.AddComponent<Shadow>().effectColor = new Color(0, 0, 0, 0.5f);
         if (interactable)
         {
             var hover = rt.gameObject.AddComponent<UIHover>();
             hover.Gate = b;
-            hover.Add(frame, ButtonFrame, ButtonFrameHover);
+            hover.Add(t, Text, LabelOnLight); // 0 글자 (TintButton이 바꾼다)
         }
-        var t = NewText(rt, label, fontSize, TextAnchor.MiddleCenter, interactable ? Text : new Color(0.45f, 0.44f, 0.4f), FontTitle);
-        Stretch(t.rectTransform);
-        t.gameObject.AddComponent<Shadow>().effectColor = new Color(0, 0, 0, 0.6f);
         return b;
     }
 

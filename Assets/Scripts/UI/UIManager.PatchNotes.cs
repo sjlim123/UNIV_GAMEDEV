@@ -216,18 +216,18 @@ public partial class UIManager
 
     void VersionTab(PatchVersion v, bool selected, Action onClick)
     {
+        // (UI 개편 3) 강판·붉은 막대 대신 붓 자국. 고른 버전은 조금 밝은 붓 자국 + 밑으로 배어 나온 장미색
         var rt = NewRect("Version", patchVersionList);
-        var img = rt.gameObject.AddComponent<Image>();
-        img.sprite = UIStyle.Fill;
-        img.type = Image.Type.Sliced;
-        img.color = Color.white;
-        var frame = DirtyPlate(rt, 0.7f);
+        ClickArea(rt);
+        BrushLayer(rt, "Frame", new Vector4(4, 2, 8, 2), selected ? WithA(RoseInk, 0.85f) : Color.clear, new Vector2(5, -4));
+        var img = BrushLayer(rt, "Brush", new Vector4(4, 2, 8, 2), Color.white);
         var b = rt.gameObject.AddComponent<Button>();
         UIPress.Attach(b, 1.01f);
+        BrushPressFlash(b);
         b.targetGraphic = img;
         var colors = b.colors;
-        colors.normalColor = selected ? InfoFill : PlateFill;
-        colors.highlightedColor = selected ? new Color(0.38f, 0.36f, 0.24f, 0.9f) : PlateHover;
+        colors.normalColor = selected ? new Color(0.24f, 0.22f, 0.21f, 0.95f) : new Color(0.13f, 0.125f, 0.12f, 0.85f);
+        colors.highlightedColor = selected ? new Color(0.3f, 0.28f, 0.26f, 1f) : new Color(0.2f, 0.19f, 0.18f, 0.95f);
         colors.pressedColor = new Color(0.24f, 0.23f, 0.22f, 1f);
         colors.selectedColor = colors.normalColor;
         colors.fadeDuration = 0.08f;
@@ -236,11 +236,6 @@ public partial class UIManager
         b.onClick.AddListener(() => onClick());
         var le = rt.gameObject.AddComponent<LayoutElement>();
         le.minHeight = le.preferredHeight = 64;
-        RedBar(rt, 12, new Vector2(4, 26), 40, selected ? 0.3f : 0f);
-        if (!selected) rt.Find("RedBar").GetComponent<Image>().color = Color.clear;
-        var hover = rt.gameObject.AddComponent<UIHover>();
-        hover.Gate = b;
-        hover.Add(frame, new Color(1, 1, 1, selected ? 0.5f : 0.3f), new Color(1, 1, 1, 0.75f));
 
         var ver = NewText(rt, v.version, 22, TextAnchor.UpperLeft, selected ? Text : new Color(Text.r, Text.g, Text.b, 0.85f), FontTitle);
         Place(ver.rectTransform, new Vector2(0, 1), new Vector2(18, -9), new Vector2(170, 30));
