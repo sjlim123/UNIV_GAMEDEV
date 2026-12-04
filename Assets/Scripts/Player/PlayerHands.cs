@@ -147,6 +147,7 @@ public partial class PlayerHands : MonoBehaviour
     public MeleeTiming PlayPunch()
     {
         if (heldId == null) return StartMelee(Move.Punch, FistPunch);
+        if (KeyedJab) return StartMelee(Move.Stab, ItemJab); // 살짝 당겼다 내지르고 지나쳤다 돌아온다 (PlayerHands.Attack.cs)
         StartMove(Move.Stab, 0.34f); // 무기가 아닌 것(라이터 등)은 예전처럼 내민다
         return new MeleeTiming { Contact = 0.10f, Whoosh = 0f };
     }
@@ -161,8 +162,18 @@ public partial class PlayerHands : MonoBehaviour
         return t;
     }
     // 버리기: 손을 앞·아래로 휙 내리며 놓는다
-    public void PlayToss() => StartMove(Move.Toss, 0.32f);
-    public void PlayShoot() => StartMove(Move.Shoot, 0.35f);
+    public void PlayToss()
+    {
+        if (KeyedToss) StartMelee(Move.Toss, TossFlick); // 곧바로 앞·아래로 휙 (PlayerHands.Attack.cs)
+        else StartMove(Move.Toss, 0.32f);
+    }
+    // 새총: 돌려주는 Contact = 고무줄을 놓는 때 (초). PlayerCombat이 이때 돌을 쏘고 튕기는 소리를 낸다 (0이면 누른 순간)
+    public MeleeTiming PlayShoot()
+    {
+        if (AttackSolve) return StartMelee(Move.Shoot, SlingRelease);
+        StartMove(Move.Shoot, 0.35f);
+        return new MeleeTiming();
+    }
 
     // 아이템을 쓴다: 그 아이템을 손에 들고(핫바에 없어도) 아이템마다 다른 몸짓을 한다
     // 쓴 아이템마다 소리가 꼭 한 번은 난다: 몸짓을 시작하기 전에 다음 사용에 밀린 것, 연출 중(연료 붓기)이거나 손이 감춰져 몸짓을 못 하는 것은 첫 소리를 바로 낸다

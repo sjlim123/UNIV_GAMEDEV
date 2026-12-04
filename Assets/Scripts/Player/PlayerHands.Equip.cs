@@ -53,7 +53,8 @@ public partial class PlayerHands
         }
     }
 
-    bool OldSwap => !EquipSolve;
+    bool TwoHandHeld => false; // 두 손으로 드는 물건 (두 손 들기가 들어오면 heldSpec.TwoHand): 예전 바꿔 들기·밀치기·버리기를 쓴다
+    bool OldSwap => !EquipSolve || TwoHandHeld;
 
     // UpdateSwap이 부른다: 내리는·올리는 시간. 부르는 김에 지금 어느 쪽인지 적어 둔다
     float SwapDown(float dt)

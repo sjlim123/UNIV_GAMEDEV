@@ -197,6 +197,7 @@ public partial class PlayerHands
             K0(1.00f, Vector3.zero)),
         // 손이 맞기 직전에 약 145도 뒤집혀 맞는 순간 171도, 지나쳐 휘두르며 180도를 넘고 끝에는 한 바퀴(360도 = 든 자세)가 된다.
         // 0으로 되돌리면 방망이가 머리 위로 끌려 돌아오므로, 줄이거나 감싸지(wrap) 않는다 (AngleAxis는 360도도 그대로 든 자세)
+        // (4단계부터는 0.66초 뒤를 PlayerHands.Attack.cs의 SmashDBack·SmashRBack이 맡는다: 손을 화면 아래 깊이 내린 뒤에 풀어 도는 모습이 거의 보이지 않게)
         R = new MTrack(K0(0f, Vector3.zero),
             K(0.14f, V(-6.41f, 3.11f, -0.74f), V(-65.5f, 40.9f, 0f)),
             K(0.26f, V(-19.68f, 27.66f, 4.27f), V(-35.6f, 0f, 0f)),
@@ -232,7 +233,8 @@ public partial class PlayerHands
     Vector3 recoilD, recoilR;        // 튕기는 방향·크기
     float lastSlashAt = -10f;
 
-    public struct MeleeTiming { public float Contact, Whoosh; }
+    // Peak가 true면 Whoosh는 휘두르는 소리의 가장 큰 순간이 올 때, false면 소리를 시작할 때 (예전)
+    public struct MeleeTiming { public float Contact, Whoosh; public bool Peak; }
 
     static float S(MeleeSpec m, float moveT) => moveT * m.L;
 
@@ -244,6 +246,8 @@ public partial class PlayerHands
         StartMove(m, spec.RealTime);
         melee = spec;
         slowLeft = 0f; slowMul = 1f; impactT = 99f;
+        // 4단계(PlayerHands.Attack.cs): 휘두르는 소리는 녹음의 가장 큰 순간이 무기가 가장 빠른 때(맞기 WhooshLead 초 전)에 오게
+        if (AttackSolve) return new MeleeTiming { Contact = spec.RealContact, Whoosh = Mathf.Max(0f, spec.RealContact - WhooshLead), Peak = true };
         return new MeleeTiming { Contact = spec.RealContact, Whoosh = spec.RealWhoosh };
     }
 
@@ -252,8 +256,9 @@ public partial class PlayerHands
     {
         var m = melee;
         float s = S(m, moveT);
-        var d = m.D.Eval(s);
-        var r = m.R.Eval(s);
+        bool back = MeleeBack(m, s); // 두 손 내리찍기 돌아오기: 화면 아래에서 돌림을 푼다 (PlayerHands.Attack.cs)
+        var d = back ? SmashDBack.Eval(s) : m.D.Eval(s);
+        var r = back ? SmashRBack.Eval(s) : m.R.Eval(s);
         // 끊고 다시 시작했으면 남은 자세를 0.1초(표)에 걸쳐 풀어 준다
         float carry = 1f - Ease(Mathf.Clamp01(s / 0.10f));
         d += carryD * carry;
@@ -277,6 +282,7 @@ public partial class PlayerHands
             float fist = Mathf.Min(Mathf.Clamp01(s / 0.04f), 1f - Mathf.Clamp01((s - 0.2f) / 0.12f));
             HandRig.Blend(target, HandRig.Fist, fist, target);
         }
+        AttackFingers(m, s);
     }
 
     static float Pulse(float t)
@@ -329,7 +335,7 @@ public partial class PlayerHands
     {
         forearm = wristBend = Quaternion.identity;
         if (melee == null || moveT >= 1f) return false;
-        var f = rot * Vector3.forward * HandRig.ForearmLength + 0.65f * moveD;
+        var f = rot * Vector3.forward * HandRig.ForearmLength + (MeleeBack(melee, S(melee, moveT)) ? 0.35f : 0.65f) * moveD; // 내리찍기 돌아오기는 손을 깊이 내리므로 팔뚝은 덜 따라간다 (손목이 70도 넘게 꺾여 방망이가 늦게 따라오지 않게)
         forearm = Quaternion.LookRotation(f, turn * rot * Vector3.up);
         wristBend = Quaternion.Inverse(forearm) * turn * rot * bend;
         float a = Quaternion.Angle(Quaternion.identity, wristBend);

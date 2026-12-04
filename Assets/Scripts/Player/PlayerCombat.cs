@@ -68,7 +68,8 @@ public class PlayerCombat : MonoBehaviour
         // 카메라는 손 몸짓이 휘두르는 쪽으로 함께 돌린다 (PlayerHands.Melee의 CAM 키. 12-03: 예전에는 누르는 순간 반대쪽으로 한 번 기울었다)
         // 휘두르는 소리는 무기가 빨라지는 때에 맞춘다
         var swing = EffectAudio.MeleeSwing(weapon);
-        if (timing.Whoosh > 0f) StartCoroutine(OneShotLater(swing, smash ? 0.5f : 0.4f, timing.Whoosh));
+        if (timing.Peak) WhooshAt(swing, smash ? 0.5f : 0.4f, timing.Whoosh); // 녹음의 가장 큰 순간을 그때에 (2026-12-04 모션 다듬기 4)
+        else if (timing.Whoosh > 0f) StartCoroutine(OneShotLater(swing, smash ? 0.5f : 0.4f, timing.Whoosh));
         else source.PlayOneShot(swing, 0.4f);
         PlayerController.Instance.MakeNoise(smash ? SmashNoise : 1.2f);
         float damageMul = smash ? SmashDamageMultiplier : 1f;
@@ -126,6 +127,7 @@ public class PlayerCombat : MonoBehaviour
         var local = body.InverseTransformPoint(hit.point);
         var forward = cam.transform.forward;
         yield return new WaitForSeconds(contact);
+        Trace("hit");
 
         var targetObj = target as Component;
         if (targetObj == null || body == null || !targetObj.gameObject.activeInHierarchy) yield break;
@@ -205,6 +207,7 @@ public class PlayerCombat : MonoBehaviour
         bool mark = visible && onCrosshair && hit.rigidbody == null && col.GetComponentInParent<Interactable>() == null;
 
         if (delay > 0f) yield return new WaitForSeconds(delay);
+        if (delay > 0f) Trace("hit");
         if (col == null || !col.gameObject.activeInHierarchy) yield break;
 
         if (visible) Vfx.Impact(kind, point, normal, forward, along, strength, hardTool, mark, col);
@@ -223,6 +226,47 @@ public class PlayerCombat : MonoBehaviour
 
     static int burnNotices;
 
+    // 휘두르는 소리: 녹음에서 가장 큰 순간(PlayerHands.PeakOf)이 peakAt 초 뒤에 오게 낸다. 그러려면 이미 늦었으면 녹음 앞부분을 건너뛴다
+    // (적어도 가장 큰 순간 앞 0.03초는 남겨 소리가 갑자기 터지지 않게)
+    void WhooshAt(AudioClip clip, float volume, float peakAt)
+    {
+        if (clip == null) return;
+        float peak = PlayerHands.PeakOf(clip, 0.1f);
+        float start = peakAt - peak, skip = 0f;
+        if (start < 0f)
+        {
+            skip = Mathf.Min(-start, Mathf.Max(0f, peak - 0.03f));
+            start = 0f;
+        }
+        Trace("whoosh_peak", start + peak - skip);
+        StartCoroutine(PlayLater(clip, volume, start, skip));
+    }
+
+    IEnumerator PlayLater(AudioClip clip, float volume, float delay, float skip)
+    {
+        if (delay > 0f) yield return new WaitForSeconds(delay);
+        var src = ProceduralAudio.PlayAt(clip, Vector3.zero, volume, 1f, 0f);
+        if (src == null || skip <= 0.005f) yield break;
+        // 앞부분을 건너뛰면 소리가 중간 크기에서 갑자기 시작한다: 0.02초에 걸쳐 키운다
+        float full = src.volume;
+        src.volume = 0f;
+        src.time = Mathf.Min(skip, clip.length - 0.01f);
+        for (float t = 0f; t < 0.02f && src != null; t += Time.unscaledDeltaTime)
+        {
+            src.volume = full * (t / 0.02f);
+            yield return null;
+        }
+        if (src != null) src.volume = full;
+    }
+
+#if UNITY_EDITOR
+    // 편집기 시험용: 소리·판정이 나는 때를 기록한다 (이름, 지금부터 몇 초 뒤). 모션 다듬기의 싱크 측정에 쓴다
+    public static System.Action<string, float> TestTrace;
+    static void Trace(string what, float after = 0f) => TestTrace?.Invoke(what, after);
+#else
+    static void Trace(string what, float after = 0f) { }
+#endif
+
     IEnumerator OneShotLater(AudioClip clip, float volume, float delay)
     {
         yield return new WaitForSeconds(delay);
@@ -232,7 +276,7 @@ public class PlayerCombat : MonoBehaviour
     // 새총 당김 → 튕김: 당기는 녹음의 가장 팽팽한 대목(0.4초 지점)부터 아주 짧게 들려주고, 0.06초 뒤 튕기는 소리와 함께 줄인다
     AudioSource slingDraw;
 
-    IEnumerator SlingRelease(AudioClip draw)
+    IEnumerator SlingRelease(AudioClip draw, float snapAt)
     {
         if (slingDraw == null)
         {
@@ -246,7 +290,8 @@ public class PlayerCombat : MonoBehaviour
         slingDraw.volume = vol;
         slingDraw.time = Mathf.Min(0.4f, draw.length * 0.5f);
         slingDraw.Play();
-        yield return new WaitForSeconds(0.06f);
+        yield return new WaitForSeconds(snapAt);
+        Trace("sling_snap");
         ProceduralAudio.Play2D(ProceduralAudio.SlingSnap(), 0.35f, 1.5f); // 고무줄이 튕기는 짧고 높은 소리
         for (float t = 0; t < 0.1f && slingDraw != null && slingDraw.clip == draw; t += Time.deltaTime)
         {
@@ -278,12 +323,30 @@ public class PlayerCombat : MonoBehaviour
         }
         if (!AdminMode.Items) s.SlingShots--; // 관리자 빌드: 메긴 돌이 줄지 않는다
         cooldown = s.WeaponDelay(sling);
-        if (PlayerHands.Instance != null) PlayerHands.Instance.PlayShoot();
-        // 12-03: 고무줄을 당기는 소리(sling_draw)가 먼저 짧게 들리고 튕기는 소리가 이어진다. 돌은 예전처럼 누른 순간 날아간다
+        // 2026-12-04 모션 다듬기 4: 손이 고무줄을 끝까지 당겨 놓는 순간(release)에 돌이 날아가고 튕기는 소리가 난다 (전에는 돌은 누른 순간, 소리는 0.06초 뒤)
+        float release = PlayerHands.Instance != null ? PlayerHands.Instance.PlayShoot().Contact : 0f;
+        // 12-03: 고무줄을 당기는 소리(sling_draw)가 먼저 짧게 들리고 튕기는 소리가 이어진다
         var draw = EffectAudio.Interact("sling_draw");
-        if (draw != null) StartCoroutine(SlingRelease(draw));
-        else ProceduralAudio.Play2D(ProceduralAudio.SlingSnap(), 0.35f, 1.5f); // 고무줄이 튕기는 짧고 높은 소리
+        if (draw != null) StartCoroutine(SlingRelease(draw, release > 0f ? release : 0.06f));
+        else if (release <= 0f) ProceduralAudio.Play2D(ProceduralAudio.SlingSnap(), 0.35f, 1.5f); // 고무줄이 튕기는 짧고 높은 소리
         PlayerController.Instance.MakeNoise(0.6f);
+        if (release > 0f) StartCoroutine(LaunchLater(sling, release, draw == null));
+        else Launch(sling);
+    }
+
+    IEnumerator LaunchLater(ItemDef sling, float delay, bool snap)
+    {
+        yield return new WaitForSeconds(delay);
+        if (GameManager.Instance == null || GameManager.Instance.State.Health <= 0) yield break;
+        if (snap) ProceduralAudio.Play2D(ProceduralAudio.SlingSnap(), 0.35f, 1.5f);
+        Launch(sling);
+    }
+
+    // 돌을 쏜다 (조준은 쏘는 순간의 화면 가운데)
+    void Launch(ItemDef sling)
+    {
+        var s = GameManager.Instance.State;
+        Trace("stone");
 
         // 오른손 앞에서 조준한 곳(화면 가운데)을 향해 쏜다
         var c = cam.transform;
