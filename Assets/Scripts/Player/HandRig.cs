@@ -11,7 +11,7 @@ using UnityEngine.Rendering;
 // 2026-11-24부터: 플레이어 모델(Tripo)의 아래팔·장갑 손 스킨 메시(Resources/Player/player_fp_arms)가 있으면 그것을 이 뼈대에 씌운다.
 //   손가락 마디 자리·길이·굵기도 모델 손에서 온다. 메시 판은 세부 묘사 품질로 고른다 (높음 이상 30만 모델에서 자른 것, 아래는 9.5만에서).
 //   자료가 없으면 아래 코드로 지은 반장갑 팔을 쓴다
-public class HandRig
+public partial class HandRig // 실제 겉면에 닿는 손가락은 HandRig.Surface.cs
 {
     public const float ForearmLength = 0.27f;
     // 자세 배열: 손가락(0 엄지, 1 검지, 2 가운데, 3 약지, 4 새끼)마다 [벌림, 뿌리 굽힘, 가운데 굽힘, 끝 굽힘] (도)
@@ -383,7 +383,8 @@ public class HandRig
     public struct Shape
     {
         public Transform T;
-        public byte Kind; // 0 상자, 1 원통, 2 구·캡슐
+        public byte Kind; // 0 상자, 1 원통, 2 구·캡슐, 3 실제 겉면 점 (Grid, T = 아이템 뿌리)
+        public GripSurface Grid;
         public Vector3 Center, Extents;
     }
 
@@ -431,6 +432,7 @@ public class HandRig
     {
         foreach (var s in shapes)
         {
+            if (s.Kind == 3) { if (HitsSurface(s, world, margin)) return true; continue; }
             var p = s.T.InverseTransformPoint(world) - s.Center;
             var sc = s.T.lossyScale;
             float ex = s.Extents.x + margin / Mathf.Max(1e-4f, Mathf.Abs(sc.x));

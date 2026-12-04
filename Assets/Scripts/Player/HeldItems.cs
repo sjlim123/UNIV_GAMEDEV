@@ -21,6 +21,8 @@ public enum HoldPose
     Hook,       // 가로로 누운 손잡이를 쥐고 앞으로 내민다 (물건은 주먹 아래로 매달린다)
     Knife,      // 단검: 주먹으로 쥔 손잡이가 위·앞으로 서고 칼날이 그 위로 뻗는다 (손등이 보인다. 자세 수치는 PlayerHands.Knife*)
     Side,       // 옆에서 쥐기: 손바닥이 화면 가운데 쪽을 보고 엄지가 위, 손가락은 앞·아래로 (납작한 것의 옆면을 쥔다. 자세 수치는 PlayerHands.Side*)
+    HangLow,    // 손잡이를 쥐고 오른쪽 아래 옆에 늘어뜨려 든다: 팔꿈치는 화면 밖 아래, 물건은 손 아래로 매달려 윗부분이 보인다 (가방·연료통·바퀴. 자세 수치는 PlayerHands.Hang*)
+    Cradle,     // 가슴 앞에서 손바닥을 위로 받쳐 안듯이 든다: 팔뚝은 화면 아래를 가로질러 오른쪽 아래로 (외투·방어구·천 감개. 자세 수치는 PlayerHands.Cradle*)
     Club,       // 곤봉처럼: 짧은 뼈 자루를 주먹에 감아쥐고 살(끝)이 위·조금 앞·바깥으로 (닭다리). 손바닥이 나를 보게 들어 손가락이 뼈 앞을 감싼다 (자세 수치는 PlayerHands.Club*)
 }
 
@@ -50,6 +52,13 @@ public class HeldSpec
     public float[] ThumbStart;
     // 손에 들 때 감출 부품 (부싯돌과 라이터의 부싯돌 등). ItemVisuals가 만든 순서
     public int[] Hide;
+    // 두 손으로 상자 들듯 든다 (부피가 큰 것: 엔진, 2026-12-04 사용자 "양손으로 박스 들듯이"). PlayerHands.Carry.cs가 쓴다.
+    // Grip·Pose·Scale은 손바닥(Palm) 그대로 둔다: 두 손 자리를 셈하지 못하면(메시를 못 읽으면) 예전 한 손바닥에 예전 크기로 든다
+    public bool TwoHand;
+    public float CarryScale;        // 두 손으로 들 때 크기 (0이면 Scale)
+    public Vector3 CarryEuler;      // 화면에서 본 물건 돌림 (도). 0 = 아이템 +z가 앞(화면 안쪽), +y가 위. 화면 ±x를 보는 두 옆면에 손바닥이 닿는다
+    public Vector3 CarryPalmR, CarryPalmL; // 손바닥이 닿는 겉면 자리 (Tripo 모델 아이템 좌표 m). 0이면 경계 상자 옆면에서 저절로 (코드 모델은 늘). 프리팹 표시 CarryPalmR·CarryPalmL이 있으면 그것
+    public Bounds[] CarryBoxes;     // 손가락이 닿는 상자들 (Tripo 모델 아이템 좌표). null이면 경계 상자를 두 손바닥 면까지 줄인 것 하나
 
     public HeldSpec Clone() => (HeldSpec)MemberwiseClone();
 }
@@ -63,6 +72,17 @@ public static class HeldItems
 
     static HeldSpec Palm(float scale, Vector3? up = null, Vector3? forward = null) =>
         new HeldSpec { Grip = GripKind.Palm, Pose = HoldPose.Palm, AutoPoint = true, Axis = up ?? Vector3.up, Second = forward ?? Vector3.forward, Scale = scale };
+
+    // 두 손으로 상자 들듯 (PlayerHands.Carry.cs). scale: 두 손으로 들 때 크기, oneHand: 셈하지 못했을 때 한 손바닥 크기. palmR·palmL: 아이템 좌표 손바닥 자리 (0이면 경계 상자 옆면)
+    static HeldSpec TwoHands(float scale, float oneHand, Vector3 palmR, Vector3 palmL)
+    {
+        var s = Palm(oneHand);
+        s.TwoHand = true;
+        s.CarryScale = scale;
+        s.CarryPalmR = palmR;
+        s.CarryPalmL = palmL;
+        return s;
+    }
 
     // 납작한 것: 바닥의 내 쪽 모서리를 손가락 위에 올리고 엄지로 감싼다 (자리·기울기·손가락 자세는 PlayerHands.Edge*)
     static HeldSpec Edge(float scale) =>
@@ -132,7 +152,32 @@ public static class HeldItems
         specs["iron_ingot"] = Edge(0.8f);
         specs["alloy_plate"] = Edge(0.6f);
         specs["motor"] = Palm(0.5f);
-        specs["engine"] = Palm(0.42f);
+        // 회색 상자에서 바꾼 Tripo 모델 (2026-12-05 사용자: "가죽 주머니·핫팩은 손에 잡아 들고 공중에 띄우지 말고",
+        // "고무줄은 손에 걸친 느낌", "천 감개도 구멍에 (엄지 제외) 감싸 들듯이". 설계 _session_drafts/icon-weathering/new8/held_design/final_plan.md)
+        // 가죽 주머니·핫팩: 옆으로 쥐기 (엄지는 윗면, 네 손가락은 2 cm 옆면을 감아 밑을 건다). 손가락 모양은 프리팹 GripShapes 상자 (경계 상자에 닿으면 떠 보였다)
+        specs["pouch_leather"] = Edge(1f); specs["pouch_leather"].Second = Vector3.left;   // 손바닥이 +X 면, 9 cm 변이 손바닥을 따라
+        specs["hot_pack"] = Edge(1f); specs["hot_pack"].Second = Vector3.right;            // 10 cm 변이 손바닥을 따라
+        // 천 감개: 고리 벽 윗부분을 주먹으로 쥐어 네 손가락이 구멍을 지나고 엄지는 바깥을 감는다 (바퀴처럼 매단다). 자리·축은 프리팹 GripPoint (구멍을 넓힌 모델, 안지름 약 7.5 cm)
+        specs["grip_cloth"] = Hook(new Vector3(0, 0.018f, 0.054f), Vector3.right, Vector3.forward, 0.016f, 1f);
+        // 고무줄: 양 끝 매듭 다리를 함께 주먹에 쥐고 고리가 아래로 늘어진다 (손에서는 HeldOnly/Loop 모양). 자리는 프리팹 GripPoint (다리 가운데)
+        specs["band_strong"] = Power(HoldPose.Hold, Vector3.zero, Vector3.up, Vector3.forward, 0.016f, 0.7f);
+        // 방한 외투: 반 접혀 손에 걸쳐 양쪽이 아래로 늘어진다 (손에서는 HeldOnly/Draped, 2026-12-05 사용자 "옷도 중력을 받아 손에 걸쳐"). 접힌 자리를 주먹으로 쥔다 (자리는 프리팹 GripPoint)
+        specs[ItemDatabase.WinterCoatId] = Hook(Vector3.zero, Vector3.right, Vector3.up, 0.03f, 0.7f);
+        // 외투·천 감개도 늘어뜨려 든다 (외투: 사용자 "옷 가까이 들고 있어도" — 몸 옆 가까이, 크기 0.7 → 0.55로 화면을 덜 가림. 천 감개: 주먹에 고리가 매달림)
+        specs[ItemDatabase.WinterCoatId].Pose = HoldPose.HangLow; specs[ItemDatabase.WinterCoatId].Scale = 0.55f;
+        specs[ItemDatabase.WinterCoatId].Offset = new Vector3(0.02f, 0.12f, 0.04f); specs[ItemDatabase.WinterCoatId].Euler = new Vector3(0f, -35f, 0f); // 접힌 자리(GripPoint)를 쥐고, 손 돌림으로 몸통이 팔뚝 옆에 (아래 가방과 같은 까닭)
+        specs["grip_cloth"].Pose = HoldPose.HangLow; specs["grip_cloth"].Offset = new Vector3(0f, 0.07f, 0.02f);
+        // 엔진: 두 손으로 상자 들듯 (2026-12-04 사용자 "엔진은 … 부피가 큰 물체라는것을 감안하면 한손은 이상하고 양손으로 박스 들듯이").
+        // 0.85 = 약 29 × 31 × 23 cm (예전 한 손바닥 0.42는 14 cm: 두 손 자리를 셈하지 못하면 그대로).
+        // 손바닥 자리는 q3 메시에서 잰 겉면: 오른쪽(+X 호스·타이밍 커버) x 0.155, 왼쪽(-X 풀리 위 맨 블록) x -0.125, 높이 y 0.285 (풀리는 y 0.043~0.203이라 손가락 끝보다 아래).
+        // 앞뒤 z -0.09: 옆면의 내 쪽(뒤쪽 모서리 가까이)을 잡아 손이 엔진 앞면에 가려지지 않고 보인다 (12-04 사용자가 사진에서 고른 ⑤, 전에는 가운데 -0.03)
+        specs["engine"] = TwoHands(0.85f, 0.42f, new Vector3(0.155f, 0.285f, -0.09f), new Vector3(-0.125f, 0.285f, -0.09f));
+        specs["engine"].CarryBoxes = new[]
+        {
+            new Bounds(new Vector3(0.015f, 0.165f, 0f), new Vector3(0.28f, 0.33f, 0.268f)),         // 몸통 (x -0.125 ~ 0.155: 두 손바닥 면까지)
+            new Bounds(new Vector3(0.003f, 0.35f, 0.0045f), new Vector3(0.24f, 0.04f, 0.169f)),     // 붉은 헤드 커버 (엄지가 그 어깨에 걸린다)
+            new Bounds(new Vector3(-0.1475f, 0.123f, 0.0055f), new Vector3(0.045f, 0.16f, 0.163f)), // 풀리 (x -0.17 ~ -0.125, 원판을 상자로)
+        };
         specs[ItemDatabase.FurnaceId] = Palm(0.42f);
         // 네비게이션: 화면(-z)이 나를 보게 손바닥에 세워 든다
         specs["navigation"] = Palm(0.8f, Vector3.back, Vector3.up);
@@ -150,8 +195,18 @@ public static class HeldItems
         specs["iron_armor"] = Hook(strap, strapAxis, Vector3.up, 0.025f, 0.72f);
         specs["alloy_armor"] = Hook(strap, strapAxis, Vector3.up, 0.025f, 0.72f);
         specs["fuel"] = Hook(new Vector3(0, 0.49f, -0.02f), Vector3.forward, Vector3.up, 0.01f, 0.7f);
+        // 매다는 것은 '오른쪽 아래 옆에 늘어뜨려 들기'(HangLow, 2026-12-05 사용자 "아래로 집는 오른손 모션을 아이템에 맞게"): 팔을 앞으로 뻗던 Hook 대신 팔꿈치가 화면 아래로 빠지고 물건 윗부분이 보인다.
+        // 방어구 3종은 사용자 "방어구는 이전으로" → 예전 Hook 그대로.
+        // 맞춘 것 (HangLow 2판 위, 편집 모드 손·가까이 사진, 12-05): 손 자리 Offset으로 물건 몸통이 화면에 1/2~2/3 보이게 올리고, 손을 화면 세로축으로 -35도 돌려
+        // 물건 몸통이 팔뚝 왼쪽으로 나와 가리지 않게. 쥐는 자리는 프리팹 GripPoint(가방 위 손잡이 끈·연료통 손잡이, 메시 맨 위와 1 cm 안으로 맞음) 그대로 — Slide 0
+        // (사용자 "가방이면 위 가방끈을 실제로 움켜잡게": 전에는 Slide로 쥐는 자리를 끈 밖으로 5~9 cm 옮겼었다). 손가락이 끈을 감는 모양은 실제 겉면 감기가 정한다
+        foreach (var hang in new[] { "fuel", "old_backpack", "backpack", "large_backpack" }) { specs[hang].Pose = HoldPose.HangLow; specs[hang].Offset = new Vector3(0.02f, 0.10f, 0.04f); specs[hang].Euler = new Vector3(0f, -35f, 0f); }
+        specs["fuel"].Offset = new Vector3(0.02f, 0.08f, 0.04f);
         // 바퀴: 위쪽 타이어를 손가락으로 걸어 든다
-        specs["wheel"] = Hook(new Vector3(0, 0.3625f, 0), Vector3.forward, Vector3.up, 0.043f, 0.72f);
+        // 바퀴: 엔진처럼 두 손으로 든다 (2026-12-05 사용자 "타이어를 엔진처럼 두손으로 들게"). 휠(림)이 나를 보게 세우고 두 손바닥이 타이어 양옆 접지면을 누른다.
+        // 맞춘 것: 손 자리 = 경계 상자 옆면 (CarryPalmR·L 0 = 저절로), 크기 0.75 (0.6은 작아 손이 떠 보였고 0.85는 화면을 더 가림), 돌림 없음 (90도면 접지면만 보여 바퀴로 안 읽힘).
+        // 손에 든 판이 엔진과 같은 두 손 길(PlayerHands.Carry.cs)을 타므로 벽 앞 물러남·바꿔 들기·버리기도 엔진과 같다. 두 손 자리를 셈하지 못하면 한 손바닥 0.42
+        specs["wheel"] = TwoHands(0.75f, 0.42f, Vector3.zero, Vector3.zero);
 
         // 손전등 (오른손으로 들 때): 몸통을 쥐고 빛이 앞으로
         specs["flashlight"] = Power(HoldPose.Forward, new Vector3(0, 0.028f, -0.03f), Vector3.forward, Vector3.up, 0.02f);

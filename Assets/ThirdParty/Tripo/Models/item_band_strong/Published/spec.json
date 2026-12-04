@@ -1,0 +1,95 @@
+{
+  "id": "band_strong",
+  "_note": "고무줄 (12-05 이름 '강화 고무줄' → '고무줄'): 두 겹 납작 고무줄, 끝 고리를 끈으로 감음, 길이 약 25 cm (A1). 얇아서 낮은 판 두 개는 새로 굽기. 손에 들면 HeldOnly/Loop (item_band_strong_held: 양 끝 다리를 쥐고 고리가 늘어진 모양)",
+  "euler": [
+    0,
+    0,
+    0
+  ],
+  "fit": {
+    "axis": "max",
+    "size": 0.25
+  },
+  "pin": {
+    "frac": [
+      0.5,
+      0.0,
+      0.5
+    ],
+    "to": [
+      0.0,
+      0.0,
+      0.0
+    ]
+  },
+  "targets": [
+    300,
+    1000,
+    3000,
+    12000
+  ],
+  "tex": [
+    128,
+    256,
+    512,
+    1024
+  ],
+  "rebake": [
+    0,
+    1
+  ],
+  "tint": 0.9,
+  "metallic": 0.0,
+  "smoothness": 0.35,
+  "lodK": 0.19,
+  "grips": [
+    {
+      "marker": "GripPoint",
+      "mode": "manual",
+      "at": [
+        0.0061,
+        0.276,
+        0.0
+      ],
+      "radius": 0.016,
+      "axis": [
+        0,
+        1,
+        0
+      ],
+      "second": [
+        0,
+        0,
+        1
+      ]
+    }
+  ],
+  "shapes": [
+    {
+      "kind": "Cylinder",
+      "from": "manual",
+      "pos": [
+        0.0061,
+        0.276,
+        0.0
+      ],
+      "euler": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.03,
+        0.06,
+        0.03
+      ]
+    }
+  ],
+  "marks": [],
+  "heldOnly": [
+    {
+      "item": "band_strong_held",
+      "name": "Loop"
+    }
+  ]
+}

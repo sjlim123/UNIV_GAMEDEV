@@ -1,0 +1,50 @@
+{
+  "id": "winter_coat_held",
+  "_note": "방한 외투를 손에 든 모양 (HeldOnly 부품, 따로 내지 않는다): 같은 외투를 막대에 반 접어 걸친 그림(Nano Banana Pro) → Tripo H3.5 0c1a0fd8 (70 cr). Blender로 막대를 X축으로 돌리고 외투 밖 막대 끝을 지워 막음, 속 막대 면은 천 색 UV로 (held_design/coat/coat_held.py). 막대 방향 외투 폭 0.60 m, 막대 가운데 (0, 0.516, ±0.011)",
+  "euler": [
+    0,
+    0,
+    0
+  ],
+  "align": {},
+  "fit": {
+    "axis": "max",
+    "size": 0.6012
+  },
+  "pin": {
+    "frac": [
+      0.5,
+      0.0,
+      0.5
+    ],
+    "to": [
+      0.0,
+      0.0,
+      0.0
+    ]
+  },
+  "targets": [
+    400,
+    1500,
+    4000,
+    14000
+  ],
+  "tex": [
+    128,
+    256,
+    512,
+    1024
+  ],
+  "rebake": [
+    0
+  ],
+  "tint": 0.85,
+  "metallic": 0.0,
+  "smoothness": 0.1,
+  "lodK": 0.19,
+  "grips": [],
+  "shapes": [],
+  "marks": [],
+  "heldOnly": [],
+  "worldOnly": []
+}

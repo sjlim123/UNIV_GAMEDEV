@@ -63,6 +63,7 @@ public static partial class ItemVisuals
             }
             Barcode(b, 440, 8, 60, 30, ink);
             b.Noise(0.03f, 7);
+            b.Wear(0.85f, 11); // 아이콘 낡음 통일 '약간 낡음' (2026-12-04): Tripo 겉면을 다시 입힌 깡통과 같은 정도로
         });
     }
 
@@ -450,7 +451,7 @@ public static partial class ItemVisuals
 
         static float Side(Vector2 a, Vector2 b, Vector2 p) => (p.x - b.x) * (a.y - b.y) - (a.x - b.x) * (p.y - b.y);
 
-        public void Line(float x0, float y0, float x1, float y1, float width, Color c)
+        public void Line(float x0, float y0, float x1, float y1, float width, Color c, float alpha = 1f)
         {
             float half = width / 2;
             var a = new Vector2(x0, y0);
@@ -462,7 +463,7 @@ public static partial class ItemVisuals
                     var p = new Vector2(x + 0.5f, y + 0.5f);
                     float k = Mathf.Clamp01(Vector2.Dot(p - a, d) / len2);
                     float dist = Vector2.Distance(p, a + d * k);
-                    Blend(x, y, c, Mathf.Clamp01(half - dist + 0.5f));
+                    Blend(x, y, c, Mathf.Clamp01(half - dist + 0.5f) * alpha);
                 }
         }
 
@@ -475,6 +476,52 @@ public static partial class ItemVisuals
                 float k = 1 + ((float)rnd.NextDouble() - 0.5f) * 2 * amount;
                 var p = Px[i];
                 Px[i] = new Color(Mathf.Clamp01(p.r * k), Mathf.Clamp01(p.g * k), Mathf.Clamp01(p.b * k), p.a);
+            }
+        }
+
+        // 살짝 낡게 (2026-12-04 아이콘 낡음 통일 '약간 낡음'): 빛이 조금 바래고 먼지 낀 색, 옅은 얼룩 몇 개, 짧은 잔긁힘, 위아래 가장자리 손때.
+        // amount 1 = 기준 (0.85 = 조금 덜). 얼룩·긁힘은 0.1~0.35 세기라 글씨는 그대로 읽힌다 (미리보기: scratchpad icons/tools/label_wear_preview.py)
+        public void Wear(float amount, int seed)
+        {
+            var rnd = new System.Random(seed);
+            var dust = new Color(0.86f, 0.82f, 0.74f, 1f);
+            for (int i = 0; i < Px.Length; i++)
+            {
+                var p = Px[i];
+                float l = p.r * 0.3f + p.g * 0.59f + p.b * 0.11f;
+                var q = Color.Lerp(p, new Color(l, l, l, p.a), 0.12f * amount);
+                q = Color.Lerp(q, new Color(q.r * dust.r, q.g * dust.g, q.b * dust.b, p.a), 0.35f * amount);
+                q.a = p.a;
+                Px[i] = q;
+            }
+            int blots = Mathf.RoundToInt(10 * amount);
+            for (int k = 0; k < blots; k++)
+            {
+                float cx = (float)rnd.NextDouble() * W, cy = (float)rnd.NextDouble() * H;
+                float r = 6 + (float)rnd.NextDouble() * 18;
+                float a = (0.05f + (float)rnd.NextDouble() * 0.07f) * amount;
+                var c = rnd.NextDouble() < 0.7 ? new Color(0.45f, 0.38f, 0.28f) : new Color(1f, 0.98f, 0.94f);
+                for (int y = Mathf.Max(0, (int)(cy - r)); y < Mathf.Min(H, (int)(cy + r) + 1); y++)
+                    for (int x = Mathf.Max(0, (int)(cx - r)); x < Mathf.Min(W, (int)(cx + r) + 1); x++)
+                    {
+                        float d = Mathf.Sqrt((x - cx) * (x - cx) + (y - cy) * (y - cy)) / r;
+                        if (d < 1) Blend(x, y, c, a * (1 - d * d));
+                    }
+            }
+            int scratches = Mathf.RoundToInt(14 * amount);
+            for (int k = 0; k < scratches; k++)
+            {
+                float x0 = (float)rnd.NextDouble() * W, y0 = (float)rnd.NextDouble() * H;
+                float ang = (float)rnd.NextDouble() * Mathf.PI, len = 6 + (float)rnd.NextDouble() * 16;
+                Line(x0, y0, x0 + Mathf.Cos(ang) * len, y0 + Mathf.Sin(ang) * len, 0.8f, new Color(1f, 0.97f, 0.9f), 0.35f * amount);
+            }
+            int band = Mathf.Max(2, H / 40);
+            for (int y = 0; y < H; y++)
+            {
+                float e = Mathf.Min(y, H - 1 - y);
+                if (e >= band) continue;
+                float a = (1 - e / band) * 0.18f * amount;
+                for (int x = 0; x < W; x++) Blend(x, y, new Color(0.35f, 0.3f, 0.24f), a);
             }
         }
 

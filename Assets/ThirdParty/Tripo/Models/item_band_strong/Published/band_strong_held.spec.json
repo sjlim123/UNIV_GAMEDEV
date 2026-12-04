@@ -1,0 +1,49 @@
+{
+  "id": "band_strong_held",
+  "_note": "고무줄을 손에 든 모양 (HeldOnly 부품, 따로 내지 않는다): band_strong q3를 Blender로 가운데 선을 따라 옮겨 심음 (held_design/band/band_loop.py: 양 끝 다리 12 cm는 곧게 위로 모이고, 나머지는 폭 10 cm·깊이 약 20 cm 물방울 고리로 늘어짐, 길이 보존). 아이템 좌표 그대로 내보냄 (가운데 맞춤·바닥 0, fit.size = 최대 길이)",
+  "euler": [
+    0,
+    0,
+    0
+  ],
+  "fit": {
+    "axis": "max",
+    "size": 0.3494
+  },
+  "pin": {
+    "frac": [
+      0.5,
+      0.0,
+      0.5
+    ],
+    "to": [
+      0.0,
+      0.0,
+      0.0
+    ]
+  },
+  "targets": [
+    300,
+    1000,
+    3000,
+    12000
+  ],
+  "tex": [
+    128,
+    256,
+    512,
+    1024
+  ],
+  "rebake": [
+    0,
+    1
+  ],
+  "tint": 0.9,
+  "metallic": 0.0,
+  "smoothness": 0.35,
+  "lodK": 0.19,
+  "grips": [],
+  "shapes": [],
+  "marks": [],
+  "heldOnly": []
+}

@@ -109,7 +109,8 @@ public partial class PlayerHands : MonoBehaviour
         ItemVisuals.Build("flashlight", model, ItemUse.Held);
         var spec = HeldItems.Fit(HeldItems.LeftFlashlight, model, "GripPointL"); // Tripo 모델이면 그 모델에서 잰 손잡이 (공용 표는 그대로)
         Attach(left, model, spec);
-        ComputeGrip(left, model, spec, leftGrip);
+        SeatOnPalm(left, model, spec, "flashlight"); // 실제 겉면이 손바닥에 닿게 (PlayerHands.Grip.cs)
+        ComputeGrip(left, model, spec, leftGrip, "flashlight");
         System.Array.Copy(leftGrip, leftFingers, HandRig.PoseLength);
         left.Apply(leftFingers);
         var tip = new GameObject("Tip").transform;
@@ -217,7 +218,7 @@ public partial class PlayerHands : MonoBehaviour
     }
 
     static float UseSeconds(UseGesture g) =>
-        g == UseGesture.Drink ? 1.5f : g == UseGesture.Eat ? 1.3f : g == UseGesture.EatMeat ? MeatEatSeconds : g == UseGesture.Bandage ? 1.4f : g == UseGesture.Medkit ? 1.1f : 0.8f;
+        g == UseGesture.Drink ? (UseSolve ? 2.0f : 1.5f) : g == UseGesture.Eat ? 1.3f : g == UseGesture.EatMeat ? MeatEatSeconds : g == UseGesture.Bandage ? 1.4f : g == UseGesture.Medkit ? 1.1f : 0.8f;
     // 구운 고기 뜯어 먹기 길이 (초). 박자는 EffectAudio.MeatBiteAt (비율)이라 길이를 바꾸면 소리도 함께 옮겨진다
     const float MeatEatSeconds = 1.5f;
 
@@ -404,6 +405,7 @@ public partial class PlayerHands : MonoBehaviour
     void UpdateSwap(float dt, string want)
     {
         SwapSound(want); // 꺼내는 소리를 손이 올라오는 박자에 (PlayerHands.Equip.cs)
+        boxWant = want; // 두 손 들기: 오른손이 들러 가는 것 (PlayerHands.Carry.cs)
         if (want != heldId)
         {
             lower = Mathf.MoveTowards(lower, 1f, dt / SwapDown(dt)); // 쥐는 자세마다 다른 시간 (PlayerHands.Equip.cs. 예전 0.14)
@@ -444,7 +446,8 @@ public partial class PlayerHands : MonoBehaviour
             ItemVisuals.Build(id, model, ItemUse.Held);
             heldSpec = HeldItems.Fit(heldSpec, model); // Tripo 모델이면 그 모델에서 잰 손잡이 (코드 모델이면 표 그대로)
             Attach(right, model, heldSpec);
-            ComputeGrip(right, model, heldSpec, gripPose);
+            SeatOnPalm(right, model, heldSpec, id); // 실제 겉면이 손바닥에 닿게 (PlayerHands.Grip.cs)
+            ComputeGrip(right, model, heldSpec, gripPose, id);
             heldModel = model.gameObject;
             // 휘두르는 무기(세워 들거나 앞으로 겨누는 것)에는 끝에 궤적을 단다
             if (heldSpec.Grip == GripKind.Power && (heldSpec.Pose == HoldPose.Upright || heldSpec.Pose == HoldPose.Forward || heldSpec.Pose == HoldPose.Knife)) AttachTrail(model, heldSpec);
@@ -496,7 +499,7 @@ public partial class PlayerHands : MonoBehaviour
             {
                 at = new Vector3(-side * (0.012f + rig.PalmGap + r), 0, 0.07f);
                 axis = PowerAxis;
-                BasePose(HoldPose.Hook, out _, out var arm, out var wristBend);
+                BasePose(spec.Pose == HoldPose.HangLow ? HoldPose.HangLow : HoldPose.Hook, out _, out var arm, out var wristBend); // 옆에 늘어뜨려 들어도 물건은 화면에서 똑바로 아래로
                 second = Quaternion.Inverse(arm * wristBend) * Vector3.up;
                 break;
             }
@@ -555,9 +558,9 @@ public partial class PlayerHands : MonoBehaviour
     static readonly float[] PalmStart = { 8, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, -4, 0, 0, 0, -9, 0, 0, 0 };
     static readonly float[] PalmMax = { 8, 40, 45, 45, 5, 38, 46, 34, 0, 40, 48, 34, -4, 42, 50, 36, -9, 44, 52, 38 };
 
-    static void ComputeGrip(HandRig rig, Transform model, HeldSpec spec, float[] pose)
+    static void ComputeGrip(HandRig rig, Transform model, HeldSpec spec, float[] pose, string id = null)
     {
-        var shapes = HandRig.ShapesOf(model);
+        var shapes = HandRig.GripShapesOf(model, id); // 구운 실제 겉면이 있으면 그것, 없으면 근사 모양 (HandRig.Surface.cs)
         float[] start = PalmStart, max = PalmMax;
         int mask = 0b11111;
         if (spec.Grip == GripKind.Power) { start = PowerStart; max = PowerMax; }
@@ -610,6 +613,16 @@ public partial class PlayerHands : MonoBehaviour
                 // 양동이 들 듯: 가로로 누운 손잡이를 주먹으로 쥐고 앞으로 내밀어, 물건이 주먹 아래로 매달린다
                 wrist = new Vector3(0.19f, -0.09f, 0.5f);
                 rot = Aim(new Vector3(-1f, 0.05f, 0.25f), new Vector3(-0.25f, 0.4f, 0.88f));
+                break;
+            case HoldPose.HangLow:
+                // 손잡이를 쥐고 오른쪽 아래 옆에 늘어뜨려 든다 (팔꿈치는 화면 밖 아래, 물건은 손 아래로 매달린다. PlayerHands.Grip.cs)
+                wrist = HangWrist;
+                rot = Aim(HangGrip, HangForearm);
+                break;
+            case HoldPose.Cradle:
+                // 가슴 앞에서 손바닥을 위로 받쳐 안듯이 든다 (팔뚝은 화면 아래를 가로질러 오른쪽 아래로. PlayerHands.Grip.cs)
+                wrist = CradleWrist;
+                rot = CradleRot();
                 break;
             case HoldPose.Side:
                 // 옆에서 쥐기: 팔뚝은 오른쪽 아래에서 앞으로, 손바닥은 화면 가운데 쪽을 보고 엄지가 위. 손목을 새끼 쪽으로 꺾어 손가락이 앞·아래로 늘어진다
@@ -675,6 +688,7 @@ public partial class PlayerHands : MonoBehaviour
             wrist += heldSpec.Offset;
             rot = Quaternion.Euler(heldSpec.Euler) * rot;
         }
+        CarryBase(ref wrist, ref rot, ref bend); // 두 손 들기: 상자 옆면을 누르는 오른손 자세, 내려다볼 때·벽 앞 (PlayerHands.Carry.cs)
         GrabPose(target); // 손가락이 차례로 감긴다 (PlayerHands.Equip.cs)
         if (heldSpec == null && run > 0) HandRig.Blend(target, HandRig.Open, 0.85f * run, target); // 빈손으로 달리면 손을 편다
         var turn = Quaternion.identity;
@@ -682,9 +696,9 @@ public partial class PlayerHands : MonoBehaviour
 
         // 달리기: 양팔을 엇갈려 앞뒤로 젓는다 (빈손이면 크게, 물건을 들었으면 작게). 바꿔 들 때는 화면 아래로 내린다
         float l = SwapLegacy(); // 예전 길의 몫 (두 손 들기만). 나머지는 아래 SwapPose
-        float pr = pump * (heldSpec == null ? 1f : 0.45f) * (1f - 0.7f * meleeEnv); // 휘두르는 동안은 달리기 팔 젓기를 줄인다
+        float pr = pump * (heldSpec == null ? 1f : Carrying ? 0.45f * CarryPump : 0.45f) * (1f - 0.7f * meleeEnv); // 휘두르는 동안은 달리기 팔 젓기를 줄인다. 두 손으로 든 상자는 더 작게
         wrist += new Vector3(-0.02f * pr - 0.025f * run, -0.04f * run + 0.085f * pr, 0.13f * pr - 0.02f * run) + new Vector3(0.03f, -0.2f, -0.08f) * l;
-        rot = Quaternion.Euler(16f * run + 45 * l - 28f * pr, -5f * pr, 9f * pr) * rot;
+        rot = Quaternion.Euler((Carrying ? CarryRunTilt : 16f) * run + 45 * l - 28f * pr, -5f * pr, 9f * pr) * rot;
         SwapPose(ref wrist, ref rot); // 바꿔 드는 길: 쥐는 자세마다 다르다 (PlayerHands.Equip.cs)
         float wr = Ease(wallR); // 벽이 가까우면 아래·몸 쪽으로 내리고 앞으로 숙인다
         wrist += WallPull * wr;
@@ -823,6 +837,7 @@ public partial class PlayerHands : MonoBehaviour
         switch (move)
         {
             case Move.Stab:
+                if (Carrying) { d = CarryShove * thrust * (1f - 0.6f * boxDown); e = CarryShoveTurn * thrust; break; } // 두 손으로 든 상자: 두 손으로 밀치기 (좌우 같게 앞뒤로만. 내려다볼 때는 팔이 덜 뻗게)
                 d = new Vector3(-0.06f, 0.04f, 0.22f) * thrust;
                 e = new Vector3(-6, -8, 0) * thrust;
                 break;
@@ -970,12 +985,13 @@ public partial class PlayerHands : MonoBehaviour
         else leftSwap = Mathf.MoveTowards(leftSwap, 0f, dt / 0.26f);
         LeftClick(dt, hasLight); // 손이 올라온 뒤 딸깍, 엄지는 불이 바뀌기 직전에 누른다 (PlayerHands.Equip.cs)
         float swap = Ease(leftSwap);
+        if (CarryLeft(dt, ref swap)) return; // 두 손 들기: 왼손을 상자 왼쪽 옆면에 (PlayerHands.Carry.cs)
         // 연출로 왼손을 붙이면 손전등은 잠시 감춘다. 두 손 내리찍기 동안은 주머니에 꽂아 감추고 불빛은 가슴에서 비춘다
         float smashGrip = SmashGrip();
         bool pocketed = leftHolds && Mathf.Max(SmashDip(), UseHideStep(dt)) > 0.7f; // 손이 화면 아래로 내려가 있는 동안 (내리찍기·쓰기 거들기, PlayerHands.Use.cs)
         bool hideLeft = lockWeightL > 0.3f || pocketed;
         if (leftModel != null && leftHolds && leftModel.activeSelf == hideLeft) leftModel.SetActive(!hideLeft);
-        PocketLight(pocketed);
+        if (!CarryLampOwned) PocketLight(pocketed); // 두 손 상자를 들거나 바꿔 드는 동안은 불빛 자리를 PlayerHands.Carry.cs가 맡는다
 
         bool show = leftHolds || leftSwap < 1f || wrap > 0.001f || run > 0.01f || lockWeightL > 0f || smashGrip > 0f || UseGrip() > 0f;
         if (left.Elbow.gameObject.activeSelf != show) left.Elbow.gameObject.SetActive(show);

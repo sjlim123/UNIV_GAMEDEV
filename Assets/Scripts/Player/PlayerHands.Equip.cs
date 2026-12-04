@@ -8,6 +8,7 @@ using UnityEngine;
 // 여기서 다루는 것:
 //  - 바꿔 드는 길(SwapStyle): 쥐는 자세마다 다르다. 긴 것(방망이)은 옆으로 눕혀 내렸다가 세우며 올리고, 작은 것은 주머니 쪽에서, 매단 것(가방·연료통)은 느리게 올라와 흔들린다.
 //    내릴 때는 손목이 먼저 꺾이고 점점 빨리 떨어진다. 올릴 때는 빨리 올라와 부드럽게 서고, 돌림은 늦게 따라와 조금 지나쳤다 돌아온다.
+//    두 손으로 드는 것(엔진, PlayerHands.Carry.cs)은 예전 길 그대로다 (왼손이 그 길에 맞춰져 있다).
 //  - 손가락(GrabPose): 새끼부터 검지, 마지막에 엄지 순으로, 뿌리 마디가 먼저 감긴다. 물건을 들고 올라올 때는 이미 반쯤 쥔 손으로 올라온다 (편 손바닥에 물건이 떠 있지 않게).
 //  - 꺼내는 소리(QueueDraw): 녹음에서 가장 큰 순간(PeakOf)이 손이 올라와 서는 박자(DrawBeat)에 오게 낸다. 올리는 시간이 아이템마다 달라도 소리가 따라간다.
 //  - 손전등 딸깍(LeftClick): 손이 올라온 뒤 엄지가 버튼을 누르고, 다 눌린 순간에 소리가 가장 크고 불이 바뀐다 (PlayerFlashlight가 박자를 센다).
@@ -44,16 +45,18 @@ public partial class PlayerHands
     {
         if (!EquipSolve) return SwapOld;
         if (s == null) return SwapEmpty;
+        if (s.TwoHand) return SwapOld;
         switch (s.Pose)
         {
             case HoldPose.Upright: return SwapLong;
             case HoldPose.Knife: return SwapKnife;
             case HoldPose.Hook: return SwapHang;
+            case HoldPose.HangLow: return SwapHang; // 늘어뜨려 든 것도 올라온 뒤 흔들린다
             default: return SwapSmall;
         }
     }
 
-    bool TwoHandHeld => false; // 두 손으로 드는 물건 (두 손 들기가 들어오면 heldSpec.TwoHand): 예전 바꿔 들기·밀치기·버리기를 쓴다
+    bool TwoHandHeld => heldSpec != null && heldSpec.TwoHand; // 두 손으로 드는 물건 (PlayerHands.Carry.cs): 예전 바꿔 들기·밀치기·버리기를 쓴다
     bool OldSwap => !EquipSolve || TwoHandHeld;
 
     // UpdateSwap이 부른다: 내리는·올리는 시간. 부르는 김에 지금 어느 쪽인지 적어 둔다

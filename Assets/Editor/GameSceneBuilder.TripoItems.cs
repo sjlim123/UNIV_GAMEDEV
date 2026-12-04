@@ -62,6 +62,8 @@ public static partial class GameSceneBuilder
         public ItMarkRow[] marks = new ItMarkRow[0];
         public ItCutRow cut = new ItCutRow();
         public ItWorldOnlyRow[] worldOnly = new ItWorldOnlyRow[0]; // 다른 아이템 폴더의 모델을 WorldOnly/<name>으로 (바닥·아이콘에만, 손에 들면 감춤: 라이터 옆 부싯돌, 2026-11-30)
+        public ItWorldOnlyRow[] heldOnly = new ItWorldOnlyRow[0];  // 다른 아이템 폴더(item_<id>_held)의 모델을 HeldOnly/<name>으로 (손에 들 때만, 그때 Model은 꺼진다: 늘어진 고무줄·걸친 외투, 2026-12-05).
+                                                                   // 그 부품은 아이템 좌표 그대로 만든다 (가운데 맞춤·바닥 0으로 내보내고 fit.size = 최대 길이, pin 0.5,0,0.5 → 0). 이 아이템의 grips·shapes는 manual로 (section은 Model을 잰다)
         public int dropShells; // 0 = 안 뺌. 면 수가 이 이하인 따로 떨어진 덩어리를 모든 판에서 뺀다 (꼭짓점을 0.01 mm 격자로 이어 잰다, 2026-12-03 전자기판의 떠 있는 부품)
     }
 
@@ -139,11 +141,19 @@ public static partial class GameSceneBuilder
             if (File.Exists(Path.Combine(d, "spec.json"))) ids.Add(Path.GetFileName(d).Substring(5));
         // 다른 아이템의 WorldOnly 부품(부싯돌)을 먼저 만든다: 그 아이템 프리팹이 부품의 스테이징 프리팹을 복사하므로
         var parts = new HashSet<string>();
-        foreach (var id in ids) { var sp = ItLoad(id); if (sp != null && sp.worldOnly != null) foreach (var w in sp.worldOnly) if (w != null && !string.IsNullOrEmpty(w.item)) parts.Add(w.item); }
+        foreach (var id in ids) foreach (var pr in ItPartRows(ItLoad(id))) parts.Add(pr.Key.item);
         var ordered = new List<string>();
         foreach (var id in ids) if (parts.Contains(id)) ordered.Add(id);
         foreach (var id in ids) if (!parts.Contains(id)) ordered.Add(id);
         return ordered;
+    }
+
+    // WorldOnly·HeldOnly 부품 행을 함께 (부품 폴더 이름, 무리 이름)
+    static IEnumerable<KeyValuePair<ItWorldOnlyRow, string>> ItPartRows(ItSpec s)
+    {
+        if (s == null) yield break;
+        foreach (var w in s.worldOnly ?? new ItWorldOnlyRow[0]) if (w != null && !string.IsNullOrEmpty(w.item)) yield return new KeyValuePair<ItWorldOnlyRow, string>(w, "WorldOnly");
+        foreach (var w in s.heldOnly ?? new ItWorldOnlyRow[0]) if (w != null && !string.IsNullOrEmpty(w.item)) yield return new KeyValuePair<ItWorldOnlyRow, string>(w, "HeldOnly");
     }
 
     // 원본(돌린 뒤) 점들에서 배율·자리: 균일 배율 (축마다 따로 하면 둥근 단면이 타원이 되어 라벨 띠·마개와 어긋난다)
@@ -740,21 +750,18 @@ public static partial class GameSceneBuilder
                 ItMarker(root.transform, mk.name, pos, Quaternion.Euler(ItV(mk.euler, Vector3.zero)), ItV(mk.scale, Vector3.one));
             }
 
-            // WorldOnly 부품 (손에 들면 TripoBuild가 복사하지 않는다)
-            if (s.worldOnly != null && s.worldOnly.Length > 0)
+            // WorldOnly 부품 (손에 들면 TripoBuild가 복사하지 않는다) · HeldOnly 부품 (손에 들 때만, 그때 Model은 꺼진다)
+            var partGroups = new Dictionary<string, Transform>();
+            foreach (var pr in ItPartRows(s))
             {
-                var wo = new GameObject("WorldOnly").transform;
-                wo.SetParent(root.transform, false);
-                foreach (var w in s.worldOnly)
-                {
-                    if (w == null || string.IsNullOrEmpty(w.item)) continue;
-                    var part = AssetDatabase.LoadAssetAtPath<GameObject>(ItStaging(w.item));
-                    var pm = part != null ? part.transform.Find(ItemVisuals.TripoModelChild) : null;
-                    if (pm == null) return $"프리팹 못 만듦 (WorldOnly {w.item}: {ItStaging(w.item)}의 Model 없음 — ItBuild(\"{w.item}\")를 먼저)";
-                    var copy = Object.Instantiate(pm.gameObject, wo, false); // 부품 Model의 배율·자리는 이미 이 아이템 좌표
-                    copy.name = string.IsNullOrEmpty(w.name) ? w.item : w.name;
-                    notes.Add($"WorldOnly/{copy.name} ← {w.item}");
-                }
+                var w = pr.Key; string grp = pr.Value;
+                if (!partGroups.TryGetValue(grp, out var wo)) { wo = new GameObject(grp).transform; wo.SetParent(root.transform, false); partGroups[grp] = wo; }
+                var part = AssetDatabase.LoadAssetAtPath<GameObject>(ItStaging(w.item));
+                var pm = part != null ? part.transform.Find(ItemVisuals.TripoModelChild) : null;
+                if (pm == null) return $"프리팹 못 만듦 ({grp} {w.item}: {ItStaging(w.item)}의 Model 없음 — ItBuild(\"{w.item}\")를 먼저)";
+                var copy = Object.Instantiate(pm.gameObject, wo, false); // 부품 Model의 배율·자리는 이미 이 아이템 좌표
+                copy.name = string.IsNullOrEmpty(w.name) ? w.item : w.name;
+                notes.Add($"{grp}/{copy.name} ← {w.item}");
             }
 
             // 손가락 모양
@@ -868,13 +875,15 @@ public static partial class GameSceneBuilder
         File.Copy($"{ItDir(item)}/spec.json", $"{pub}/spec.json", true);
         AssetDatabase.ImportAsset($"{pub}/spec.json");
         var sPub = ItLoad(item);
-        if (sPub != null && sPub.worldOnly != null)
-            foreach (var w in sPub.worldOnly)
-                if (w != null && !string.IsNullOrEmpty(w.item) && File.Exists($"{ItDir(w.item)}/spec.json"))
+        foreach (var pr in ItPartRows(sPub))
+            {
+                var w = pr.Key;
+                if (File.Exists($"{ItDir(w.item)}/spec.json"))
                 {
                     File.Copy($"{ItDir(w.item)}/spec.json", $"{pub}/{w.item}.spec.json", true);
                     AssetDatabase.ImportAsset($"{pub}/{w.item}.spec.json");
                 }
+            }
         ItemVisuals.ClearTripoCache();
         string log = tag + dest + $" (사본 {remap.Count}개 → {pub}; " + check + ")";
         Debug.Log(log);
@@ -935,11 +944,10 @@ public static partial class GameSceneBuilder
     {
         string a = $"{ItDir(item)}/spec.json", b = $"{ItPublishedDir(item)}/spec.json";
         if (!(File.Exists(a) && File.Exists(b) && File.ReadAllText(a) == File.ReadAllText(b))) return false;
-        var s = ItLoad(item); // WorldOnly 부품의 spec.json만 바뀌어도 다시 만든다
-        if (s != null && s.worldOnly != null)
-            foreach (var w in s.worldOnly)
+        var s = ItLoad(item); // WorldOnly·HeldOnly 부품의 spec.json만 바뀌어도 다시 만든다
+        foreach (var pr in ItPartRows(s))
             {
-                if (w == null || string.IsNullOrEmpty(w.item)) continue;
+                var w = pr.Key;
                 string pa = $"{ItDir(w.item)}/spec.json", pb = $"{ItPublishedDir(item)}/{w.item}.spec.json";
                 if (!File.Exists(pa) || !File.Exists(pb) || File.ReadAllText(pa) != File.ReadAllText(pb)) return false;
             }
@@ -988,24 +996,27 @@ public static partial class GameSceneBuilder
                     if (cq == null || cq.tiers == null || cq.tiers.Length < 4) fail.Add(capPath + " 없음");
                     else { groups.Add(cq); labels.Add(capPath); }
                 }
-                var woT = prefab.transform.Find("WorldOnly");
-                if (woT != null)
-                    foreach (Transform c in woT)
-                    {
-                        var wq = c.GetComponent<QualityLod>();
-                        if (wq == null || wq.tiers == null || wq.tiers.Length < 4) fail.Add("WorldOnly/" + c.name + " 판 넷 없음");
-                        else { groups.Add(wq); labels.Add("WorldOnly/" + c.name); }
-                    }
-                // WorldOnly 부품 복사본이 지금 그 부품의 스테이징 모델과 같은 배율·자리인가 (부품 spec만 고치고 이 아이템을 다시 안 만들면 다르다)
-                foreach (var w in s.worldOnly ?? new ItWorldOnlyRow[0])
+                foreach (var grpName in new[] { "WorldOnly", "HeldOnly" })
                 {
-                    if (w == null || string.IsNullOrEmpty(w.item)) continue;
-                    var copy = prefab.transform.Find("WorldOnly/" + (string.IsNullOrEmpty(w.name) ? w.item : w.name));
+                    var woT = prefab.transform.Find(grpName);
+                    if (woT != null)
+                        foreach (Transform c in woT)
+                        {
+                            var wq = c.GetComponent<QualityLod>();
+                            if (wq == null || wq.tiers == null || wq.tiers.Length < 4) fail.Add(grpName + "/" + c.name + " 판 넷 없음");
+                            else { groups.Add(wq); labels.Add(grpName + "/" + c.name); }
+                        }
+                }
+                // WorldOnly·HeldOnly 부품 복사본이 지금 그 부품의 스테이징 모델과 같은 배율·자리인가 (부품 spec만 고치고 이 아이템을 다시 안 만들면 다르다)
+                foreach (var pr in ItPartRows(s))
+                {
+                    var w = pr.Key; string grp = pr.Value;
+                    var copy = prefab.transform.Find(grp + "/" + (string.IsNullOrEmpty(w.name) ? w.item : w.name));
                     var part = AssetDatabase.LoadAssetAtPath<GameObject>(ItStaging(w.item));
                     var pm = part != null ? part.transform.Find(ItemVisuals.TripoModelChild) : null;
-                    if (copy == null || pm == null) { fail.Add($"WorldOnly {w.item} 없음 (ItBuild(\"{w.item}\") 뒤 ItRefit(\"{item}\"))"); continue; }
+                    if (copy == null || pm == null) { fail.Add($"{grp} {w.item} 없음 (ItBuild(\"{w.item}\") 뒤 ItRefit(\"{item}\"))"); continue; }
                     if ((copy.localPosition - pm.localPosition).magnitude > 0.0005f || (copy.localScale - pm.localScale).magnitude > 0.0005f)
-                        fail.Add($"WorldOnly/{copy.name}가 {w.item}의 지금 모델과 다름 — ItRefit(\"{item}\")");
+                        fail.Add($"{grp}/{copy.name}가 {w.item}의 지금 모델과 다름 — ItRefit(\"{item}\")");
                 }
                 for (int gi = 0; gi < groups.Count; gi++)
                 {
@@ -1088,6 +1099,9 @@ public static partial class GameSceneBuilder
         { "canned_food", new[] { "LabelBand" } }, { "battery", new[] { "LabelBand" } }, { "bandage", new[] { "LabelBand" } },
         { "flint_lighter", new[] { "FlameTip", "WorldOnly/Flint" } },   // PlayerHands.AddLighterFlame: 불꽃 자리, 바닥의 부싯돌 (2026-11-30)
         { "medkit", new[] { "LabelPlate" } },                         // ItemVisuals.Overlay: 앞면 '구급상자' 표지판
+        { "band_strong", new[] { "GripPoint", "HeldOnly/Loop" } },      // 손에 든 고무줄: 양 끝 다리를 쥐는 자리, 늘어진 고리 (2026-12-05)
+        { "grip_cloth", new[] { "GripPoint" } },
+        { "winter_coat", new[] { "GripPoint", "HeldOnly/Draped" } },    // 손에 걸친 외투 (2026-12-05)                        // 천 감개: 구멍에 손가락을 넣어 쥐는 벽 (2026-12-05)
     };
 
     // 한 면에만 쓰이는 가장자리 수 (같은 자리 꼭짓점은 하나로: UV 이음매는 구멍이 아니다)
@@ -1285,7 +1299,7 @@ public static partial class GameSceneBuilder
     {
         // WorldOnly 부품(부싯돌)은 따로 내지 않으므로, 그 부품을 쓰는 아이템이 모두 그대로면 건너뛴다
         var owners = new Dictionary<string, List<string>>();
-        foreach (var id in ItReady()) { var sp = ItLoad(id); if (sp != null && sp.worldOnly != null) foreach (var w in sp.worldOnly) if (w != null && !string.IsNullOrEmpty(w.item)) { if (!owners.TryGetValue(w.item, out var l)) owners[w.item] = l = new List<string>(); l.Add(id); } }
+        foreach (var id in ItReady()) foreach (var pr in ItPartRows(ItLoad(id))) { var w = pr.Key; if (!owners.TryGetValue(w.item, out var l)) owners[w.item] = l = new List<string>(); l.Add(id); }
         System.Func<string, bool> unchanged = id => owners.TryGetValue(id, out var os) ? os.TrueForAll(o => ItUnchangedSincePublish(o)) : ItUnchangedSincePublish(id);
         var log = ItEach("만들기", id => unchanged(id) ? "낸 뒤로 spec.json이 그대로라 건너뜀 (다시 만들려면 ItBuild를 직접)" : ItBuild(id));
         Debug.Log("[GameSceneBuilder] Tripo 아이템 만들기: " + (log.Count == 0 ? "spec.json이 있는 아이템 없음" : string.Join(" / ", log)));

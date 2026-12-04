@@ -103,12 +103,32 @@ public class PlayerHotbar : MonoBehaviour
         var hands = PlayerHands.Instance;
         var cam = Camera.main != null ? Camera.main.transform : transform;
         // 든 손(오른손 손목) 조금 앞에서 놓는다. 벽에 바짝 붙어 있으면 벽 앞에서
-        Vector3 from = hands != null && hands.RightWrist != null ? hands.RightWrist.position + cam.forward * 0.12f : cam.position + cam.forward * 0.45f + Vector3.down * 0.2f;
-        if (Physics.Linecast(cam.position, from, out var block, ~0, QueryTriggerInteraction.Ignore)) from = block.point - cam.forward * 0.06f;
+        // 두 손으로 든 상자(엔진)는 든 그 자리(바닥 가운데)에서 놓는다 (손목 앞에서 놓으면 화면 오른쪽에서 엔진이 하나 더 튀어나왔다)
+        Vector3 from = hands != null && hands.RightWrist != null ? hands.DropFrom(id, hands.RightWrist.position + cam.forward * 0.12f) : cam.position + cam.forward * 0.45f + Vector3.down * 0.2f;
+        from = Unblocked(cam.position, from, cam.forward);
         var dir = (cam.forward + Vector3.down * 0.35f).normalized;
         PickupItem.Throw(id, count, from, dir * 3.2f + Vector3.down * 0.4f, GetComponent<Collider>());
         if (hands != null) hands.PlayToss();
+        if (hands != null && s.Carried.Count(id) == 0) hands.HideCarried(id); // 두 손으로 든 마지막 엔진: 던진 것과 든 것이 겹쳐 둘로 보이지 않게 든 것을 감춘다 (손은 그대로 놓는 몸짓)
         ProceduralAudio.Play2D(ProceduralAudio.Rustle(), 0.4f);
+    }
+
+    // 눈에서 놓는 자리까지 벽·가구가 막으면 그 앞에서 놓는다. 플레이어 자신의 충돌체(CharacterController)는 세지 않는다:
+    // 예전에는 그것에 걸려 버린 물건이 늘 눈앞 2 cm에서 생겨 첫 몇 프레임 화면을 가렸다 (엔진처럼 큰 것은 화면 가득, 2026-12-04 플레이 사진에서 찾음)
+    Vector3 Unblocked(Vector3 eye, Vector3 to, Vector3 forward)
+    {
+        var d = to - eye;
+        float len = d.magnitude;
+        if (len < 1e-4f) return to;
+        float best = float.MaxValue;
+        var at = to;
+        foreach (var h in Physics.RaycastAll(eye, d / len, len, ~0, QueryTriggerInteraction.Ignore))
+        {
+            if (h.collider == null || h.collider.transform.IsChildOf(transform) || h.distance >= best) continue;
+            best = h.distance;
+            at = h.point - forward * 0.06f;
+        }
+        return at;
     }
 
     // ---------- 장비 칸 (핫바 우클릭과 가방 창이 함께 쓴다) ----------

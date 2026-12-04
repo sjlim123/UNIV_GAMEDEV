@@ -1,0 +1,99 @@
+{
+  "id": "winter_coat",
+  "_note": "방한 외투: 누빔 파카 (털 후드, 가죽 어깨, A1), 바닥에 눕힘 약 75 cm. 모델이 비스듬히 서 있어 긴 축을 Z(앞뒤), 둘째 축을 X로 눕힌다 (사진 보고 고칠 것). 12-05: 손에 들면 HeldOnly/Draped (item_winter_coat_held: 손에 반 접혀 걸친 외투)",
+  "euler": [
+    0,
+    0,
+    0
+  ],
+  "align": {
+    "axis": "Z",
+    "plus": "thick",
+    "second": "X"
+  },
+  "fit": {
+    "axis": "max",
+    "size": 0.75
+  },
+  "pin": {
+    "frac": [
+      0.5,
+      0.0,
+      0.5
+    ],
+    "to": [
+      0.0,
+      0.0,
+      0.0
+    ]
+  },
+  "targets": [
+    400,
+    1500,
+    4000,
+    14000
+  ],
+  "tex": [
+    128,
+    256,
+    512,
+    1024
+  ],
+  "rebake": [
+    0
+  ],
+  "tint": 0.85,
+  "metallic": 0.0,
+  "smoothness": 0.1,
+  "lodK": 0.19,
+  "grips": [
+    {
+      "marker": "GripPoint",
+      "mode": "manual",
+      "at": [
+        0.0,
+        0.5157,
+        -0.0107
+      ],
+      "radius": 0.03,
+      "axis": [
+        1,
+        0,
+        0
+      ],
+      "second": [
+        0,
+        1,
+        0
+      ]
+    }
+  ],
+  "shapes": [
+    {
+      "kind": "Cylinder",
+      "from": "manual",
+      "pos": [
+        0.0,
+        0.5157,
+        -0.0107
+      ],
+      "euler": [
+        0,
+        0,
+        90
+      ],
+      "scale": [
+        0.06,
+        0.06,
+        0.06
+      ]
+    }
+  ],
+  "marks": [],
+  "heldOnly": [
+    {
+      "item": "winter_coat_held",
+      "name": "Draped"
+    }
+  ]
+}

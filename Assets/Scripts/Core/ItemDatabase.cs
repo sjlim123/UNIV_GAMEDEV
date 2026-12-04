@@ -155,7 +155,7 @@ public static class ItemDatabase
         Add("leather", "가죽", ItemCategory.Material, ItemRarity.Common, 0.3f, "들개 가죽. 가방·방어구 재료");
         Add("stone", "돌", ItemCategory.Material, ItemRarity.Common, 0.3f, "주먹만 한 돌. 새총 총알(1개 = 5발) · 화로 재료");
         Add("fuel", "연료통", ItemCategory.Material, ItemRarity.Common, 1.5f, "발전기에 넣으면 전력 +35%", icon: "fuel");
-        Add("flashlight", "손전등", ItemCategory.Equipment, ItemRarity.Common, 0.3f, "손전등 키로 켜고 끈다. 배터리가 다 되면 장전 키로 갈아 끼운다", icon: "flashlight");
+        Add("flashlight", "손전등", ItemCategory.Equipment, ItemRarity.Common, 0.3f, "손전등 키로 켜고 끈다. 배터리가 다 되면 장전 키로 갈아 끼운다"); // 아이콘은 Tripo 모델 그림 (2026-12-04 아이콘 낡음 통일)
         Add("bandage", "붕대", ItemCategory.Health, ItemRarity.Common, 0.1f, "체력 +10", heal: 10, icon: "bandage");
         Add("canned_food", "통조림", ItemCategory.Food, ItemRarity.Common, 0.2f, "배고픔 +20 · 체력 +5", heal: 5, hunger: 20);
         Add("raw_meat", "생고기", ItemCategory.Food, ItemRarity.Common, 0.4f, "날로는 먹을 수 없다. 화로에서 구우면 구운 고기(배고픔 +40)");
@@ -201,9 +201,9 @@ public static class ItemDatabase
         // 무기 부착물 (2026-11-30, 임시 수치: 서동건 테스트 뒤 밸런싱 세션이 조정)
         AddMod("grip_cloth", "천 감개", ItemRarity.Rare, 0.1f, "grip", "근접 무기 손잡이에 감는 천. 휘두르는 간격 -10%", delayCut: 0.1f);
         AddMod("grip_leather", "가죽 손잡이", ItemRarity.Advanced, 0.2f, "grip", "근접 무기 손잡이에 씌우는 가죽. 휘두르는 간격 -15%", delayCut: 0.15f);
-        AddMod("head_nails", "못 박기", ItemRarity.Rare, 0.3f, "head", "근접 무기 머리에 박는 나사 묶음. 공격력 +3", damage: 3);
+        AddMod("head_nails", "못", ItemRarity.Rare, 0.3f, "head", "근접 무기 머리에 박는 못 묶음. 공격력 +3", damage: 3); // 이름 '못 박기' → '못' (2026-12-05 사용자)
         AddMod("head_plate", "철판 덧대기", ItemRarity.Advanced, 0.5f, "head", "근접 무기 머리에 덧대는 쇠판. 공격력 +5", damage: 5);
-        AddMod("band_strong", "강화 고무줄", ItemRarity.Rare, 0.1f, "band", "새총에 거는 두 겹 고무줄. 공격력 +3", damage: 3);
+        AddMod("band_strong", "고무줄", ItemRarity.Rare, 0.1f, "band", "새총에 거는 두 겹 고무줄. 공격력 +3", damage: 3);
         AddMod("pouch_leather", "가죽 주머니", ItemRarity.Advanced, 0.2f, "pouch", "새총 돌 주머니. 돌 1개로 2발 더 쏜다", shots: 2);
 
         // 한파 대비 (임시 수치: 서동건 테스트 뒤 밸런싱 세션이 조정)
@@ -279,9 +279,9 @@ public static class ItemDatabase
         return def;
     }
 
-    // 가방·방어구는 장비 칸에 들어가서 무게가 0이다
+    // 가방·방어구는 장비 칸에 들어가서 무게가 0이다. 가방 아이콘도 2D bag 그림 대신 각 가방의 Tripo 모델 그림 (2026-12-04 아이콘 낡음 통일)
     static void AddBackpack(string id, string name, ItemRarity rarity, float bonus) =>
-        Add(id, name, ItemCategory.Equipment, rarity, 0f, $"장비 칸에 메면 들 수 있는 무게 +{bonus:0.#}kg", icon: "bag", slot: EquipSlot.Backpack).CarryBonus = bonus;
+        Add(id, name, ItemCategory.Equipment, rarity, 0f, $"장비 칸에 메면 들 수 있는 무게 +{bonus:0.#}kg", slot: EquipSlot.Backpack).CarryBonus = bonus;
 
     static void AddArmor(string id, string name, ItemRarity rarity, int bonus) =>
         Add(id, name, ItemCategory.Equipment, rarity, 0f, $"장비 칸에 입으면 최대 체력 +{bonus}", slot: EquipSlot.Armor).HealthBonus = bonus;

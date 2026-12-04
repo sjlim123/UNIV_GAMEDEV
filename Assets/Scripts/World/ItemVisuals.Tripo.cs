@@ -12,6 +12,8 @@ public enum ItemUse { World, Held, Icon }
 //   LightTip · SpoutTip · LabelBand · NeckPlug · GripPoint · GripPointL   빈 표시 (아이템 좌표, m)
 //   GripShapes/Cube*·Cylinder*·Sphere*·Capsule*   손가락이 감는 모양 (HandRig.ShapesOf). 손에 들 때만 복사한다
 //   WorldOnly/…           손에 들 때는 복사하지 않는 부품 (라이터 옆 부싯돌 WorldOnly/Flint: 다른 폴더 item_flint_stone의 모델, 2026-11-30)
+//   HeldOnly/…            손에 들 때만 쓰는 모양 (2026-12-05 사용자 "고무줄은 손에 걸친 느낌", "옷도 중력을 받아 손에 걸쳐": 늘어진 고무줄·걸친 외투, 다른 폴더 item_<id>_held의 모델).
+//                         있으면 손에 든 복사본에서는 Model을 끄고(지우지 않는다: IsTripo·HeldItems.Fit이 Model을 찾는다) HeldOnly를 보인다. 바닥·아이콘에는 복사하지 않는다
 //   FlameTip · LabelPlate  라이터 불꽃 자리 (PlayerHands.AddLighterFlame), 구급상자 앞면 표지판 (Overlay)
 // 자식 하나 안에서만 서로 가리켜야 한다: 자식을 따로 복사하므로 LODGroup·QualityLod가 다른 자식의 렌더러를 가리키면 복사본이 프리팹 원본을 가리킨다
 public static partial class ItemVisuals
@@ -62,12 +64,15 @@ public static partial class ItemVisuals
         bool held = use == ItemUse.Held;
         // 물: 투명 껍질·안의 물·라벨은 Tripo 메시로 만들 수 없어 코드 그대로 두고 뚜껑만 Tripo (아이콘의 진한 알파도 그대로)
         if (id == "water") PetBottle(t, false);
+        bool heldAlt = held && prefab.transform.Find("HeldOnly") != null;
         foreach (Transform c in prefab.transform)
         {
             if (c.name == "GripShapes" && !held) continue; // 바닥·아이콘에는 손가락 모양이 필요 없다 (돌 165개)
             if (c.name == "WorldOnly" && held) continue;
+            if (c.name == "HeldOnly" && !held) continue;
             var go = Object.Instantiate(c.gameObject, t, false);
             go.name = c.name;
+            if (heldAlt && c.name == TripoModelChild) go.SetActive(false); // 손에서는 HeldOnly 모양만 보인다
         }
         Overlay(id, t);
         // 손·아이콘: 늘 매우 높음 판 하나만 (경계 상자·손가락 모양·아이콘 틀이 한 메시로 잡히고, 텍스처는 밉 제한을 받지 않는 q3 원본)

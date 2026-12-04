@@ -15,7 +15,7 @@ public partial class PlayerHands
     public static bool UseSolve = true;
 
     // ---------- 박자 (몸짓 비율 0~1). EffectAudio.UseCues의 소리 순서와 같은 길이 ----------
-    static readonly float[] DrinkBeats = { 0.22f, 0.48f, 0.60f, 0.72f, 0.86f };   // 뚜껑 → 꿀꺽 셋 → 하아
+    static readonly float[] DrinkBeats = { 0.34f, 0.62f, 0.71f, 0.80f, 0.90f };   // 뚜껑(두 번째로 비트는 끝에 '딱') → 꿀꺽 셋 → 하아 (12-05: 몸짓 2.0초, 뚜껑 열기를 천천히)
     static readonly float[] CanBeats = { 0.22f, 0.50f, 0.62f, 0.74f };            // 캔 따기 → 씹기 셋 (0.22: 가장 긴 따는 녹음 0.27초를 박자 전에 다 틀 수 있게)
     static readonly float[] ChewBeats = { 0.50f, 0.62f, 0.74f };                  // 씹기 셋 (따는 소리 없는 먹기)
     static readonly float[] BandageBeats = { 0.17f, 0.30f, 0.50f, 0.70f };        // 찢기 → 감아 당기기 셋 (0.17: 찢는 녹음의 가장 큰 순간 0.21초를 박자 전에 다 틀 수 있게)
@@ -129,13 +129,30 @@ public partial class PlayerHands
 
     static readonly Vector3 PrepBottleD = new Vector3(-0.12f, 0.07f, -0.07f), PrepBottleE = new Vector3(-6f, 0f, 8f);
 
+    // 뚜껑 비틀기 (몸짓 비율, 2026-12-05 사용자 "물마실때 뚜껑 여는거 속도가 많이 이상합니다. 여는것 자체도 좀더 다듬어야"):
+    // 전에는 0.05초 만에 홱 비틀었다 돌아오기를 두 번 해 떨리는 것처럼 보였고, 왼손이 위에서 덮어 소매가 화면 반을 가렸다.
+    // 이제 왼손이 화면 왼쪽 아래에서 와서 뚜껑을 옆에서 감싸 쥐고, 한 번 비틀고(0.18초) 손을 풀어 되돌려 다시 쥐고(0.08초) 한 번 더 비틀어 '딱' 하고 열린 뒤 뚜껑을 들어 뗀다
+    const float CapTwist1 = 0.13f, CapTwist1End = 0.22f, CapRegrip = 0.26f, CapTwist2 = 0.27f, CapTwist2End = 0.35f, CapLiftEnd = 0.40f;
+    const float CapTurn = 55f; // 한 번 비틀 때 도는 각도
+
+    // 지금 뚜껑을 비튼 각도 (되돌려 다시 쥐는 동안은 손만 돌아온다)와 손을 푼 정도
+    static void CapStroke(float t, out float angle, out float loosen)
+    {
+        float s1 = Win(t, CapTwist1, CapTwist1End) * (1f - Win(t, CapTwist1End, CapRegrip));
+        float s2 = Win(t, CapTwist2, CapTwist2End);
+        angle = CapTurn * (s1 + s2);
+        loosen = Bump(t, (CapTwist1End + CapRegrip) * 0.5f, 0.02f, 0.025f);
+    }
+
     void DrinkMove(float t, ref Vector3 d, ref Vector3 e)
     {
-        // 0~0.12 가슴 앞으로, 0.1~0.31 왼손이 뚜껑을 두 번 비틀어 땀 (두 번째에 '딸깍'), 0.3~0.42 입으로 기울임, 꿀꺽 셋(박자에 한 번씩 더 젖힘), 0.82~ 내림 ('하아')
-        PrepMouth(t, 0.12f, 0.30f, 0.42f, 0.82f, PrepBottleD, PrepBottleE, new Vector3(-0.11f, 0.13f, -0.15f), new Vector3(-75f, 0f, 15f), out d, out e);
-        float twist = Bump(t, 0.17f, 0.035f, 0.03f) + Bump(t, DrinkBeats[0], 0.035f, 0.03f);
-        e += new Vector3(0f, 0f, -5f) * twist; // 왼손이 비트는 반대로 병을 조금 버틴다
-        float gulp = BeatBumps(t, DrinkBeats, 1, 0.035f, 0.07f) * (1f - Win(t, 0.78f, 0.84f)); // 0.84의 내림 앞에서 끝난다 (마지막 꿀꺽 0.72 + 0.07)
+        // 0~0.12 가슴 앞으로, 0.13~0.40 왼손이 뚜껑을 두 번 비틀어 따고 들어 뗌 (두 번째 끝에 '딱'), 0.42~0.54 입으로 기울임, 꿀꺽 셋(박자에 한 번씩 더 젖힘), 0.87~ 내림 ('하아')
+        PrepMouth(t, 0.12f, 0.42f, 0.54f, 0.87f, PrepBottleD, PrepBottleE, new Vector3(-0.11f, 0.13f, -0.15f), new Vector3(-75f, 0f, 15f), out d, out e);
+        CapStroke(t, out float cap, out _);
+        float twisting = Mathf.Clamp01(cap / CapTurn) * (1f - Win(t, CapTwist2End, CapLiftEnd));
+        e += new Vector3(0f, 4f, -4f) * twisting;  // 왼손이 비트는 반대로 병을 버티느라 손목이 조금 돌아간다
+        d += new Vector3(0.006f, 0f, 0f) * twisting;
+        float gulp = BeatBumps(t, DrinkBeats, 1, 0.035f, 0.05f) * (1f - Win(t, 0.85f, 0.88f)); // 0.87의 내림 앞에서 끝난다 (마지막 꿀꺽 0.80 + 0.05)
         e += new Vector3(-7f, 0f, 0f) * gulp;
         d += new Vector3(0f, 0.008f, 0.004f) * gulp;
         tugTarget += new Vector3(-1.1f, 0f, 0f) * gulp; // 삼킬 때 고개가 살짝 젖혀진다
@@ -205,7 +222,7 @@ public partial class PlayerHands
         float t = moveT;
         switch (useKind)
         {
-            case UseGesture.Drink: return Win(t, 0.08f, 0.14f) * (1f - Win(t, 0.26f, 0.31f));
+            case UseGesture.Drink: return Win(t, 0.06f, 0.12f) * (1f - Win(t, CapLiftEnd - 0.02f, CapLiftEnd + 0.04f));
             case UseGesture.Eat: return useOpens ? Win(t, 0.08f, 0.14f) * (1f - Win(t, 0.27f, 0.32f)) : 0f;
             case UseGesture.Medkit: return Win(t, 0.10f, 0.17f) * (1f - Win(t, 0.33f, 0.40f));
             default: return 0f;
@@ -218,7 +235,7 @@ public partial class PlayerHands
         float t = moveT;
         switch (useKind)
         {
-            case UseGesture.Drink: return Win(t, 0f, 0.08f) * (1f - Win(t, 0.32f, 0.42f));
+            case UseGesture.Drink: return Win(t, 0f, 0.06f) * (1f - Win(t, CapLiftEnd + 0.04f, CapLiftEnd + 0.14f));
             case UseGesture.Eat: return useOpens ? Win(t, 0f, 0.08f) * (1f - Win(t, 0.33f, 0.43f)) : 0f;
             case UseGesture.Medkit: return Win(t, 0f, 0.10f) * (1f - Win(t, 0.40f, 0.50f));
             default: return 0f;
@@ -264,11 +281,17 @@ public partial class PlayerHands
         var pos = top + up * 0.012f - rot * at;
         if (useKind == UseGesture.Drink)
         {
-            // 뚜껑을 두 번 비튼다 (물건 축 둘레로 손과 손목이 함께 돈다)
-            float twist = 38f * (Bump(t, 0.17f, 0.035f, 0.03f) + Bump(t, DrinkBeats[0], 0.035f, 0.03f));
-            var q = Quaternion.AngleAxis(-twist, up);
-            pos = top + q * (pos - top);
+            // 뚜껑을 옆에서 감싸 쥔다: 손바닥(+x)이 뚜껑(화면 오른쪽)을 보고, 손가락은 앞·위로 뚜껑을 감고 엄지는 위로 넘어간다. 팔뚝은 화면 왼쪽 아래에서 온다
+            var palmN = Vector3.ProjectOnPlane(Vector3.right, up).normalized;
+            var fz = Vector3.ProjectOnPlane(new Vector3(0.1f, 0.45f, 0.88f), palmN).normalized;
+            rot = Quaternion.LookRotation(fz, Vector3.Cross(fz, palmN));
+            var capC = top - up * 0.011f;                       // 뚜껑 가운데 (높이 약 2 cm의 반)
+            pos = capC - palmN * 0.016f - rot * at;              // 손바닥이 뚜껑 옆면(반지름 약 1.6 cm)에 닿게
+            CapStroke(t, out float angle, out _);
+            var q = Quaternion.AngleAxis(-angle, up);            // 위에서 보아 시계 반대로 (뚜껑을 푸는 쪽)
+            pos = capC + q * (pos - capC);
             rot = q * rot;
+            pos += up * 0.045f * Win(t, CapTwist2End, CapLiftEnd); // 열린 뚜껑을 들어 뗀다
         }
         else if (useKind == UseGesture.Eat)
         {
@@ -319,7 +342,11 @@ public partial class PlayerHands
     {
         float w = UseGrip();
         if (w <= 0f) return;
-        if (useKind == UseGesture.Drink) HandRig.Blend(pose, HandRig.Fist, 0.55f * w, pose);
+        if (useKind == UseGesture.Drink)
+        {
+            CapStroke(moveT, out _, out float loosen);
+            HandRig.Blend(pose, HandRig.Fist, (0.6f - 0.35f * loosen) * w, pose); // 되돌려 다시 쥐는 동안 손가락을 조금 푼다
+        }
         else if (useKind == UseGesture.Eat) HandRig.Blend(pose, HandRig.Fist, 0.25f * w, pose);
         else HandRig.Blend(pose, HandRig.Open, w, pose);
     }
