@@ -35,8 +35,8 @@
 - **혼자, 짧게 즐길 수 있습니다.** 탐험 한 번이 5분이고, 방공호에 돌아올 때마다 자동으로 저장됩니다.
 - **한국의 동네가 무대입니다.** 민방위 대피소, 상가 간판, 아파트 단지, 횡단보도와 전봇대가 있는 길거리가 폐허로 변했습니다. 가게 이름은 모두 우리 팀 번호 31에서 따왔습니다. (31편의점, 삼일약국, 삼일아파트)
 - **편하기만 한 선택은 없습니다.** 어두워서 손전등이 필요하지만, 켜면 감염자가 더 멀리서 알아챕니다. 달리면 소리가 커지고, 앉아서 걸으면 조용합니다. 발전기 전력이 바닥나면 방공호 문이 열리고 감염자가 들어옵니다.
-- **싸우기보다 피하는 판단이 중요합니다.** 적은 감염자 4종과 들개, 약탈자까지 6종입니다. 날이 지날수록 새로운 적이 섞이고, 쫓아오는 속도와 공격력도 오릅니다.
-- **직접 만들어 쓰는 재미가 있습니다.** 아이템 41종과 조합법 26종이 있습니다. 찾아온 재료로 무기와 방어구, 트럭 부품을 만듭니다.
+- **싸우기보다 피하는 판단이 중요합니다.** 적은 감염자 4종과 들개, 약탈자까지 6종이고, 102동에는 보스 3종이 더 있습니다. 날이 지날수록 새로운 적이 섞이고, 쫓아오는 속도와 공격력도 오릅니다.
+- **직접 만들어 쓰는 재미가 있습니다.** 아이템 49종, 제작대 조합법 34개, 화로 제련 2개가 있습니다. 찾아온 재료로 무기와 방어구, 트럭 부품을 만듭니다.
 
 | ![방공호 거실](.github/readme/shelter.jpg) | ![도시 길거리](.github/readme/city.jpg) |
 |:---:|:---:|
@@ -68,7 +68,7 @@
 | Q / R | 손전등 꺼내기·넣기 / 배터리 갈아 끼우기 |
 | 1~8 · 휠 / 우클릭 / G | 핫바 선택 / 사용 / 버리기 |
 | 좌클릭 | 공격 (둔기를 고르면 더 강함) |
-| E / Esc | 소지품 / 일시정지 |
+| Tab / Esc | 소지품 / 일시정지 |
 
 키는 게임 안의 **설정 → 컨트롤**에서 바꿀 수 있습니다.
 
@@ -104,13 +104,15 @@
 - **씬 다시 만들기**: 메뉴 `Tools > 핵폭발 생존 > 게임 씬 전체 생성` — MainMenu·Shelter·City 씬과 함께 `Assets/Prefabs`(Player·Zombie·Dog), `Assets/Materials/Game`, `Assets/Settings`의 포스트 프로세싱 프로필, `Assets/Generated` 메시·내비메시, URP 설정, Build Settings 씬 목록을 새로 만듭니다. 이것들을 손으로 고친 내용은 사라지므로, 바꾸고 싶으면 `Assets/Editor/GameSceneBuilder*.cs`를 고치세요. (`GameBalance.asset`은 없을 때만 만들어서 팀이 고친 값은 유지됩니다)
 - **컷씬 사진 다시 만들기**: 메뉴 `Tools > 핵폭발 생존 > 컷씬 이미지 생성`. 직접 그린 그림으로 바꾸려면 `Assets/Resources/Cutscene/cut1~3.png`를 같은 이름으로 덮어쓰면 됩니다. 자막은 `Assets/Scripts/UI/UIManager.Cutscene.cs`의 `CutShots`.
 - **아이템 아이콘·등급 바꾸기**: 아이콘은 `Assets/Resources/ItemIcons`에 PNG를 넣고 `ItemDatabase.cs`에서 그 아이템의 `icon:` 이름을 적습니다. 등급 색은 `ItemRarityInfo.Color`, 칸 배경은 `Assets/SurvivalInventory/Resources/SurvivalInventory/Rarity`.
-- **저장 파일**: `%USERPROFILE%\AppData\LocalLow\DefaultCompany\UNIV_GAMEDEV\save.json` (지우면 처음부터)
+- **저장 파일**: `%USERPROFILE%\AppData\LocalLow\DefaultCompany\UNIV_GAMEDEV\save1.json`~`save3.json` (저장 칸 1~3, 지우면 그 칸이 처음부터)
 - **버전 올리기**: `Edit > Project Settings > Player > Version`을 바꾸고, `Assets/Resources/PatchNotes.json` 맨 위에 그 버전 항목(`added` 추가사항 · `changed` 수정사항 · `patched` 패치사항)을 추가한 뒤 빌드합니다. 메인 메뉴의 패치노트 화면이 이 파일을 읽습니다. GitHub용 `PATCH_NOTES.md`도 같은 내용으로 맞춥니다.
 
 ## 사용한 에셋
 
-3D 모델 대부분과 UI 그림, 나머지 효과음은 코드로 직접 만들었습니다. 외부 에셋은 자유 라이선스(CC0 등등)만 썼고, 제작자와 출처 전체 목록은 [Credits/외부_에셋_목록.md](Credits/외부_에셋_목록.md)에 있습니다.
+외부 에셋과 AI로 만든 에셋의 제작자·출처·라이선스 전체 목록은 [Credits/외부_에셋_목록.md](Credits/외부_에셋_목록.md)와 `Assets/ThirdParty/CREDITS.md`에 있습니다.
 
+- 3D 모델 대부분 (적·플레이어·아이템·소품·가구·문): Tripo AI로 생성한 모델을 Blender로 점검해 사용 (일부는 Higgsfield에서 만든 컨셉 그림에서 시작)
+- 효과음 대부분: Higgsfield Seed Audio로 생성 / 일부 소리와 UI 그림은 코드로 제작
 - 텍스처 · 3D 모델: [Poly Haven](https://polyhaven.com) (CC0)
 - 감염자 목소리: ianzazz, Darsycho, saturn91 (OpenGameArt, CC0)
 - 발소리: Fantozzi, Kenney, Ali_6868 (CC0) / swuing, EminYILDIRIM (CC-BY 3.0)

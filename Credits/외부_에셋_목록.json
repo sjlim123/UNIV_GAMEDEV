@@ -1,6 +1,6 @@
 {
   "title": "벙커랩 (BUNKER LAB) — 외부 에셋 목록",
-  "updated": "2026-12-03",
+  "updated": "2026-12-05",
   "note": "게임에 쓰인 외부(직접 만들지 않은) 에셋 전부. 이 JSON이 원본이고, 같은 폴더의 .md와 .pdf는 build_credits.py로 만든다. 새 에셋을 쓰면 여기에 한 항목을 더하고 스크립트를 다시 돌린다. CC0는 출처 표기 의무가 없고 SIL OFL은 글꼴 파일을 그대로 넣을 때 라이선스 문서를 같이 두면 된다.",
   "licenses": {
     "CC0": {
@@ -1336,6 +1336,116 @@
       "used_for": "삼일아파트 102동 옥탑 기계실(보스 방)의 물탱크 2·권상기 1·제어반 2·철문 2(기계실 안쪽·옥상)·형광등 3 — 상자의 겉모습만 바꾸고 충돌 상자는 그대로 (GameSceneBuilder.TripoBossRoom.cs). Max 플랜 유료 구독 중에 웹 스튜디오 구독 크레딧으로 만듦",
       "added": "2026-12-04",
       "status": "사용",
+      "source": "https://studio.tripo3d.ai/"
+    },
+    {
+      "kind": "3D 모델",
+      "name": "방공호 문짝 4종 (발전기실 미닫이 문 shelter_sliding_door_01 · 방폭문 shelter_blast_door_01 · 수납장 문짝 shelter_locker_door_01 · 출구 격벽 문 shelter_bulkhead_door_01) — Tripo AI 웹 스튜디오로 글→그림→3D 모델",
+      "items": [
+        "그림: Nano Banana Pro, 구독 무료 그림 횟수 (0크레딧). 모델마다 설명문 2개 × 4장 = 32장 중 하나씩 (글자·로고 없음)",
+        "모델: H3.5 프리뷰 고정밀 (텍스처 4K · 폴리곤 6만, 울트라 메시), 하나에 70크레딧 × 4 = 280크레딧. 작업 번호는 폴더마다 SOURCE.md",
+        "품질 4단계, 색 텍스처 4K 원본 → 2048. Blender 점검 통과 (구멍 0, 비침 0 px, 떠 있는 조각 0). 수납장 문짝은 뒷면의 손잡이·환기 살 돌출을 판 속으로 밀어 평평하게"
+      ],
+      "author": "Tripo AI (Holymolly Ltd)로 생성, 맵 모델링 세션",
+      "license": "Tripo-유료",
+      "location": "Assets/ThirdParty/Tripo/Models/shelter_{sliding,blast,locker,bulkhead}_door_01/ (만든 방법: 폴더마다 SOURCE.md)",
+      "used_for": "삼일대피소(방공호)의 발전기실 미닫이 문·방폭문·수납장 문짝 2짝·출구 격벽 문 — 문짝의 겉모습만 바꾸고 충돌체·이름·자리·스크립트는 그대로 (GameSceneBuilder.TripoShelterDoors.cs). Max 플랜 유료 구독 중에 웹 스튜디오 구독 크레딧으로 만듦",
+      "added": "2026-12-04",
+      "status": "사용",
+      "source": "https://studio.tripo3d.ai/"
+    },
+    {
+      "kind": "3D 모델",
+      "name": "메인 메뉴 방공호 입구 터널 바닥 판 menu_tunnel_floor_01 — Tripo AI 웹 스튜디오로 글→그림→3D 모델",
+      "items": [
+        "그림: Nano Banana Pro, 구독 무료 그림 횟수 (0크레딧). 설명문 2개 × 4장 = 8장 중 ⑤ (글자·로고 없음)",
+        "모델: H3.5 프리뷰 고정밀 (텍스처 4K · 폴리곤 6만, 울트라 메시), 70크레딧. 작업 번호는 SOURCE.md",
+        "품질 4단계, 넓은 판이라 색 텍스처는 4K 원본 그대로 (매우 높음에서만 4096). Blender 점검 통과 (구멍 0, 비침 0 px, 떠 있는 조각 0). 윗면보다 솟은 점은 윗면으로 눌러 평평하게"
+      ],
+      "author": "Tripo AI (Holymolly Ltd)로 생성, 맵 모델링 세션",
+      "license": "Tripo-유료",
+      "location": "Assets/ThirdParty/Tripo/Models/menu_tunnel_floor_01/ (만든 방법: SOURCE.md)",
+      "used_for": "메인 메뉴 방공호 입구 터널(아치) 바닥 중 카메라에 보이는 구간 (x ±2.21, z -4.8 ~ 0.55) — TunnelFloor의 겉모습만 바꾸고 충돌체는 그대로 (GameSceneBuilder.TripoMenuFloor.cs). Max 플랜 유료 구독 중에 웹 스튜디오 구독 크레딧으로 만듦",
+      "added": "2026-12-04",
+      "status": "사용",
+      "source": "https://studio.tripo3d.ai/"
+    },
+    {
+      "id": "font-nanumbrushscript",
+      "kind": "글꼴",
+      "name": "Nanum Brush Script (나눔붓글씨)",
+      "items": [],
+      "author": "NHN Corporation · 산돌커뮤니케이션 (네이버 나눔글꼴)",
+      "source": "https://fonts.google.com/specimen/Nanum+Brush+Script",
+      "license": "OFL",
+      "location": "Assets/Resources/Intro/BunkerLab_WriteOn.png (글꼴로 'Bunker Lab'을 미리 그린 필기 시간 지도 그림. 글꼴 파일은 게임에 넣지 않음. 원본 글꼴·OFL 전문·만든 스크립트는 Docs/UI개편_미리보기/8_시작_필기/_도구/)",
+      "used_for": "게임을 켤 때 나오는 시작 화면의 붓글씨 'Bunker Lab' (UIManager.Intro.cs, BunkerLab/UIWriteOn 셰이더)",
+      "added": "2026-12-04",
+      "status": "사용 중"
+    },
+    {
+      "kind": "3D 모델",
+      "name": "도시 간판 입체 모델 21종 (THE 31 아파트 정문 캐노피·돌기둥 sign_the31_gate_01 · 새 디자인 경비실 sign_the31_booth_01 · 'THE 31' 청동 글자 sign_the31_letters_01 · '31' 월계수 문양 sign_the31_crest_01 · '+삼일약국' 채널 글자 sign_pharmacy_letters_01 · 가게 상호 입체 채널 글자 16종 sign_shop_{00,02..16}_letters_01: 31편의점·삼일국밥·삼일커피·삼일학원·31세탁·삼일공인중개사·삼일치킨·삼일마트·삼일PC·삼일미용실·삼일분식·삼일철물·31은행·삼일노래방·삼일정육점·삼일만물상) — Higgsfield 그림 → Tripo AI 웹 스튜디오 이미지→3D",
+      "items": [
+        "그림: Higgsfield GPT Image 2.6 (high · 2k) 참고 그림 28장, 72크레딧 (THE 31·약국 6장 12 + 경비실·정문 고친 그림 2장 4 + 상호 16장 32 + 빛번짐 12장을 불 끈 회색 바탕으로 다시 24). 그림은 모델을 만드는 데만 쓰고 게임에는 넣지 않음. 그림 작업 번호는 폴더마다 SOURCE.md, 그림은 Docs/맵_리팩토링/간판_비율/04_THE31_참고그림·08_상호별_참고그림",
+        "모델: H3.5 프리뷰 (울트라 메시 · 텍스처 4K · PBR · 조명 제거), 하나에 70크레딧 × 22 = 1,540크레딧 (THE 31·약국 4개 280 + 경비실·경비실 뺀 정문 140 + 상호 16개 1,120). 처음 만든 경비실 붙은 정문 1개는 쓰지 않음. 스튜디오 작업 번호는 폴더마다 SOURCE.md",
+        "상호 16종은 면 수 설정이 들어가지 않아 약 490만 면으로 받은 것을 Blender Decimate(UV 그대로)로 6만 면으로 줄임. Blender 점검 통과 (한글 획 깨끗함, 구멍·떨어진 조각·비침 없음). 품질 4단계, 색 텍스처 4K 원본 → 2048. 원래 빛나는 상호 5곳과 THE 31 LED만 스스로 빛나는 판(_lit)을 함께 만듦",
+        "상호·로고는 팀 31·삼일로 새로 지은 것 (실제 회사 이름·로고 없음)"
+      ],
+      "author": "Tripo AI (Holymolly Ltd)·Higgsfield AI (GPT Image 2.6)로 생성, 맵 개편 세션(31)",
+      "license": "Tripo-유료",
+      "location": "Assets/ThirdParty/Tripo/Models/sign_the31_{gate,booth,letters,crest}_01/, sign_pharmacy_letters_01/, sign_shop_{00,02..16}_letters_01/ (만든 방법: 폴더마다 SOURCE.md)",
+      "used_for": "도시의 가게 간판 상호(판 앞에 선 입체 글자, 판·전화번호 칸·LED는 코드 그림) · 삼일약국 · 삼일아파트 'THE 31' 정문 2곳과 경비실, 102동 정문·경비실 (GameSceneBuilder.TripoThe31.cs, KoreaShops.cs, TripoApt.cs). Max 플랜 유료 구독 중에 웹 스튜디오 구독 크레딧으로 만듦",
+      "added": "2026-12-05",
+      "status": "사용",
+      "source": "https://studio.tripo3d.ai/ · https://higgsfield.ai/"
+    },
+    {
+      "kind": "3D 모델",
+      "name": "아이템 시험 5종 겉면 다시 입히기 (통조림·손전등·철주괴·엔진·낡은 가방, '약간 낡음' 기준) — Tripo AI 웹 스튜디오 '텍스처' 도구",
+      "items": [
+        "사용자 요청 '전체 아이콘 풍화 통일해서 트리포로' (12-04), 기준 '약간 낡음'. 그림 수정(Nano Banana Pro, 무료 그림 횟수 0크레딧)을 참고 그림으로",
+        "텍스처 도구 (그림 1장 · 조명 제거 · 4K), 하나에 20크레딧 × 5 = 100크레딧 (통조림 87747136 · 손전등 057ce797 · 철주괴 839728e7 · 엔진 35a47420 · 낡은 가방 1138a973). 모양과 UV는 그대로, 색 텍스처만 새로 (2048로 줄여 넣음)",
+        "사용자 통과 (12-04)"
+      ],
+      "location": "Assets/ThirdParty/Tripo/Models/item_<id>/ (만든 방법: 폴더마다 SOURCE.md '2026-12-04 겉면 다시 입히기'), Assets/Resources/Items/<id>.prefab",
+      "used_for": "아이템 5종의 바닥·손·아이콘 모델 겉면 — 다시 입히기 전 모델(1차·2차 행)의 색 텍스처를 바꿈. 유료 구독 중에 웹 스튜디오 구독 크레딧으로 만듦",
+      "added": "2026-12-04",
+      "status": "사용",
+      "author": "Tripo AI (Holymolly Ltd)로 생성, 아이콘 풍화 통일 세션",
+      "license": "Tripo-유료",
+      "source": "https://studio.tripo3d.ai/"
+    },
+    {
+      "kind": "3D 모델",
+      "name": "아이템 회색 상자 8종 (천 감개 grip_cloth · 가죽 손잡이 grip_leather · 못 head_nails · 철판 덧대기 head_plate · 고무줄 band_strong · 가죽 주머니 pouch_leather · 방한 외투 winter_coat · 핫팩 hot_pack) — Tripo AI 웹 스튜디오로 글→그림→3D 모델",
+      "items": [
+        "그림: Nano Banana Pro, 구독 무료 그림 횟수 (0크레딧). 아이템마다 디자인 2개 × 2장 = 32장 중 사용자 선택 (A A A A A B A A)",
+        "모델: H3.5 프리뷰 (텍스처 4K · 폴리곤 6만 · 울트라 메시), 하나에 70크레딧 × 8 = 560크레딧 (천 감개 a0f8a722 · 가죽 손잡이 7db2dfb1 · 못 eb0298f9 · 철판 e47b5c02 · 고무줄 69b5e919 · 가죽 주머니 1d8b4352 · 외투 5f03f57f · 핫팩 5df8a721)",
+        "품질 4단계. Blender 점검 통과. 천 감개는 네 손가락이 들어가게 Blender로 구멍을 넓힘 (12-05 사용자), 고무줄은 손에 든 모양을 Blender로 따로 만듦 (item_band_strong_held, 크레딧 없음)"
+      ],
+      "location": "Assets/ThirdParty/Tripo/Models/item_<id>/ · item_band_strong_held/ (만든 방법: 폴더마다 SOURCE.md)",
+      "used_for": "회색 상자로 보이던 아이템 8종의 바닥·손·아이콘 모델 — ItemVisuals.Build → ItemVisuals.Tripo.cs, GameSceneBuilder.TripoItems.cs (사용자 통과 12-05, Resources/Items/<id>.prefab으로 냄). 유료 구독 중에 웹 스튜디오 구독 크레딧으로 만듦",
+      "added": "2026-12-05",
+      "status": "사용",
+      "author": "Tripo AI (Holymolly Ltd)로 생성, 아이콘 풍화 통일 세션",
+      "license": "Tripo-유료",
+      "source": "https://studio.tripo3d.ai/"
+    },
+    {
+      "kind": "3D 모델",
+      "name": "방한 외투 손에 걸친 모양 item_winter_coat_held — Tripo AI 웹 스튜디오로 그림 수정→3D 모델",
+      "items": [
+        "그림: 바닥 외투 그림을 참고로 '막대에 반 접어 걸친 같은 외투' Nano Banana Pro 4장 (무료 그림 횟수, 0크레딧) 중 사용자 선택 3번",
+        "모델: H3.5 프리뷰 (텍스처 4K · 폴리곤 6만), 70크레딧, 작업 0c1a0fd8-0a30-48b2-9482-c416f326c906",
+        "Blender: 외투 밖 막대 끝을 지워 막고, 외투 속 막대 면은 천 색으로. 품질 4단계. 손에 들 때만 쓰임 (HeldOnly/Draped)"
+      ],
+      "location": "Assets/ThirdParty/Tripo/Models/item_winter_coat_held/ (만든 방법: SOURCE.md)",
+      "used_for": "방한 외투를 손에 들었을 때의 모양 (사용자 12-05 '옷도 중력을 받아 손에 걸쳐') — ItemVisuals.Tripo.cs HeldOnly. 유료 구독 중에 웹 스튜디오 구독 크레딧으로 만듦",
+      "added": "2026-12-05",
+      "status": "사용",
+      "author": "Tripo AI (Holymolly Ltd)로 생성, 아이콘 풍화 통일 세션",
+      "license": "Tripo-유료",
       "source": "https://studio.tripo3d.ai/"
     }
   ]
