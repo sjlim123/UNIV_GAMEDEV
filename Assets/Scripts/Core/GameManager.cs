@@ -38,6 +38,7 @@ public class GameManager : MonoBehaviour
     public bool IsGameOver { get; private set; }
     public bool IsTransitioning { get; private set; }
     public bool IsDying { get; private set; } // 죽는 연출(쓰러짐 → 검은 화면 → 끝 화면)이 진행 중
+    public bool IsEnding { get; private set; } // 엔딩 연출(트럭 탈출·100일째 탈출 실패)이 진행 중 (메인 메뉴가 열리면 꺼진다)
 
     Dictionary<string, int> expeditionStartItems;
     // 탐험 일지에 적을 기록
@@ -84,6 +85,7 @@ public class GameManager : MonoBehaviour
     {
         Time.timeScale = 1f;
         AudioListener.pause = false;
+        if (scene.name == MenuScene && IsEnding) { IsEnding = false; IsGameOver = false; EndingRun.Clear(); }
         UI.OnSceneLoaded(scene.name);
         GameSettings.CaptureScene();
         GameSettings.ApplyScene();
@@ -184,7 +186,7 @@ public class GameManager : MonoBehaviour
         if (s.Turn > GameState.MaxTurns)
         {
             s.Turn = GameState.MaxTurns; // 마지막 날을 넘겼다. 화면에 '101일차'가 보이지 않게 마지막 날에 둔다
-            Ending($"{GameState.MaxTurns}일 생존", $"방공호에서 {GameState.MaxTurns}일을 버텨냈다.\n(엔딩은 스토리와 함께 정해질 예정)");
+            BeginEnding(EndingKind.Fail); // 100일이 지나도록 탈출하지 못했다: 탈출 실패 엔딩 (2026-11-26 사용자 결정)
             return false;
         }
         return true;
@@ -320,8 +322,17 @@ public class GameManager : MonoBehaviour
     {
         if (IsTransitioning) return; // 버튼을 연달아 누르거나 씬을 옮기는 중에 또 부르면 메뉴 씬이 두 번 열린다
         if (InShelter) SaveGame();
-        IsGameOver = false;
-        StartCoroutine(LoadRoutine(MenuScene, false));
+        // 엔딩 뒤에는 메뉴 씬이 열릴 때 푼다 (OnSceneLoaded): 여기서 풀면 어두워지는 동안 멈춘 엔딩 화면 위에 게임 HUD가 잠깐 보였다
+        if (!IsEnding) IsGameOver = false;
+        StartCoroutine(IsEnding ? EndingToMenu() : LoadRoutine(MenuScene, false));
+    }
+
+    // 엔딩 끝 화면에서 메뉴로: 먼저 어둡게 한 뒤 끝 화면을 닫는다 (바로 닫으면 어두워지는 동안 멈춘 엔딩 장면이 비쳤다)
+    IEnumerator EndingToMenu()
+    {
+        IsTransitioning = true;
+        yield return UI.Fade(1, 0.6f);
+        yield return LoadRoutine(MenuScene, false);
     }
 
     public void StartExpedition() => StartExpedition(null);
@@ -427,6 +438,7 @@ public class GameManager : MonoBehaviour
         float healthBefore = State.Health;
         // 밤사이 굶주림·갈증 피해 알림은 여기서 띄우지 않는다 (quiet): 띄우면 검은 화면이 걷히는 동안 비쳐 보였다가 깬 뒤 알림이 같은 말을 또 했다
         bool alive = AdvanceTurn(quiet: true);
+        if (IsEnding) yield break; // 마지막 밤이 지났다: 탈출 실패 엔딩(EndingRoutine)이 이 검은 화면에서 이어 간다
         // AdvanceTurn이 밤사이 굶주림·갈증 피해를 줬는가. 그 말은 깬 뒤 알림에 합친다
         bool starved = alive && (State.Hunger <= 0 || State.Thirst <= 0);
         if (alive)
@@ -482,24 +494,91 @@ public class GameManager : MonoBehaviour
 
     public void Restart() => NewGame(SaveSystem.CurrentSlot, false);
 
-    // 트럭을 다 고쳐 탈출한다 (진짜 엔딩)
+    // 트럭을 다 고쳐 탈출한다 (탈출 성공 엔딩). 시동 소리는 트럭에 올라타는 연출(TruckBoarding)이 낸다
     public void TruckEscape()
     {
         if (IsGameOver || IsTransitioning || !State.TruckComplete) return;
-        // 글에 적힌 대로 엔진이 깨어나는 소리 (Interact/truck_start, 2026-12-03). 끝 화면 뒤에도 끊기지 않게 GameManager의 소리로 낸다
-        var engine = EffectAudio.Interact("truck_start");
-        if (engine != null) { sfx.pitch = 1f; sfx.PlayOneShot(engine, 0.85f); }
-        Ending("탈출", $"트럭에 시동을 걸었다. 낡은 엔진이 으르렁거리며 깨어난다.\n폐허가 된 도시를 뒤로하고, 라디오가 말한 삼일대피소로 향한다.\n\n탈출한 날: {State.Turn}일차 / {GameState.MaxTurns}일");
+        BeginEnding(EndingKind.Escape);
     }
 
-    // 엔딩: 저장을 지우고 엔딩 화면을 보여 준 뒤 메인 메뉴로 돌아간다
-    void Ending(string title, string body)
+    // 엔딩 (2026-12-04): 저장을 지우고(연출 도중 게임을 꺼도 다시 피할 수 없게, 예전 엔딩과 같다) 엔딩 연출을 보여 준 뒤 끝 화면 → 메인 메뉴.
+    // 탈출 성공: 도시에서 트럭에 1인칭으로 올라타 문을 닫고 시동 → 같은 도시에서 실시간 연출 (EndingDirector).
+    // 탈출 실패(100일째): 어디서 맞든 검은 화면에서 도시를 엔딩 무대로 다시 연다 (EndingRun.Active: 좀비·전리품·날씨를 만들지 않는다) → 연출
+    void BeginEnding(EndingKind kind)
     {
         if (IsGameOver) return;
         IsGameOver = true;
+        IsEnding = true;
         SaveSystem.Delete();
-        UI.ShowEndScreen(title, body, EndScreenSeconds);
-        StartCoroutine(ReturnToMenuAfter(EndScreenSeconds));
+        EndingRun.Active = true;
+        EndingRun.Kind = kind;
+        EndingRun.Day = State.Turn;
+        EndingRun.Skipped = false;
+        StartCoroutine(EndingRoutine(kind));
+    }
+
+    IEnumerator EndingRoutine(EndingKind kind)
+    {
+        IsTransitioning = true;
+        UI.ClosePanel();
+        UI.SetPaused(false);
+        bool staged;
+        if (kind == EndingKind.Escape)
+        {
+            yield return TruckBoarding.Play(); // 끝나면 검은 화면, 카메라는 운전석
+            staged = CityDirector.Instance != null && EndingTruck.Instance != null;
+        }
+        else
+        {
+            if (UI.FadeAlpha < 0.99f) yield return UI.Fade(1, 1.4f);
+            UI.SetLetterbox(false);
+            SilenceScene();
+            staged = Application.CanStreamedLevelBeLoaded(CityScene);
+            if (staged)
+            {
+                var op = SceneManager.LoadSceneAsync(CityScene);
+                while (!op.isDone) yield return null;
+                yield return null;
+            }
+        }
+        if (staged && !EndingRun.Skipped)
+        {
+            bool done = false;
+            EndingDirector.Begin(kind, () => done = true);
+            while (!done) yield return null;
+        }
+        if (UI.FadeAlpha < 0.99f) yield return UI.Fade(1, 0.6f);
+        UI.SetLetterbox(false);
+        yield return new WaitForSecondsRealtime(0.5f);
+        EndingText(kind, out string title, out string body);
+        if (kind == EndingKind.Fail)
+        {
+            // 탈출 실패: 죽음과 같은 짧은 음악 (Interact/death_sting)
+            var sting = EffectAudio.Interact("death_sting");
+            var stingSrc = sting != null ? ProceduralAudio.PlayAt(sting, Vector3.zero, 0.7f, 1f, 0f) : null;
+            if (stingSrc != null) stingSrc.bypassListenerEffects = true;
+        }
+        const float fadeIn = 1.6f;
+        UI.ShowEndScreen(title, body, EndScreenSeconds + fadeIn);
+        StartCoroutine(ReturnToMenuAfter(EndScreenSeconds + fadeIn));
+        yield return UI.Fade(0, fadeIn);
+        IsTransitioning = false; // 끝 화면이 다 밝아진 뒤에 '메인 메뉴로'를 받는다 (밝아지는 중에 누르면 두 페이드가 다퉜다)
+    }
+
+    // 끝 화면의 글. 탈출 실패 글은 초안 (2026-12-04, 사용자 확인 전)
+    void EndingText(EndingKind kind, out string title, out string body)
+    {
+        int max = GameState.MaxTurns;
+        if (kind == EndingKind.Escape)
+        {
+            title = "탈출 성공";
+            body = $"트럭에 시동을 걸었다. 낡은 엔진이 으르렁거리며 깨어난다.\n폐허가 된 도시를 뒤로하고, 라디오가 말한 삼일대피소로 향한다.\n\n탈출한 날: {EndingRun.Day}일차 / {max}일";
+        }
+        else
+        {
+            title = "탈출 실패";
+            body = $"{max}일이 지나도록 트럭을 고치지 못했다.\n감염자 떼가 방공호로 몰려들었다.\n\n버틴 날: {max}일 / {max}일";
+        }
     }
 
     // 끝 화면을 잠깐 보여 준 뒤 자동으로 메인 메뉴로 (그 사이 버튼을 눌러 먼저 나갔으면 아무것도 안 한다)

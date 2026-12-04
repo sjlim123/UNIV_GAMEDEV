@@ -677,7 +677,8 @@ public partial class UIManager
                 Selector(c, "밝기", $"{GameSettings.Brightness * 100:0}%", d => GameSettings.Brightness = Step(GameSettings.Brightness, d * 0.1f, 0.5f, 2f));
                 Selector(c, "시야각 (FOV)", $"{GameSettings.Fov:0}", d => GameSettings.Fov = Mathf.Clamp(GameSettings.Fov + d * 5, 60, 100));
                 int fps = GameSettings.FpsOptions[GameSettings.FpsIndex];
-                Selector(c, "최대 FPS", fps == 0 ? "무제한" : fps.ToString(), d => GameSettings.FpsIndex = (GameSettings.FpsIndex + d + GameSettings.FpsOptions.Length) % GameSettings.FpsOptions.Length);
+                // 수직 동기화가 켜져 있으면 FPS 제한은 무시되고 모니터 주사율을 따른다 → 그동안 줄을 잠근다 (12-04 점검)
+                Selector(c, "최대 FPS", GameSettings.VSync ? "수직 동기화 켜짐" : fps == 0 ? "무제한" : fps.ToString(), d => GameSettings.FpsIndex = (GameSettings.FpsIndex + d + GameSettings.FpsOptions.Length) % GameSettings.FpsOptions.Length, !GameSettings.VSync);
                 Selector(c, "화면 모드", GameSettings.Fullscreen ? "전체 화면" : "창 모드", d => GameSettings.Fullscreen = !GameSettings.Fullscreen);
                 OnOff(c, "FPS 표시", GameSettings.ShowFps, v => GameSettings.ShowFps = v);
 
@@ -686,7 +687,6 @@ public partial class UIManager
                 Choice(c, "물질 품질", GameSettings.Level3Names, GameSettings.MaterialQ, k => { GameSettings.MaterialQ = k; GameSettings.MarkCustom(); });
                 Choice(c, "텍스처 품질", GameSettings.Level4Names, GameSettings.TextureQ, k => { GameSettings.TextureQ = k; GameSettings.MarkCustom(); });
                 Choice(c, "세부 묘사 품질", GameSettings.Level4Names, GameSettings.DetailQ, k => { GameSettings.DetailQ = k; GameSettings.MarkCustom(); });
-                Choice(c, "UI 품질", GameSettings.Level3Names, GameSettings.UiQ, k => { GameSettings.UiQ = k; GameSettings.MarkCustom(); });
                 OnOff(c, "비네트 효과", GameSettings.Vignette, v => { GameSettings.Vignette = v; GameSettings.MarkCustom(); });
                 OnOff(c, "수직 동기화", GameSettings.VSync, v => GameSettings.VSync = v);
                 // 선명도 향상(실험) = STP가 켜져 있으면 안티 앨리어싱을 STP가 맡는다: 줄을 잠근다 (보이지 않는 값을 바꾸지 않게)
@@ -697,7 +697,7 @@ public partial class UIManager
                 OnOff(c, "필름 그레인", GameSettings.FilmGrain, v => { GameSettings.FilmGrain = v; GameSettings.MarkCustom(); });
                 OnOff(c, "그림자 활성화", GameSettings.Shadows, v => { GameSettings.Shadows = v; GameSettings.MarkCustom(); });
                 Line(c, "물질: 주변 그림자(중간부터)·전구 그림자(높음)·그림자 부드러움 / 텍스처: 낮음 1/4, 중간 1/2, 매우 높음은 고해상도", 16, Dim);
-                Line(c, "세부 묘사: 그림자 거리·단계·해상도, 파티클 양, 먼 아파트 창틀(낮음은 판) / UI: 핫바 유리 흐림 / 왜곡: 색수차", 16, Dim);
+                Line(c, "세부 묘사: 그림자 거리·단계·해상도, 파티클 양, 먼 아파트 창틀(낮음은 판) / 왜곡: 색수차", 16, Dim);
                 Line(c, "저사양 PC: 그래픽 품질 '낮음' + 렌더 해상도 70%를 권장합니다. (그림자·블룸·필름 효과를 끕니다)", 17, Dim);
             }
             else if (settingsTab == 3)
@@ -712,17 +712,9 @@ public partial class UIManager
             }
             else if (settingsTab == 2)
             {
-                Line(c, "바꿀 동작의 키를 누른 뒤, 새로 쓸 키(또는 마우스 버튼)를 누르세요. Esc는 취소. 다른 동작과 겹치면 서로 바뀝니다.", 17, Dim);
-                foreach (var action in KeyBindings.All)
-                {
-                    var a = action;
-                    var keyLine = Row(c);
-                    RowLabel(keyLine, KeyBindings.ActionName(a));
-                    bool waiting = rebinding == a;
-                    var kb = RowButton(keyLine, waiting ? "키를 누르세요..." : KeyBindings.Label(a), () => { rebinding = a; RefreshPanel(); }, true, 240);
-                    if (waiting) AccentButton(kb);
-                }
-                Line(c, "", 6);
+                // 키 가이드 (12-04): 묶음별 '이름 + 키캡'. 키캡을 누르고 새 키를 누르면 바뀐다 (UIManager.KeyGuide.cs)
+                KeyGuide(c, true);
+                Line(c, "키캡을 누른 뒤 새 키(또는 마우스 버튼)를 누르세요. Esc는 취소, 다른 동작과 겹치면 서로 바뀝니다.", 15, Dim);
                 var keyRow = Row(c, false);
                 RowButton(keyRow, "조작키만 기본값으로", () => { KeyBindings.ResetAll(); rebinding = null; RefreshPanel(); }, true, 260);
             }
@@ -785,25 +777,11 @@ public partial class UIManager
 
     public void OpenControls()
     {
+        // 설정 → 컨트롤과 같은 키 가이드를 보기만 한다 (12-04). 키는 설정에서 바꾼다
         OpenPanel("조작법", c =>
         {
-            string K(GameAction a) => KeyBindings.Label(a);
-            string[,] keys =
-            {
-                { $"{K(GameAction.MoveForward)} {K(GameAction.MoveLeft)} {K(GameAction.MoveBack)} {K(GameAction.MoveRight)}", "이동" }, { "마우스", "시점 회전" },
-                { K(GameAction.Run), "달리기 (소리가 커진다 · 짐이 무거우면 스테미너가 빨리 준다)" }, { K(GameAction.Jump), "점프" },
-                { K(GameAction.Crouch), "앉기 (조용히 숨기 · 낮은 틈 지나가기)" },
-                { K(GameAction.Interact), "줍기 · 문 열기 · 시설 사용" }, { K(GameAction.Flashlight), "손전등 켜기/끄기" }, { K(GameAction.Reload), "배터리 교체 (손전등이 다 됐을 때)" }, { "1 ~ 8 / 휠", "핫바 칸 선택" },
-                { K(GameAction.UseItem), "선택한 아이템 사용 (먹기·치료)" }, { K(GameAction.DropItem), "선택한 아이템 버리기" },
-                { K(GameAction.Attack), "공격 (무기를 들면 더 세다 · 새총은 돌을 쏜다 · 라이터는 불을 붙인다)" },
-                { K(GameAction.Inventory), "소지품 열기 (아이템을 핫바로 끌어다 놓기)" }, { "Esc", "일시정지 · 창 닫기" },
-            };
-            for (int i = 0; i < keys.GetLength(0); i++)
-            {
-                var row = Row(c);
-                KeyCap(row, keys[i, 0]);
-                RowLabel(row, keys[i, 1]);
-            }
+            KeyGuide(c, false);
+            Line(c, "달리면 발소리가 커지고, 앉으면 조용히 숨거나 낮은 틈을 지나갈 수 있습니다. 키는 설정 → 컨트롤에서 바꿉니다.", 15, Dim);
         }, "controls");
     }
 
@@ -829,7 +807,7 @@ public partial class UIManager
             Line(c, "Team_31", 30, Pale);
             Line(c, "기획 · 개발 · 테스트: Team_31");
             Line(c, "");
-            Line(c, "사용한 무료 에셋", 22, PaleDim);
+            Line(c, "사용한 에셋과 AI 제작 도구", 22, PaleDim);
             Line(c, "· 텍스처 · 3D 모델: Poly Haven (CC0)");
             Line(c, "· 감염자 목소리: ianzazz, Darsycho, saturn91 — OpenGameArt (CC0)");
             Line(c, "· 발소리: Fantozzi, qubodup, Kenney, Ali_6868 (CC0)");
@@ -838,9 +816,11 @@ public partial class UIManager
             Line(c, "   (Freesound 원본, OpenGameArt 묶음)");
             Line(c, "· 폰트 (SIL OFL 1.1): Pretendard — 길형진, Do Hyeon — 우아한형제들,");
             Line(c, "   Nanum Myeongjo — NHN·산돌커뮤니케이션, Share Tech Mono — Carrois Apostrophe");
-            Line(c, "· 나머지 효과음, 모델 대부분, UI 그림: 코드로 제작");
+            Line(c, "   Nanum Brush Script (시작 화면 글씨) — NHN·산돌커뮤니케이션");
+            Line(c, "· 3D 모델 대부분: Tripo AI로 생성 (일부는 Higgsfield 컨셉 그림에서 시작)");
+            Line(c, "· 효과음 대부분: Higgsfield Seed Audio로 생성 (연기 효과 그림도 Higgsfield)");
+            Line(c, "· 일부 효과음과 UI 그림: 코드로 제작");
             Line(c, "· 엔진: Unity 6 (URP)");
-            Line(c, "");
             Line(c, "전체 목록과 출처: github.com/sjlim123/UNIV_GAMEDEV 의 Credits 폴더", 22, PaleDim);
         }, "credits");
     }

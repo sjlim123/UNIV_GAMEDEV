@@ -25,7 +25,7 @@ public static class KeyBindings
         { GameAction.Run, (int)Key.LeftShift }, { GameAction.Crouch, (int)Key.C }, { GameAction.Jump, (int)Key.Space },
         { GameAction.Attack, MouseLeft }, { GameAction.UseItem, MouseRight },
         { GameAction.Interact, (int)Key.F }, { GameAction.Flashlight, (int)Key.Q },
-        { GameAction.Inventory, (int)Key.E }, { GameAction.DropItem, (int)Key.G }, { GameAction.Reload, (int)Key.R },
+        { GameAction.Inventory, (int)Key.Tab }, { GameAction.DropItem, (int)Key.G }, { GameAction.Reload, (int)Key.R }, // 소지품: E → Tab (사용자 12-05)
         { GameAction.Slot1, (int)Key.Digit1 }, { GameAction.Slot2, (int)Key.Digit2 }, { GameAction.Slot3, (int)Key.Digit3 }, { GameAction.Slot4, (int)Key.Digit4 },
         { GameAction.Slot5, (int)Key.Digit5 }, { GameAction.Slot6, (int)Key.Digit6 }, { GameAction.Slot7, (int)Key.Digit7 }, { GameAction.Slot8, (int)Key.Digit8 },
     };

@@ -270,7 +270,7 @@ public partial class UIManager : MonoBehaviour
     }
 
     // 블러용 렌더 텍스처를 내린다
-    void OnDestroy() => ReleaseBlur();
+    void OnDestroy() { ReleaseBlur(); ReleaseInvStage(); } // 소지품 창 캐릭터의 렌더 텍스처도 (UIManager.InvPreview)
 
     // 빌드된 게임에서 창을 내리거나 다른 프로그램으로 가면 자동으로 일시정지한다
     void OnApplicationFocus(bool focus)
@@ -287,7 +287,7 @@ public partial class UIManager : MonoBehaviour
         CloseInventory();
         CloseTruck();
         HideCutscene();
-        if (sceneName == GameManager.MenuScene) ShowMainMenu();
+        if (sceneName == GameManager.MenuScene) { ShowMainMenu(); MaybePlayIntro(); } // 게임을 켠 뒤 처음 한 번 'Bunker Lab' 필기 시작 화면 (UIManager.Intro)
         else { HideMainMenu(); ShowKeyHints(); }
         hotbarSelected = int.MinValue;
         RestartHudIntro();
@@ -583,7 +583,7 @@ public partial class UIManager : MonoBehaviour
         if (hudPillMat != null)
         {
             hudPillMat.SetFloat("_Backdrop", backdrop);
-            hudPillMat.SetFloat("_Blur", GameSettings.UiQ >= 2 ? 1.6f : 0.7f); // UI 품질 중간: 약한 흐림 (낮음은 화면 복사가 없어 바탕색만)
+            hudPillMat.SetFloat("_Blur", 1.6f); // ('UI 품질' 설정은 12-04에 뺐다. 이 유리 재질은 지금 쓰이지 않는다)
         }
     }
 
@@ -1246,6 +1246,7 @@ public partial class UIManager : MonoBehaviour
             var sh = head.gameObject.AddComponent<Shadow>();
             sh.effectColor = new Color(0, 0, 0, 0.8f);
             sh.effectDistance = new Vector2(2, -2);
+            if (EndingTitleStain.ForFailEnding) EndingTitleStain.Apply(head); // 탈출 실패: 제목 뒤 장미색 번짐 (메인 메뉴 제목처럼, 2026-12-04)
             CenterBar(c, 140, 4, MenuRed);
             Spacer(c, 24);
 

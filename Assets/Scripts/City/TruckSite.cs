@@ -30,6 +30,7 @@ public class TruckSite : Interactable
 
     void Start()
     {
+        TruckPlates.Apply(transform); // 덧댄 철판을 차체 곡면에 맞춘 판으로 (2026-12-04)
         Refresh();
         hintPending = GameManager.Instance.State.Truck.IsEmpty;
     }

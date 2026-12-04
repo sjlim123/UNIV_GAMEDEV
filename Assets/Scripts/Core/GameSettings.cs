@@ -5,7 +5,8 @@ using UnityEngine.Rendering.Universal;
 
 // 설정 메뉴 값 (PlayerPrefs에 저장). 저사양 PC용 품질 조절도 여기서 한다.
 // 그래픽 (2026-11-22 세부 옵션): '그래픽 품질'(Quality)은 아래 세부 항목을 한 번에 맞추는 묶음이다. 세부 항목을 하나라도 따로 바꾸면 Quality = 4(사용자 지정).
-//   물질 품질(MaterialQ 0~2) · 텍스처 품질(TextureQ 0~3) · 세부 묘사 품질(DetailQ 0~3) · UI 품질(UiQ 0~2)
+//   물질 품질(MaterialQ 0~2) · 텍스처 품질(TextureQ 0~3) · 세부 묘사 품질(DetailQ 0~3)
+//   ('UI 품질'은 12-04에 뺐다: 그 값이 바꾸던 핫바 유리 재질이 더는 만들어지지 않아 어느 단계든 화면이 같았다)
 //   비네트 · 블룸 · 왜곡(색수차·렌즈 왜곡) · 필름 그레인 · 그림자 · 안티 앨리어싱 · 이방성 필터링 · 선명도 향상 · 선명도 향상(실험: STP)
 public static class GameSettings
 {
@@ -30,7 +31,6 @@ public static class GameSettings
     public static int MaterialQ;      // 0 낮음, 1 중간, 2 높음: 주변 그림자(SSAO, 중간부터)·전구·불 그림자(높음)·부드러운 그림자(낮음은 단단하게)
     public static int TextureQ;       // 0 낮음(1/4), 1 중간(1/2), 2 높음(원본), 3 매우 높음(원본 + 고해상도 묶음)
     public static int DetailQ;        // 0~3: 그림자 거리·그림자 단계(캐스케이드)·해상도·파티클 양·아파트 창틀 카드·거리별 모델 판(LOD 묶음이 생기면)
-    public static int UiQ;            // 0 낮음(유리 흐림 끔, 화면 복사 안 함), 1 중간(약한 흐림), 2 높음
     public static bool Vignette, Bloom, Distortion, FilmGrain, Shadows, Sharpen, SharpenExp;
     public static int AntiAlias;      // AntiAliasNames 번호
     public static int Aniso;          // AnisoNames 번호
@@ -48,6 +48,9 @@ public static class GameSettings
     static Color baseAmbient;
     static float baseExposure;
     static VolumeProfile profile;
+    // 씬 볼륨의 원래 블룸·비네트 (끌 때 세기 0으로 덮어쓰고, 켤 때 되돌린다)
+    static bool baseBloomActive, baseBloomOverride, baseVigActive, baseVigOverride;
+    static float baseBloom, baseVig;
     static readonly Dictionary<Light, LightShadows> lightShadows = new Dictionary<Light, LightShadows>();
     static readonly Dictionary<ParticleSystem, float> particleRates = new Dictionary<ParticleSystem, float>();
     // 에디터 플레이가 끝날 때 되돌릴 원래 값 (URP 설정 파일·품질 설정은 플레이 중 바꾸면 파일에 남으므로)
@@ -72,7 +75,6 @@ public static class GameSettings
         MaterialQ = q == 0 ? 0 : q == 1 ? 1 : 2;
         TextureQ = q == 0 ? 1 : q == 3 ? 3 : 2;
         DetailQ = q;
-        UiQ = q == 0 ? 0 : 2;  // 낮음만 유리 흐림을 끈다 (화면 복사를 아낀다)
         Vignette = true;
         Bloom = q >= 1;
         FilmGrain = q >= 1;
@@ -87,17 +89,17 @@ public static class GameSettings
     // 세부 항목 하나를 바꿨을 때: 묶음 표시를 '사용자 지정'으로 (모든 값이 어느 묶음과 똑같으면 그 묶음 이름으로)
     public static void MarkCustom()
     {
-        int keepM = MaterialQ, keepT = TextureQ, keepD = DetailQ, keepU = UiQ, keepAA = AntiAlias, keepAn = Aniso;
+        int keepM = MaterialQ, keepT = TextureQ, keepD = DetailQ, keepAA = AntiAlias, keepAn = Aniso;
         bool keepV = Vignette, keepB = Bloom, keepDi = Distortion, keepG = FilmGrain, keepS = Shadows, keepSh = Sharpen, keepSx = SharpenExp;
         int match = CustomQuality;
         for (int q = 0; q < 4 && match == CustomQuality; q++)
         {
             ApplyPreset(q);
-            if (MaterialQ == keepM && TextureQ == keepT && DetailQ == keepD && UiQ == keepU && AntiAlias == keepAA && Aniso == keepAn
+            if (MaterialQ == keepM && TextureQ == keepT && DetailQ == keepD && AntiAlias == keepAA && Aniso == keepAn
                 && Vignette == keepV && Bloom == keepB && Distortion == keepDi && FilmGrain == keepG && Shadows == keepS && Sharpen == keepSh && SharpenExp == keepSx)
                 match = q;
         }
-        MaterialQ = keepM; TextureQ = keepT; DetailQ = keepD; UiQ = keepU; AntiAlias = keepAA; Aniso = keepAn;
+        MaterialQ = keepM; TextureQ = keepT; DetailQ = keepD; AntiAlias = keepAA; Aniso = keepAn;
         Vignette = keepV; Bloom = keepB; Distortion = keepDi; FilmGrain = keepG; Shadows = keepS; Sharpen = keepSh; SharpenExp = keepSx;
         Quality = match;
     }
@@ -112,7 +114,6 @@ public static class GameSettings
             MaterialQ = Mathf.Clamp(PlayerPrefs.GetInt("set_materialQ", MaterialQ), 0, 2);
             TextureQ = Mathf.Clamp(PlayerPrefs.GetInt("set_textureQ", TextureQ), 0, 3);
             DetailQ = Mathf.Clamp(PlayerPrefs.GetInt("set_detailQ", DetailQ), 0, 3);
-            UiQ = Mathf.Clamp(PlayerPrefs.GetInt("set_uiQ", UiQ), 0, 2);
             Vignette = PlayerPrefs.GetInt("set_vignette", Vignette ? 1 : 0) == 1;
             Bloom = PlayerPrefs.GetInt("set_bloom", Bloom ? 1 : 0) == 1;
             Distortion = PlayerPrefs.GetInt("set_distortion", Distortion ? 1 : 0) == 1;
@@ -167,7 +168,6 @@ public static class GameSettings
         PlayerPrefs.SetInt("set_materialQ", MaterialQ);
         PlayerPrefs.SetInt("set_textureQ", TextureQ);
         PlayerPrefs.SetInt("set_detailQ", DetailQ);
-        PlayerPrefs.SetInt("set_uiQ", UiQ);
         PlayerPrefs.SetInt("set_vignette", Vignette ? 1 : 0);
         PlayerPrefs.SetInt("set_bloom", Bloom ? 1 : 0);
         PlayerPrefs.SetInt("set_distortion", Distortion ? 1 : 0);
@@ -257,8 +257,6 @@ public static class GameSettings
             // 그림자 단계(캐스케이드)·해상도: 낮음 1단계 1024, 중간 2단계 2048, 높음 4단계 2048(원래 값), 매우 높음 4단계 4096
             urp.shadowCascadeCount = DetailQ == 0 ? 1 : DetailQ == 1 ? 2 : 4;
             urp.mainLightShadowmapResolution = DetailQ == 0 ? 1024 : DetailQ == 3 ? 4096 : 2048;
-            // UI 품질 낮음: 핫바 유리가 뒤 화면을 비추지 않아 화면 복사(불투명 텍스처)를 만들지 않는다
-            urp.supportsCameraOpaqueTexture = UiQ >= 1;
             // 선명도 향상(실험) = STP 업스케일러 (MSAA와 같이 쓸 수 없어 MSAA를 끈다)
             urp.upscalingFilter = SharpenExp ? UpscalingFilterSelection.STP : originalUpscale;
             urp.msaaSampleCount = SharpenExp ? 1 : AntiAlias == 3 ? 2 : AntiAlias == 4 ? 4 : AntiAlias == 5 ? 8 : 1;
@@ -343,6 +341,8 @@ public static class GameSettings
         var volume = Object.FindAnyObjectByType<Volume>();
         profile = volume != null ? volume.profile : null; // 실행 중 복사본이라 원본 파일은 바뀌지 않는다
         baseExposure = profile != null && profile.TryGet<ColorAdjustments>(out var ca) ? ca.postExposure.value : 0f;
+        if (profile != null && profile.TryGet<Bloom>(out var b0)) { baseBloomActive = b0.active; baseBloomOverride = b0.intensity.overrideState; baseBloom = b0.intensity.value; }
+        if (profile != null && profile.TryGet<Vignette>(out var v0)) { baseVigActive = v0.active; baseVigOverride = v0.intensity.overrideState; baseVig = v0.intensity.value; }
 
         lightShadows.Clear();
         foreach (var l in Object.FindObjectsByType<Light>(FindObjectsInactive.Include, FindObjectsSortMode.None))
@@ -363,11 +363,23 @@ public static class GameSettings
         if (profile != null)
         {
             if (profile.TryGet<ColorAdjustments>(out var ca)) ca.postExposure.value = baseExposure + Mathf.Log(Brightness, 2f);
-            if (profile.TryGet<Bloom>(out var bloom)) bloom.active = Bloom;
+            // 블룸·비네트: 씬 볼륨의 효과를 끄기만(active=false) 하면 URP 기본 프로필(SampleSceneProfile)의 약한 블룸 0.25·비네트 0.2가 그대로 남았다 (12-04 점검).
+            // 끌 때는 효과를 켠 채 세기를 0으로 덮어써 기본 프로필까지 가린다 (세기 0이면 URP가 그 패스를 건너뛴다)
+            if (profile.TryGet<Bloom>(out var bloom))
+            {
+                bloom.active = Bloom ? baseBloomActive : true;
+                bloom.intensity.overrideState = Bloom ? baseBloomOverride : true;
+                bloom.intensity.value = Bloom ? baseBloom : 0f;
+            }
             if (profile.TryGet<FilmGrain>(out var grain)) grain.active = FilmGrain;
             if (profile.TryGet<ChromaticAberration>(out var chroma)) chroma.active = Distortion;
             if (profile.TryGet<LensDistortion>(out var lens)) lens.active = Distortion;
-            if (profile.TryGet<Vignette>(out var vig)) vig.active = Vignette;
+            if (profile.TryGet<Vignette>(out var vig))
+            {
+                vig.active = Vignette ? baseVigActive : true;
+                vig.intensity.overrideState = Vignette ? baseVigOverride : true;
+                vig.intensity.value = Vignette ? baseVig : 0f;
+            }
         }
 
         // 그림자 끔: 전부 없음 / 켬: 물질 품질 낮음·중간은 점광원(전구·불) 그림자를 끄고(예전 '중간'과 같다), 낮음은 부드러운 그림자를 단단한 그림자로

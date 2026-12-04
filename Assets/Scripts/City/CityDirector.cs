@@ -91,6 +91,14 @@ public class CityDirector : MonoBehaviour
     {
         balance = GameBalance.Data;
         dest = Destinations.Current ?? Destinations.Default;
+        // 엔딩 무대 (탈출 실패 연출이 도시를 다시 연다, EndingDirector): 도시 모양만 쓴다.
+        // 좀비·들개·약탈자·전리품·날씨·바람 소리·도착 안내를 만들지 않고, 잡상인 노점도 감춘다 (Update는 게임이 끝나 있어 아무것도 안 한다)
+        if (EndingRun.Active)
+        {
+            timeLimit = TimeLeft = 1f;
+            foreach (var t in FindObjectsByType<Trader>(FindObjectsInactive.Exclude, FindObjectsSortMode.None)) t.gameObject.SetActive(false);
+            return;
+        }
         if (weatherMode == WeatherMode.Random) Weather.Begin(); // 이번 탐험의 날씨 (붉은 밤보다 먼저 적용된다)
         else if (weatherMode != WeatherMode.None)
         {

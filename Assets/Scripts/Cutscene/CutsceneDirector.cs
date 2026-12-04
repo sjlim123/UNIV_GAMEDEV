@@ -569,9 +569,9 @@ public partial class CutsceneDirector : MonoBehaviour
             grade.contrast.value = conCur;
             grade.saturation.value = satCur;
         }
-        if (vignette != null) vignette.intensity.value = vigCur;
+        if (vignette != null) vignette.intensity.value = GameSettings.Vignette ? vigCur : 0f; // 설정에서 끄면 연출도 끈다 (12-04)
         if (grain != null) grain.intensity.value = grainCur;
-        if (bloom != null) bloom.intensity.value = bloomCur;
+        if (bloom != null) bloom.intensity.value = GameSettings.Bloom ? bloomCur : 0f;
         if (chroma != null) chroma.intensity.value = chromaCur + shake * 0.5f;
         if (dof != null)
         {
