@@ -52,6 +52,11 @@ public class PlayerController : MonoBehaviour
     // 1인칭 몸(PlayerShadowBody)이 읽는 값 (12-03): 몸은 카메라를 읽지 않고 이 값들로 자세를 잡아, 눈(EyeLocal)이 몸 머리의 눈 자리에 오게 한다
     public float Pitch => pitch;                          // 위아래 시선 (아래가 +)
     public float LandDip => landDip;                      // 착지 출렁임
+    // 모션 다듬기 6 (2026-12-04, 사용자 "모든 모델링 모션이 부자연스럽기 때문에 다듬어야 합니다"): 몸·다리. 끄면 예전 (전후 비교용).
+    // 착지: 눈이 0.4~1.4 cm만 가라앉아 보이지 않았다 → 3배 (1인칭 몸은 눈을 따라 내려가 무릎이 굽는다). 앉기·일어서기: 처음부터 가장 빠르다가 느려지던 곡선 → 천천히 시작해 부드럽게 멈춘다.
+    // 맞았을 때 고개가 한 프레임에 꺾이던 것은 CameraMotion이, 제자리에서 돌 때 발이 바닥 위에서 돌던 것은 PlayerShadowBody가 고친다
+    public static bool BodySolve = true;
+    float heightVel;
     public float EyeBaseHeight => cc != null ? cc.height - 0.15f : standHeight - 0.15f; // 흔들림 없는 눈높이 (플레이어 발밑 기준)
     public float StepProgress => stepPhase; // 다음 발소리까지 (0 ~ 1)
     public float StepPhase => stepCount + stepPhase;      // 발소리 박자: 정수가 되는 순간 발소리가 난다 (짝수 오른발, 홀수 왼발)
@@ -286,7 +291,8 @@ public class PlayerController : MonoBehaviour
         wasGrounded = grounded;
 
         float targetHeight = IsCrouching ? crouchHeight : standHeight;
-        cc.height = Mathf.Lerp(cc.height, targetHeight, dt * 10);
+        if (BodySolve) cc.height = Mathf.SmoothDamp(cc.height, targetHeight, ref heightVel, 0.09f, Mathf.Infinity, dt); // 약 0.3초, 천천히 시작해 부드럽게 멈춘다
+        else cc.height = Mathf.Lerp(cc.height, targetHeight, dt * 10);
         cc.center = new Vector3(0, cc.height / 2, 0);
 
         // 머리 흔들림과 발소리
@@ -333,7 +339,7 @@ public class PlayerController : MonoBehaviour
         // 걸음 흔들림: 발을 디디는 순간(발소리)에 눈이 가장 낮고 걸음 사이에 가장 높다. 좌우는 두 걸음에 한 번 (디딘 발 쪽으로 실린다)
         float bobY = -Mathf.Cos(stepPhase * Mathf.PI * 2f) * bobAmp * bobWeight;
         float bobX = Mathf.Sin(StepPhase * Mathf.PI) * bobAmp * 0.6f * bobWeight;
-        EyeLocal = new Vector3(bobX, cc.height - 0.15f + bobY + landDip * 0.12f + breath, 0)
+        EyeLocal = new Vector3(bobX, cc.height - 0.15f + bobY + landDip * (BodySolve ? 0.36f : 0.12f) + breath, 0)
                    + BodyFrame.PivotTravel(pitch);
         cameraRoot.localPosition = EyeLocal + shakeOffset;
         cameraRoot.localRotation = Quaternion.Euler(pitch + shakeOffset.y * 20 - landDip * 4f, 0, shakeOffset.x * 15 + strafeTilt);

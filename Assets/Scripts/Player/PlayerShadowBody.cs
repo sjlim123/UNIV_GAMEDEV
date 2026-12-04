@@ -103,6 +103,16 @@ public class PlayerShadowBody : MonoBehaviour
 
     float phase, legYaw, moveAmount, air, crouch, hipBob;
     bool backward;
+    // 제자리에서 돌기 (모션 다듬기 6): 전에는 발까지 몸과 함께 돌아 발이 바닥 위에서 턴테이블처럼 돌았다.
+    // 이제 서 있는 동안 발은 바닥의 그 자리·방향에 남고(다리·엉덩이가 비틀린다), 몸이 TurnStart도 넘게 돌면 돈 쪽 발부터 한 발씩 TurnStep초에 들어 옮겨 딛는다.
+    // 발을 내려놓는 순간 작은 발소리 (같은 프레임)
+    const float TurnStart = 35f, TurnStep = 0.2f, TurnMax = 75f;
+    readonly float[] footYaw = { float.NaN, float.NaN }; // 발이 놓인 방향 (월드, 도)
+    readonly float[] footFrom = new float[2];
+    readonly float[] footT = { -1f, -1f };                // 옮겨 딛는 중이면 0~1
+    readonly float[] footLift = new float[2];
+    bool wasStanding;
+    Vector3 feetLastPos;
     readonly float[] armSwing = new float[2];
     readonly float[] grip = new float[2];
     // 그림자 팔이 무엇을 들고 있을 때 손목의 평소 자리 (어깨 기준: 옆, 아래, 앞). 1인칭 손의 평소 자리(armRest, 카메라 기준)와의 차이만 몸짓으로 더한다
@@ -305,6 +315,83 @@ public class PlayerShadowBody : MonoBehaviour
         }
     }
 
+    // ---------------- 제자리에서 돌기 ----------------
+
+    // 이 발이 몸보다 덜 돈 각도 (도, 몸 기준. 0 = 몸과 같은 쪽)
+    float FootOff(int i) => float.IsNaN(footYaw[i]) ? 0f : Mathf.Clamp(Mathf.DeltaAngle(footYaw[i], transform.eulerAngles.y), -TurnMax, TurnMax);
+
+    void TurnFeet(bool standing, float dt)
+    {
+        float body = transform.eulerAngles.y;
+        // 순간이동(보스 방 드나들기 등): 발을 새 방향에 바로 놓는다 (소리 없이)
+        bool jumped = (transform.position - feetLastPos).sqrMagnitude > 1f;
+        feetLastPos = transform.position;
+        if (jumped) for (int i = 0; i < 2; i++) { footYaw[i] = body; footT[i] = -1f; footLift[i] = 0f; }
+        // 옆·뒤로 걷다 멈추면 다리가 보던 방향(legYaw)을 놓인 발 방향으로 넘겨 그 자리에 둔다 (전에는 멈추며 발이 바닥 위에서 돌아왔다). 많이 틀어졌으면 아래에서 한 발씩 옮겨 딛는다
+        if (standing && !wasStanding && !jumped)
+        {
+            float t = Mathf.Clamp(legYaw, -TurnMax, TurnMax);
+            for (int i = 0; i < 2; i++) { footYaw[i] = body + t; footT[i] = -1f; }
+            legYaw -= t;
+        }
+        wasStanding = standing;
+        if (!standing)
+        {
+            // 걷거나 뛰거나 연출 중: 발은 0.17초 안에 몸 방향으로 (한 프레임에 홱 돌지 않게. 하던 옮겨 딛기는 그만두고 든 발은 내린다)
+            for (int i = 0; i < 2; i++)
+            {
+                if (float.IsNaN(footYaw[i])) footYaw[i] = body;
+                footYaw[i] = Mathf.MoveTowardsAngle(footYaw[i], body, 450f * dt);
+                footT[i] = -1f;
+                footLift[i] = Mathf.MoveTowards(footLift[i], 0f, dt * 8f);
+            }
+            return;
+        }
+        for (int i = 0; i < 2; i++)
+        {
+            if (float.IsNaN(footYaw[i])) footYaw[i] = body;
+            // 너무 많이 돌면(마우스를 홱) 발이 끌려온다: 다리가 TurnMax보다 더 비틀리지 않게
+            float off = Mathf.DeltaAngle(footYaw[i], body);
+            if (Mathf.Abs(off) > TurnMax) footYaw[i] = body - Mathf.Sign(off) * TurnMax;
+        }
+        bool busy = footT[0] >= 0f || footT[1] >= 0f;
+        float mean = 0.5f * (Mathf.DeltaAngle(footYaw[0], body) + Mathf.DeltaAngle(footYaw[1], body));
+        if (!busy && Mathf.Abs(mean) > TurnStart)
+        {
+            // 돈 쪽 발부터 (오른쪽으로 돌면 오른발 = 다리 1)
+            int first = mean > 0f ? 1 : 0;
+            footT[first] = 0f; footFrom[first] = footYaw[first];
+            footT[1 - first] = -0.5f; footFrom[1 - first] = footYaw[1 - first]; // 반 걸음 늦게
+        }
+        for (int i = 0; i < 2; i++)
+        {
+            footLift[i] = 0f;
+            if (footT[i] < -0.75f) continue;
+            if (footT[i] < 0f) { footT[i] += dt / TurnStep; if (footT[i] < 0f) continue; footT[i] = 0f; footFrom[i] = footYaw[i]; }
+            footT[i] += dt / TurnStep;
+            // 옮겨 딛는 동안 몸이 더 돌아도 시작 방향은 TurnMax 안에 둔다 (홱 돌리면 180도를 넘어 다리가 반대로 뒤집혔다)
+            float from = Mathf.DeltaAngle(footFrom[i], body);
+            if (Mathf.Abs(from) > TurnMax) footFrom[i] = body - Mathf.Sign(from) * TurnMax;
+            float k = Mathf.Clamp01(footT[i]);
+            footYaw[i] = footFrom[i] + Mathf.DeltaAngle(footFrom[i], body) * Mathf.SmoothStep(0f, 1f, k);
+            footLift[i] = Mathf.Sin(Mathf.PI * k);
+            if (footT[i] >= 1f)
+            {
+                footT[i] = -1f;
+                footLift[i] = 0f;
+                // 발을 내려놓는 순간 작은 발소리 (걸을 때 발소리의 3분의 1 크기. 앉아 있으면 앉아 걷는 발소리의 3분의 1)
+                var clip = Footsteps.Clip(Footsteps.SurfaceUnder(transform.position, transform));
+                if (clip != null) ProceduralAudio.Play2D(clip, (pc.IsCrouching ? 0.18f : 0.5f) * 0.9f / 3f, Random.Range(0.95f, 1.08f));
+#if UNITY_EDITOR
+                TestTurnStep?.Invoke(i);
+#endif
+            }
+        }
+    }
+#if UNITY_EDITOR
+    public static System.Action<int> TestTurnStep; // 편집기 시험용: 제자리 돌기에서 발을 내려놓을 때 (싱크 측정)
+#endif
+
     // ---------------- 자세 ----------------
 
     void LateUpdate()
@@ -373,9 +460,11 @@ public class PlayerShadowBody : MonoBehaviour
             float a = Mathf.Atan2(v.x, v.z) * Mathf.Rad2Deg;
             backward = Mathf.Abs(a) > 100f;
             float want = backward ? a - Mathf.Sign(a) * 180f : a;
-            legYaw = Mathf.MoveTowardsAngle(legYaw, Mathf.Clamp(want, -70f, 70f), dt * 360f);
+            legYaw = Mathf.MoveTowardsAngle(legYaw, Mathf.Clamp(want, PlayerController.BodySolve ? -85f : -70f, PlayerController.BodySolve ? 85f : 70f), dt * 360f); // 옆걸음: 발이 가는 쪽을 거의 그대로 본다 (전에는 70도에서 막혀 발이 20도 비스듬히 미끄러졌다)
         }
         else legYaw = Mathf.MoveTowardsAngle(legYaw, 0, dt * 240f);
+        TurnFeet(modeA && grounded && speed <= 0.3f && air < 0.01f && PlayerController.BodySolve, dt);
+        float footOffMean = 0.5f * (FootOff(0) + FootOff(1));
 
         // 걸음 주기: 두 걸음(왼발+오른발)에 가는 거리
         // 평소에는 두 걸음이 발소리 한 번 간격(Stride)이고, 오른발이 발소리에 맞춰 디딘다 (발소리는 한 발에만 난다)
@@ -437,7 +526,7 @@ public class PlayerShadowBody : MonoBehaviour
         float lean = Mathf.Sqrt(Mathf.Max(0, torsoLen * torsoLen - dy * dy));
         Vector3 pelvis = new Vector3(0, hipY, neck.z - lean + 0.05f * runK - 0.09f * bigRun - BodyFrame.BackPush(pitch)); // 연출이 크게 뛰면 엉덩이가 뒤에 남아 몸이 앞으로 기운다
         var up = (neck - pelvis).normalized;
-        var yaw = Quaternion.Euler(0, legYaw, 0);
+        // 다리마다 놓인 방향이 다르다 (제자리 돌기): 아래 다리 반복에서 정한다
         float dir = backward ? -1f : 1f;
 
         Quaternion torsoRot;
@@ -445,7 +534,7 @@ public class PlayerShadowBody : MonoBehaviour
         {
             torsoRot = Quaternion.FromToRotation(torsoBindDir, up);
             hips.T.position = root.TransformPoint(pelvis);
-            TurnBone(hips, torsoRot * Quaternion.Euler(0, legYaw * 0.35f, 0));
+            TurnBone(hips, torsoRot * Quaternion.Euler(0, (legYaw - footOffMean) * 0.35f, 0)); // 발이 남아 있으면 엉덩이도 그쪽으로 조금 남는다
             if (chest != null) TurnBone(chest, torsoRot);
             if (neckB != null) TurnBone(neckB, Quaternion.Slerp(torsoRot, headRot, 0.5f));
             if (headB != null) TurnBone(headB, headRot);
@@ -471,7 +560,8 @@ public class PlayerShadowBody : MonoBehaviour
         {
             float side = i == 0 ? -1f : 1f;
             float ph = phase + (i == 0 ? 0 : Mathf.PI);
-            Vector3 hip = skinned ? Local(upLeg[i].T) : pelvis + yaw * new Vector3(side * 0.1f, -0.04f, 0);
+            var yaw = Quaternion.Euler(0, legYaw - FootOff(i), 0); // 이 발이 놓인 방향 (제자리에서 돌면 몸보다 늦게 따라온다)
+            Vector3 hip = skinned ? Local(upLeg[i].T) : pelvis + Quaternion.Euler(0, (legYaw - footOffMean) * 0.35f, 0) * new Vector3(side * 0.1f, -0.04f, 0);
             // 서면 발은 목·엉덩이 바로 아래 (눈은 목보다 앞이다), 앉으면 조금 앞으로
             Vector3 footRest = new Vector3(side * 0.11f, ankleH, Mathf.Lerp(Mathf.Min(0.02f, neck.z + 0.03f), -0.05f, crouch));
             // 디딘 순간(ph = π/2, 발소리)부터 stanceFrac 동안 발은 몸이 가는 빠르기 그대로 뒤로 간다: 땅 위에서 미끄러지지 않는다. 그 뒤 들어서 앞으로 내딛는다
@@ -481,13 +571,13 @@ public class PlayerShadowBody : MonoBehaviour
             Vector3 swing = new Vector3(0, footUp * lift, dir * footZ);
             // 공중: 무릎을 굽혀 발을 끌어올린다 (한 발은 조금 앞)
             Vector3 tuck = new Vector3(side * 0.12f, 0.32f + hipY - standHip, i == 0 ? 0.12f : -0.1f);
-            Vector3 ankle = Vector3.Lerp(yaw * (footRest + swing), tuck, air);
+            Vector3 ankle = Vector3.Lerp(yaw * (footRest + swing) + new Vector3(0f, footLift[i] * 0.07f, 0f), tuck, air);
             // 벽·가구 앞에서는 발(발끝까지)이 그 안으로 들어가지 않게 당긴다 (보이는 몸이 켜져 있을 때만)
             if (visOn && air < 0.5f) ankle = KeepFootOut(ankle);
             Vector3 fwd = yaw * Vector3.forward;
             Vector3 knee = Knee(hip, ankle, thighLen, shinLen, fwd);
             // 발끝: 발을 들 때 살짝 들린다
-            float toeUp = footUp * 18f * moveAmount + air * 30f;
+            float toeUp = footUp * 18f * moveAmount + air * 30f + footLift[i] * 12f;
             if (skinned)
             {
                 // 비틀림 기준은 무릎 경첩 축(엉덩이 오른쪽)에서 얻는다: 허벅지가 수평을 넘어도 뼈가 반 바퀴 돌지 않는다

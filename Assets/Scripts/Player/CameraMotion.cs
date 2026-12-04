@@ -11,6 +11,7 @@ public class CameraMotion : MonoBehaviour
     Camera cam;
 
     float kickPitch, kickYaw, kickRoll, fovPunch;
+    float kickInPitch, kickInYaw, kickInRoll; // 맞은 충격 (모션 다듬기 6: 고개는 이것을 0.04초쯤에 걸쳐 따라간다. 전에는 한 프레임에 꺾였다)
 
     // 연출 중이거나 연출이 끝난 직후의 짧은 유예 동안은 피해를 받지 않는다 (GameManager.Damage가 본다)
     static float guardUntil;
@@ -66,6 +67,14 @@ public class CameraMotion : MonoBehaviour
         if (m == null) return;
         var local = m.transform.InverseTransformPoint(source);
         float side = Mathf.Clamp(local.x / Mathf.Max(0.5f, new Vector2(local.x, local.z).magnitude), -1f, 1f);
+        if (PlayerController.BodySolve)
+        {
+            // 충격은 그대로 넣고 고개는 그것을 짧게 따라간다: 따라가는 동안 충격도 줄어들어 꼭대기가 충격의 0.58배이므로, 꼭대기가 예전과 같게 1.7배로 넣는다
+            m.kickInPitch -= 3.5f * 1.7f * strength;
+            m.kickInYaw -= side * 5f * 1.7f * strength;
+            m.kickInRoll += side * 4f * 1.7f * strength;
+            return;
+        }
         m.kickPitch -= 3.5f * strength;              // 고개가 뒤로 젖혀진다
         m.kickYaw -= side * 5f * strength;           // 맞은 쪽의 반대로 돈다
         m.kickRoll += side * 4f * strength;
@@ -131,6 +140,18 @@ public class CameraMotion : MonoBehaviour
         kickPitch = Mathf.Lerp(kickPitch, 0, k);
         kickYaw = Mathf.Lerp(kickYaw, 0, k);
         kickRoll = Mathf.Lerp(kickRoll, 0, k);
+        // 맞은 충격: 고개가 0.04초쯤에 걸쳐 따라가고(빠른 시작, 끊김 없음) 충격은 예전 빠르기로 사라진다.
+        // 프레임이 길어도(30 fps 아래) 한 프레임에 꺾이지 않게 1/240초 조각으로 나눠 셈한다
+        if (Mathf.Abs(kickInPitch) + Mathf.Abs(kickInYaw) + Mathf.Abs(kickInRoll) > 1e-3f)
+        {
+            int n = Mathf.Clamp(Mathf.CeilToInt(dt * 240f), 1, 60);
+            float h = dt / n, kh = 1f - Mathf.Exp(-11f * h), fh = 1f - Mathf.Exp(-55f * h);
+            for (int s = 0; s < n; s++)
+            {
+                kickPitch += (kickInPitch - kickPitch) * fh; kickYaw += (kickInYaw - kickYaw) * fh; kickRoll += (kickInRoll - kickRoll) * fh;
+                kickInPitch = Mathf.Lerp(kickInPitch, 0, kh); kickInYaw = Mathf.Lerp(kickInYaw, 0, kh); kickInRoll = Mathf.Lerp(kickInRoll, 0, kh);
+            }
+        }
         fovPunch = Mathf.Lerp(fovPunch, 0, 1f - Mathf.Exp(-7f * dt));
 
         transform.localRotation *= Quaternion.Euler(kickPitch, kickYaw, kickRoll);
