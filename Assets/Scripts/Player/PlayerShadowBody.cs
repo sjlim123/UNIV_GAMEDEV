@@ -79,6 +79,14 @@ public class PlayerShadowBody : MonoBehaviour
     bool visOn;
     // 연출(출발·연료 붓기)에서 카메라가 걸어갈 때: 몸은 카메라 밑을 따라가며 그만큼 걷는다
     public static bool HideInCinematic;        // 연출이 몸을 감추고 싶을 때 (연료 붓기에서 몸통이 통을 가리면)
+    // 연출이 주는 걸음 박자 (2026-12-04, 맵 모델링 세션의 출발·귀환 연출 요청): PlayerController.StepPhase와 같은 규칙 — 정수가 되는 순간 한 발을 디딘다 (짝수 오른발, 홀수 왼발).
+    // 값이 있으면 연출 모드 다리가 이 박자로 디디고, 두 걸음 길이는 카메라가 그동안 간 거리로 셈한다 (디딘 발이 미끄러지지 않게). 연출이 카메라 출렁임·발소리와 같은 시계로 돌리고, 끝나면 null로 되돌린다.
+    // null이면 예전처럼 카메라가 움직인 만큼 따로 걷는다
+    public static float? CineStepPhase;
+    // 연출이 주는 달리기 크기 (0~1, 기본 0. 사용자 "뛰어 들어갈 때 팔 다리 관절 이용 및 동작 크게"). 연출 모드에서만 쓴다:
+    // 0 = 예전(달리기 키를 따른다), 1 = 달리기보다 크게 — 무릎을 높이 들고(발 들기 0.13 → 0.30 m), 팔을 크게 젓고(22 → 54도) 팔꿈치를 굽히며, 몸을 앞으로 기울인다
+    public static float CineRunAmount;
+    float cineStepLast = float.NaN, cineStepRate; // 지난 프레임 박자, 초당 걸음 수 (부드럽게)
     Vector3 cineLast, cineVel;
     bool cineHas;
     // 품질이 높으면(세부 묘사 높음 이상) 보이는 몸에 텍스처 1024 재질 (q2 재질, 같은 UV). 프리팹의 Vis_MatHi가 들고 있다
@@ -375,12 +383,24 @@ public class PlayerShadowBody : MonoBehaviour
         //  (전에는 발소리 하나에 두 걸음을 걸어 왼발은 소리 없이 디뎠고, 박자도 조금씩 당겨 맞추느라 어긋나 있는 때가 있었다)
         float cycle = modeA ? pc.Stride * 2f : pc.IsRunning ? 2.4f : Mathf.Lerp(1.5f, 1.0f, crouch);
         if (modeA) phase = Mathf.PI * pc.StepPhase + Mathf.PI * 1.5f; // 오른발(다리 1)은 phase 3π/2에, 왼발은 π/2에 디딘다
+        else if (CineStepPhase.HasValue)
+        {
+            // 연출이 준 박자 그대로 디딘다. 두 걸음 길이(cycle)는 카메라 빠르기 ÷ 걸음 빠르기로 (안 움직이거나 박자가 멈추면 걷기 값)
+            float p = CineStepPhase.Value;
+            if (!float.IsNaN(cineStepLast) && dt > 0f) cineStepRate = Mathf.Lerp(cineStepRate, Mathf.Max(0f, (p - cineStepLast) / dt), 1f - Mathf.Exp(-dt * 10f));
+            cineStepLast = p;
+            if (cineStepRate > 0.2f && speed > 0.1f) cycle = Mathf.Clamp(2f * speed / cineStepRate, 0.6f, 3.2f);
+            phase = Mathf.PI * p + Mathf.PI * 1.5f;
+        }
         else if (grounded) phase += speed * dt / cycle * Mathf.PI * 2;
+        if (!CineStepPhase.HasValue || modeA) { cineStepLast = float.NaN; cineStepRate = 0f; }
         // 발이 몸 앞뒤로 나가는 거리는 다리가 닿는 만큼만 (0.42 m). 발소리 간격(1.45 / 1.9 m)은 그보다 길어서, 디딘 발은 땅에 붙은 채 몸이 지나가고(stanceFrac) 남은 동안 길게 내딛는다
         float reach = Mathf.Min(cycle * 0.25f, 0.42f);
         float stride = reach * moveAmount;
         float stanceFrac = Mathf.Clamp(2f * reach / cycle, 0.05f, 0.5f); // 한 다리 주기에서 발이 땅에 있는 몫: 걷기 0.29, 달리기 0.22, 앉아 걷기 0.47
-        float lift = (pc.IsRunning ? 0.24f : 0.13f) * moveAmount;
+        float runK = pc.IsRunning ? 1f : 0f, bigRun = 0f; // 달리는 정도와 연출이 더 키운 몫 (CineRunAmount)
+        if (!modeA) { bigRun = Mathf.Clamp01(CineRunAmount); runK = Mathf.Max(runK, bigRun); }
+        float lift = (0.13f + 0.11f * runK + 0.06f * bigRun) * moveAmount;
 
         // 몸은 카메라(눈) 아래 바닥에 선다: 머리 흔들림·출발 연출로 카메라가 옆으로 가면 몸도 같이 간다.
         // 플레이어 발밑은 바닥에서 캐릭터 컨트롤러 피부 두께만큼 떠 있으니 몸은 그만큼 내린다
@@ -415,7 +435,7 @@ public class PlayerShadowBody : MonoBehaviour
         hipY = Mathf.Min(hipY, neck.y - 0.3f);
         float dy = neck.y - hipY;
         float lean = Mathf.Sqrt(Mathf.Max(0, torsoLen * torsoLen - dy * dy));
-        Vector3 pelvis = new Vector3(0, hipY, neck.z - lean - (pc.IsRunning ? -0.05f : 0f) - BodyFrame.BackPush(pitch));
+        Vector3 pelvis = new Vector3(0, hipY, neck.z - lean + 0.05f * runK - 0.09f * bigRun - BodyFrame.BackPush(pitch)); // 연출이 크게 뛰면 엉덩이가 뒤에 남아 몸이 앞으로 기운다
         var up = (neck - pelvis).normalized;
         var yaw = Quaternion.Euler(0, legYaw, 0);
         float dir = backward ? -1f : 1f;
@@ -517,8 +537,8 @@ public class PlayerShadowBody : MonoBehaviour
                 armRestSet[i] = false;
                 // 걸으면 같은 쪽 다리와 반대로 흔든다. 달리면 팔꿈치를 굽혀 크게 흔든다
                 float ph = phase + (rightArm ? Mathf.PI : 0);
-                float run = pc.IsRunning ? 1f : 0f;
-                armSwing[i] = Mathf.Lerp(armSwing[i], -Mathf.Sin(ph) * dir * (22f + 18f * run) * moveAmount, dt * 12);
+                float run = runK;
+                armSwing[i] = Mathf.Lerp(armSwing[i], -Mathf.Sin(ph) * dir * (22f + 18f * run + 14f * bigRun) * moveAmount, dt * 12);
                 var armRot = torsoRot * Quaternion.Euler(armSwing[i], 0, side * 8f);
                 elbow = shoulder + armRot * new Vector3(0, -upperArmLen, 0);
                 float bend = 18f + 62f * run + 30f * crouch;
