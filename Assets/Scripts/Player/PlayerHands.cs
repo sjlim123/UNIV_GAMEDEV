@@ -211,8 +211,8 @@ public partial class PlayerHands : MonoBehaviour
     // (박자 0에 소리가 있는 아이템(물·통조림·붕대·구급상자)은 몸짓을 시작한 그 프레임에 이미 났으므로 다시 나지 않는다). 손이 감춰졌으면 내지 않는다
     void CutUse()
     {
-        if (move == Move.Use && moveT < 1f && useCues != null && useCues.Length > 0 && !handsAway && moveT <= useCues[0].At)
-            EffectAudio.PlayUseCue(useCues[0]);
+        if (move == Move.Use && moveT < 1f && useCues != null && useCues.Length > 0 && !handsAway && UseFirstPending())
+            PlayFirstUse(); // (PlayerHands.Use.cs)
         useCues = null;
     }
 
@@ -310,8 +310,7 @@ public partial class PlayerHands : MonoBehaviour
             // 쓰는 몸짓: 박자를 지날 때마다 그 소리 (뚜껑 따기·꿀꺽·씹기·붕대 감기·구급상자 달그락, EffectAudio.Use)
             // (죽거나 침대에 누워 손이 감춰지면 남은 소리는 내지 않는다)
             if (move == Move.Use && useCues != null && !handsAway)
-                foreach (var cue in useCues)
-                    if (before <= cue.At && moveT > cue.At) EffectAudio.PlayUseCue(cue);
+                UseSounds(before, moveT); // 녹음의 가장 큰 순간이 몸짓 박자에 오게 (PlayerHands.Use.cs)
         }
         // 다 쓰면 원래 들던 것으로 돌아간다. 쓰는 몸짓을 공격·버리기·쏘기가 끊었으면 그 몸짓이 끝날 때 돌아간다
         // (전에는 끝나는 몸짓이 '쓰기'일 때만 풀어서, 끊긴 뒤에는 쓴 아이템을 계속 들고 핫바를 바꿔도 손이 바뀌지 않았다).
@@ -321,7 +320,7 @@ public partial class PlayerHands : MonoBehaviour
         PoseRight(dt);
         UpdateTrail();
         // 붕대를 감는 동안은 왼팔을 화면 가운데로 들어 올린다 (오른손이 그 둘레를 둘둘 감는다)
-        bool wrapping = move == Move.Use && useKind == UseGesture.Bandage && moveT > 0.08f && moveT < 0.9f;
+        bool wrapping = move == Move.Use && useKind == UseGesture.Bandage && moveT > (UseSolve ? BandageBeats[0] : 0.08f) && moveT < 0.9f; // 새 몸짓은 찢은 뒤에 팔을 든다
         bandage = Mathf.MoveTowards(bandage, wrapping ? 1f : 0f, dt * 5f);
         PoseLeft(dt, hasLight, lightOn, bandage);
     }
@@ -420,6 +419,7 @@ public partial class PlayerHands : MonoBehaviour
             useKind = queuedKind;
             useCues = EffectAudio.UseCues(useItem, useKind);
             StartMove(Move.Use, UseSeconds(useKind));
+            PrepareUseCues(); // 소리마다 낼 때를 미리 셈한다 (PlayerHands.Use.cs)
         }
         else if (flickPending && moveT >= 1f)
         {
@@ -858,6 +858,7 @@ public partial class PlayerHands : MonoBehaviour
     // 쓰는 몸짓: 입·팔목 쪽으로 가져가서(r) 아이템마다 다른 동작을 하고 돌아온다
     void UseMove(float t, ref Vector3 d, ref Vector3 e)
     {
+        if (UseKeyed(t, ref d, ref e)) return; // 박자에 맞춘 새 몸짓 (PlayerHands.Use.cs). 구운 고기는 아래 예전 몸짓
         float r = t < 0.25f ? Ease(t / 0.25f) : t > 0.8f ? 1 - Ease((t - 0.8f) / 0.2f) : 1f;
         float hold = Mathf.Clamp01((t - 0.25f) / 0.55f);
         float during = hold > 0 && hold < 1 ? 1f : 0f;
@@ -971,12 +972,12 @@ public partial class PlayerHands : MonoBehaviour
         float swap = Ease(leftSwap);
         // 연출로 왼손을 붙이면 손전등은 잠시 감춘다. 두 손 내리찍기 동안은 주머니에 꽂아 감추고 불빛은 가슴에서 비춘다
         float smashGrip = SmashGrip();
-        bool pocketed = leftHolds && SmashDip() > 0.7f; // 손이 화면 아래로 내려가 있는 동안
+        bool pocketed = leftHolds && Mathf.Max(SmashDip(), UseHideStep(dt)) > 0.7f; // 손이 화면 아래로 내려가 있는 동안 (내리찍기·쓰기 거들기, PlayerHands.Use.cs)
         bool hideLeft = lockWeightL > 0.3f || pocketed;
         if (leftModel != null && leftHolds && leftModel.activeSelf == hideLeft) leftModel.SetActive(!hideLeft);
         PocketLight(pocketed);
 
-        bool show = leftHolds || leftSwap < 1f || wrap > 0.001f || run > 0.01f || lockWeightL > 0f || smashGrip > 0f;
+        bool show = leftHolds || leftSwap < 1f || wrap > 0.001f || run > 0.01f || lockWeightL > 0f || smashGrip > 0f || UseGrip() > 0f;
         if (left.Elbow.gameObject.activeSelf != show) left.Elbow.gameObject.SetActive(show);
         if (!show) { springL.Valid = false; return; } // 다시 보일 때는 완충 없이 제자리에서 시작한다
         if (!leftHolds)
@@ -1019,8 +1020,9 @@ public partial class PlayerHands : MonoBehaviour
         wrist += Vector3.Lerp(WallPullLight, new Vector3(-WallPull.x, WallPull.y, WallPull.z), l) * Ease(wallL);
         MeleeLeft(ref wrist, ref forearm, true, on); // 휘두르는 동안 몸통이 돌아 왼팔도 함께 돈다
         SmashLeft(ref wrist, ref forearm, ref bend, true); // 두 손 내리찍기: 손전등을 주머니에 꽂고 손잡이를 쥔다
+        UseLeft(ref wrist, ref forearm, ref bend, true); // 쓰기 거들기: 뚜껑·고리·상자 뚜껑 (PlayerHands.Use.cs)
         ApplyLeftLock(ref wrist, ref forearm, ref bend);
-        PlaceArm(left, ref springL, wrist, forearm, bend, dt, Mathf.Max(lockWeightL, smashGrip));
+        PlaceArm(left, ref springL, wrist, forearm, bend, dt, Mathf.Max(Mathf.Max(lockWeightL, smashGrip), UseGrip()));
 
         LeftFingersKeep();
         System.Array.Copy(leftGrip, leftFingers, HandRig.PoseLength);
@@ -1029,6 +1031,7 @@ public partial class PlayerHands : MonoBehaviour
         if (k > 0) HandRig.Blend(leftFingers, HandRig.Open, k, leftFingers);
         if (lockWeightL > 0 && lockFingersL != null) HandRig.Blend(leftFingers, lockFingersL, lockWeightL, leftFingers);
         if (smashGrip > 0f) HandRig.Blend(leftFingers, gripPose, smashGrip, leftFingers); // 방망이 손잡이를 감아쥔다 (오른손 쥔 모양, 두 손은 거울)
+        UseLeftFingers(leftFingers);
         LeftFingersApply(dt);
     }
 
@@ -1052,13 +1055,15 @@ public partial class PlayerHands : MonoBehaviour
         wrist += new Vector3(-WallPull.x, WallPull.y, WallPull.z) * Ease(wallL); // 벽이 가까우면 아래·몸 쪽으로 내린다
         MeleeLeft(ref wrist, ref forearm, false, false);
         SmashLeft(ref wrist, ref forearm, ref bend, false);
+        UseLeft(ref wrist, ref forearm, ref bend, false);
         ApplyLeftLock(ref wrist, ref forearm, ref bend);
-        PlaceArm(left, ref springL, wrist, forearm, bend, dt, Mathf.Max(lockWeightL, SmashGrip()));
+        PlaceArm(left, ref springL, wrist, forearm, bend, dt, Mathf.Max(Mathf.Max(lockWeightL, SmashGrip()), UseGrip()));
         LeftFingersKeep();
         HandRig.Blend(HandRig.Relaxed, HandRig.Open, Mathf.Max(0.85f * run, k), leftFingers);
         if (lockWeightL > 0 && lockFingersL != null) HandRig.Blend(leftFingers, lockFingersL, lockWeightL, leftFingers);
         float smashGrip = SmashGrip();
         if (smashGrip > 0f) HandRig.Blend(leftFingers, gripPose, smashGrip, leftFingers);
+        UseLeftFingers(leftFingers);
         LeftFingersApply(dt);
     }
 
@@ -1106,6 +1111,7 @@ public partial class PlayerHands : MonoBehaviour
         move = (Move)moveIndex;
         if (move == Move.Use && id != null) useKind = HeldItems.Get(id).Use;
         useCues = null; // 미리보기 그림에서는 소리를 내지 않는다
+        useOpens = useKind == UseGesture.Eat && id == "canned_food"; // (PlayerHands.Use.cs)
         moveT = move == Move.None ? 1f : t;
         if (lighterFlame != null) lighterFlame.SetActive(move != Move.Flick || t >= 0.45f);
         lowerLeft = lightOn ? 0 : 1;
