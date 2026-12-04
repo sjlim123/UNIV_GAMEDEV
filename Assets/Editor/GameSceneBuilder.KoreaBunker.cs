@@ -3,7 +3,7 @@ using UnityEditor;
 using UnityEngine;
 using UnityEngine.Rendering;
 
-// GameSceneBuilder의 방공호 바깥(도시 해치) 개편 (맵 개편 세션): 실제 방공호 사진의 느낌 — 언덕에 묻힌 콘크리트 정면, 벽돌 아치 입구 둘(하나는 철문, 하나는 막힘),
+// GameSceneBuilder의 방공호 바깥(도시 해치) 개편 (맵 개편 세션): 실제 방공호 사진의 느낌 — 언덕에 묻힌 콘크리트 정면, 벽돌 아치 철문 입구 하나 (12-04 사용자: 막힌 둘째 입구를 없애고 문 양옆을 같은 콘크리트 정면으로),
 // 벗겨진 녹색 페인트와 이끼·흘러내린 때, 마른 풀과 덩굴, 환기관, '민방위 대피소' 명판. 철문·바퀴·통로(HatchShell)·좌표는 그대로 두어 출발·귀환 연출이 기대는 구조를 지킨다
 public static partial class GameSceneBuilder
 {
@@ -117,18 +117,18 @@ public static partial class GameSceneBuilder
             Prim(PrimitiveType.Sphere, i % 3 == 0 ? "Soil" : "DryGrass", g, p, new Vector3(KF(r, 0.5f, 1.1f), KF(r, 0.16f, 0.32f), KF(r, 0.4f, 0.9f)), i % 3 == 0 ? M["ashPile"] : M["grassDry"], new Vector3(0, KF(r, -25f, 25f), -th * Mathf.Rad2Deg + KF(r, -8f, 8f)));
         }
         }
-        // 정면: 두꺼운 콘크리트 벽 (z 1.15~1.55), 입구 둘 — 철문(가운데, 1.5×2.35)과 막힌 입구(오른쪽, 1.3×2.2)
-        var face = Wall(g, "BunkerFace", new Vector3(-3.0f, 0, 1.35f), 0, 6.0f, 3.3f, 0.4f, M["bunkerFace"], new[] { new Op(3.0f, 1.5f, 0f, 2.35f), new Op(5.0f, 1.3f, 0f, 2.2f) });
+        // 정면: 두꺼운 콘크리트 벽 (z 1.15~1.55), 입구는 철문 하나(가운데, 1.5×2.35). 문 양옆은 같은 페인트 콘크리트 (12-04 사용자 요청으로 막힌 둘째 입구를 뺐다)
+        var face = Wall(g, "BunkerFace", new Vector3(-3.0f, 0, 1.35f), 0, 6.0f, 3.3f, 0.4f, M["bunkerFace"], new[] { new Op(3.0f, 1.5f, 0f, 2.35f) });
         foreach (var t in face.GetComponentsInChildren<MeshRenderer>()) { var mf = t.GetComponent<MeshFilter>(); if (mf != null) mf.sharedMesh = KSlabMesh(mf.sharedMesh.bounds.size, 2.5f, Vector2.zero); }
         // 벽돌 아치: 입구 위 모서리를 둥글린다 (반원 고리의 아래 절반만 입구 안쪽에서 보인다)
         Arch(face, "BrickArch", 0.75f, 0.22f, new Vector3(3.0f, 1.6f, 0), 0.44f, M["brick"], 10, 1f);
-        Arch(face, "BrickArch", 0.65f, 0.22f, new Vector3(5.0f, 1.55f, 0), 0.44f, M["brick"], 10, 1f);
-        foreach (float x in new[] { 2.2f, 3.8f, 4.3f, 5.7f })
+        foreach (float x in new[] { 2.2f, 3.8f })
             Box("BrickJamb", face, new Vector3(x, 0.8f, 0), new Vector3(0.14f, 1.6f, 0.44f), M["brick"], 1f, false);
-        // 막힌 입구: 안쪽 벽돌벽 + 앞의 잔해
-        Box("BrickedUp", face, new Vector3(5.0f, 1.1f, -0.1f), new Vector3(1.3f, 2.2f, 0.2f), M["brick"], 1f);
+        // 예전 막힌 입구 앞 잔해: 도시 전체 난수(R) 순서를 지키려고 짓기는 그대로 하고 바로 지운다 (12-04, 문 양옆을 같게)
+        int kids = g.childCount;
         RubblePile(g, new Vector3(2.0f, 0, 1.9f), 5, 0.7f);
-        Rebar(face, new Vector3(4.5f, 1.9f, 0.22f), new Vector3(0.5f, 0.3f, 1f), 0.5f, r);
+        for (int i = g.childCount - 1; i >= kids; i--) Object.DestroyImmediate(g.GetChild(i).gameObject);
+        KBunkerRoundDoor(g); // 철문을 벽돌 아치에 맞게 둥글게 (12-04 사용자 요청, GameSceneBuilder.KoreaBunkerDoor.cs)
         // 정면 위 갓돌과 흙이 넘친 가장자리
         Box("Coping", g, new Vector3(0, 3.36f, 1.35f), new Vector3(6.2f, 0.12f, 0.6f), M["dirty"], 2f);
         for (int i = 0; i < 6; i++)
@@ -162,7 +162,7 @@ public static partial class GameSceneBuilder
         Stain("Mud", g, new Vector3(2.9f, 0.01f, -0.4f), 1.4f, 1.1f, M["ashPile"], 6801);
     }
 
-    // 시안 B: 블록하우스 — 통로(HatchShell, x ±1.6·y 2.6·z ±1.5)를 감싸는 두꺼운 콘크리트 몸통(좌·우·위·뒤 네 덩어리), 옥상 슬래브와 흙·마른 풀, 옥상 앞 모래주머니 두 줄, 막힌 입구 앞 모래주머니 반벽
+    // 시안 B: 블록하우스 — 통로(HatchShell, x ±1.6·y 2.6·z ±1.5)를 감싸는 두꺼운 콘크리트 몸통(좌·우·위·뒤 네 덩어리), 옥상 슬래브와 흙·마른 풀, 옥상 앞 모래주머니 두 줄
     static void BuildHatchBlockhouse(Transform g, System.Random r)
     {
         var body = M["dirty"];
@@ -193,10 +193,6 @@ public static partial class GameSceneBuilder
                 if (row == 1 && r.NextDouble() < 0.35) continue;
                 KSandbag(g, new Vector3(bx, 3.5f + row * 0.3f, 0.75f + KF(r, -0.03f, 0.03f)), KF(r, -6f, 6f));
             }
-        // 막힌 입구 앞 모래주머니 반벽 (두 줄 × 두 개)
-        for (int row = 0; row < 2; row++)
-            for (int i = 0; i < 2; i++)
-                KSandbag(g, new Vector3(1.55f + i * 0.9f + (row % 2) * 0.45f, 0.17f + row * 0.3f, 2.05f + KF(r, -0.03f, 0.03f)), KF(r, -5f, 5f));
     }
 
     // 모래주머니 하나: 눕힌 캡슐 0.85×0.32×0.45 (상자는 멀리서 벽돌처럼 보였다). yaw는 도 단위

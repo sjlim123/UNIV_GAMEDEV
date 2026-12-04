@@ -134,11 +134,13 @@ public static partial class GameSceneBuilder
         RenderSettings.fogDensity = 0.042f;
         RenderSettings.fogColor = new Color(0.33f, 0.38f, 0.48f);
         cam.backgroundColor = RenderSettings.fogColor;
-        AddVolume(MakeProfile("MenuProfile", 0.95f, -28f, new Color(0.86f, 0.9f, 1.05f), 0.45f, 16f));
+        // 품질 단계 1 이상이면 메뉴 전용 보정 파일을 쓴다 (없거나 단계 0이면 예전 그대로, GameSceneBuilder.MenuQuality.cs)
+        AddVolume(MqMenuProfile() ?? MakeProfile("MenuProfile", 0.95f, -28f, new Color(0.86f, 0.9f, 1.05f), 0.45f, 16f));
 
+        MqApplyStages(root, street, cam, moon, probe); // 메인 화면 품질 단계 (MenuStage 0이면 아무것도 하지 않는다)
         UnbatchInteractables();
         Debug.Log($"[GameSceneBuilder] MainMenu: 같은 면에 겹친 상자 {FixCoplanarFaces()}곳을 고침");
-        AssetDatabase.SaveAssets();
+        if (!MqSaveMenuAssets()) AssetDatabase.SaveAssets(); // '메인 메뉴 씬만 생성 (안전)'은 메뉴 결과물만 저장한다. 그 밖의 경로는 예전처럼 전체 저장
         EditorSceneManager.SaveScene(scene, SceneDir + "/MainMenu.unity");
     }
 

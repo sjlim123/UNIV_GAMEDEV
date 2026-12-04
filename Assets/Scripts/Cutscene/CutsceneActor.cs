@@ -108,6 +108,14 @@ public class CutsceneActor : MonoBehaviour
     public float RunAmount;           // 0: 서 있음 ~ 1: 전력 질주 (달리기 자세 섞기)
     // 발이 땅을 디딜 때 (달리기 발소리용)
     public System.Action<Vector3> OnFootstep;
+    // 연출이 직접 주는 값 (기본값이면 예전과 같다: 인트로는 쓰지 않는다)
+    public float? PhaseOverride;          // 걸음 시계 (라디안). 값이 있으면 Tick이 phase를 적분하지 않고 이 값을 쓴다 (연출이 발 박자를 준다)
+    public bool FeetWorld;                // 참이면 발의 수평 자리를 아래 월드 점으로 바꾼다 (높이·들림·무릎 방향은 걸음 자세 그대로)
+    public Vector3 FootWorldL, FootWorldR;
+    public float FootLiftL = -1f, FootLiftR = -1f; // FeetWorld일 때 0 이상이면 발 들림 높이(m)도 연출이 준다 (디딘 발 0)
+    public Vector3 BodyAdd, HeadAdd;      // 몸통·머리 회전 덧붙임 (도), 숨쉬기 다음에 더한다
+    public float DropAdd;                 // 엉덩이 추가 낮춤 (m): 발 목표는 그대로라 무릎이 굽는다
+    public float CurlOverrideL = -1f, CurlOverrideR = -1f; // 0 이상이면 손가락 굽힘을 이 값으로
 
     // 입을 가릴 때 손바닥이 입 앞에 떠 있는 거리, 입을 찾지 못할 때의 머리 기준 입 위치
     const float MouthGap = 0.016f;
@@ -308,7 +316,8 @@ public class CutsceneActor : MonoBehaviour
     {
         if (Rig == null) return;
         breath += dt;
-        if (Current == Mode.Run) phase += dt * RunCadence * Mathf.PI * 2 * Mathf.Max(0.3f, RunAmount);
+        if (PhaseOverride.HasValue) phase = PhaseOverride.Value;
+        else if (Current == Mode.Run) phase += dt * RunCadence * Mathf.PI * 2 * Mathf.Max(0.3f, RunAmount);
         else if (Current == Mode.Walk) phase += dt * WalkCadence * Mathf.PI * 2 * Mathf.Max(0.3f, RunAmount);
         if (blend < 1) blend = Mathf.Min(1, blend + dt / blendTime);
 
@@ -328,6 +337,9 @@ public class CutsceneActor : MonoBehaviour
             p.HandR += j * 0.5f;
             p.Head += new Vector3(j.x, j.y, j.z) * 120f * Tremble;
         }
+        p.Body += BodyAdd;
+        p.Head += HeadAdd;
+        p.Drop += DropAdd;
         Apply(p);
 
         // 달리기·걷기: 발이 땅에 닿는 순간
@@ -456,8 +468,18 @@ public class CutsceneActor : MonoBehaviour
         Vector3 P(Vector3 local) => transform.TransformPoint(local);
         // 자세의 발 목표는 발목 높이 0.08 기준이다 (몸마다 발목 높이만큼 올린다)
         var ankle = new Vector3(0, Rig.AnkleH - 0.08f, 0);
-        Reach(Rig.LegL, Rig.ShinL, Rig.ThighLen, Rig.ShinLen, P(p.FootL + ankle), P(p.KneeL), fwd, right);
-        Reach(Rig.LegR, Rig.ShinR, Rig.ThighLen, Rig.ShinLen, P(p.FootR + ankle), P(p.KneeR), fwd, right);
+        Vector3 footL = p.FootL, footR = p.FootR; // 자세 값은 고치지 않는다 (정적 자세를 함께 쓴다)
+        if (FeetWorld)
+        {
+            var l = transform.InverseTransformPoint(FootWorldL);
+            var r = transform.InverseTransformPoint(FootWorldR);
+            footL.x = l.x; footL.z = l.z;
+            footR.x = r.x; footR.z = r.z;
+            if (FootLiftL >= 0f) footL.y = 0.08f + FootLiftL;
+            if (FootLiftR >= 0f) footR.y = 0.08f + FootLiftR;
+        }
+        Reach(Rig.LegL, Rig.ShinL, Rig.ThighLen, Rig.ShinLen, P(footL + ankle), P(p.KneeL), fwd, right);
+        Reach(Rig.LegR, Rig.ShinR, Rig.ThighLen, Rig.ShinLen, P(footR + ankle), P(p.KneeR), fwd, right);
         ArmIK(true, P(p.HandL), P(p.ElbowL), p.HandRotL, p.MouthL);
         ArmIK(false, P(p.HandR), P(p.ElbowR), p.HandRotR, 0f);
     }
@@ -517,6 +539,8 @@ public class CutsceneActor : MonoBehaviour
         float curl = Current == Mode.Run || Current == Mode.Walk ? 1f : 0.55f;
         curl = Mathf.Lerp(curl, 1f, left ? lockWL : lockWR); // 바깥 점(바퀴 테두리)을 쥔 손은 주먹으로
         curl = Mathf.Lerp(curl, 0.3f, mouth);
+        float curlOv = left ? CurlOverrideL : CurlOverrideR;
+        if (curlOv >= 0f) curl = curlOv;
         if (left) Rig.CurlL = curl; else Rig.CurlR = curl;
         // 입을 가리는 왼손: 손가락·엄지 마디를 더 감아 손이 입과 뺨을 둥글게 감싼다
         if (left)

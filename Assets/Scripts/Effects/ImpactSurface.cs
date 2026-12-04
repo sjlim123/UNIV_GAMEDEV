@@ -32,6 +32,7 @@ public static class ImpactSurface
         ("M_TR_fire_hydrant", Vfx.ImpactKind.Metal), ("M_TR_city_bin", Vfx.ImpactKind.Metal), ("M_TR_city_bollard", Vfx.ImpactKind.Metal), ("M_TR_city_water_tank", Vfx.ImpactKind.Metal), ("M_TR_shelter_cabinet", Vfx.ImpactKind.Metal), ("M_TR_shelter_shelf", Vfx.ImpactKind.Metal),
         ("M_TR_shelter_furnace", Vfx.ImpactKind.Metal), ("M_TR_shelter_generator", Vfx.ImpactKind.Metal), ("M_TR_shelter_workbench", Vfx.ImpactKind.Metal),
         ("M_TR_apt_relay_cabinet", Vfx.ImpactKind.Metal), ("M_TR_apt_slide", Vfx.ImpactKind.Metal),
+        ("M_TR_shelter_sliding_door", Vfx.ImpactKind.Metal), ("M_TR_shelter_blast_door", Vfx.ImpactKind.Metal), ("M_TR_shelter_locker_door", Vfx.ImpactKind.Metal), ("M_TR_shelter_bulkhead_door", Vfx.ImpactKind.Metal),
         ("M_PH_metal", Vfx.ImpactKind.Metal), ("M_RustyMetal", Vfx.ImpactKind.Metal), ("M_Steel", Vfx.ImpactKind.Metal), ("M_DarkRustDoor", Vfx.ImpactKind.Metal),
         ("M_Rebar", Vfx.ImpactKind.Metal), ("M_Generator", Vfx.ImpactKind.Metal), ("M_StreetGrate", Vfx.ImpactKind.Metal), ("M_StreetManhole", Vfx.ImpactKind.Metal), ("M_StreetFence", Vfx.ImpactKind.Metal), ("M_TreeGrate", Vfx.ImpactKind.Metal),
         ("M_AptRail", Vfx.ImpactKind.Metal), ("M_AptGate", Vfx.ImpactKind.Metal), ("M_FrameDark", Vfx.ImpactKind.Metal), ("M_Shutter", Vfx.ImpactKind.Metal),

@@ -40,6 +40,15 @@ public static partial class GameSceneBuilder
         new KShop("삼일만물상", "뭐든지 삽니다 · 팝니다", new Color(0.55f, 0.42f, 0.14f), new Color(0.98f, 0.92f, 0.7f), 0), // 잡상인 건물 (마지막 칸, 무작위 선택에서는 뺀다)
     };
     const int KTraderShop = 16;
+    // 가로 간판 전화번호 칸 (2026-12-04 간판 비율 바로잡기): 상호마다 지어낸 번호 뒷자리와 작은 설명. KShops와 같은 순서, 난수 없음
+    static readonly string[] KShopTel = { "2400", "1009", "8282", "3131", "5959", "7700", "5252", "9292", "0031", "8080", "4848", "6262", "3355", "0365", "4242", "8949", "1313" };
+    static readonly string[] KShopService =
+    {
+        "택배 · ATM · 24시간", "야간 약국 · 휴일 조제", "포장 · 배달 · 단체 환영", "테이크아웃 · 원두 판매", "상담 환영 · 차량 운행",
+        "수거 · 배달 · 수선", "매매 · 전세 · 월세 상담", "배달 · 포장 · 단체 주문", "배달 · 무료 주차", "단체석 · 금연석",
+        "예약 우선 · 남녀 커트", "포장 · 배달 · 분식 전문", "출장 수리 · 열쇠 · 도어락", "ATM 24시간 · 대출 상담", "단체 룸 · 무료 음료",
+        "선물 세트 · 택배 가능", "고물 · 중고 · 출장 매입",
+    };
     // 켜 둔 간판(M_SignLit_*) 가운데 글자가 실제로 빛나는 상호 번호: 사용자가 고른 26.0.2.1 배포판 모습 (11-06 결정, 11-16 재확인, 커밋 231df5b).
     // 1 삼일약국 · 3 삼일커피 · 4 삼일학원 · 10 삼일미용실 · 13 31은행. KShops 순서를 바꾸면 이 번호도 함께 옮긴다. 난수와 무관한 상수다
     static readonly int[] KGlowingSigns = { 1, 3, 4, 10, 13 };
@@ -63,6 +72,10 @@ public static partial class GameSceneBuilder
     {
         var sb = new System.Text.StringBuilder("버스정류장삼일시장0123456789·FABCNKSMIL%→-");
         foreach (var s in KShops) { sb.Append(s.name); sb.Append(s.sub); }
+        sb.Append("☎");
+        sb.Append(KVinylSyl); sb.Append("임대문의");
+        foreach (var t in KShopTel) sb.Append(t);
+        foreach (var t in KShopService) sb.Append(t);
         foreach (var s in KSideSigns) sb.Append(s);
         foreach (var b in KBanners) foreach (var line in b) sb.Append(line);
         return sb.ToString();
@@ -82,10 +95,15 @@ public static partial class GameSceneBuilder
         var bannerPx = new List<Color32[]>();
         for (int i = 0; i < KBanners.Length; i++) bannerPx.Add(BannerPixels(KBanners[i], i, dohyeon, pretendard));
         ShutterPixels(out var shA, out var shN);
+        var vinylPx = VinylPixels(dohyeon, pretendard);
+        var ledPx = LedBarPixels(pretendard);
         KReleaseFonts();
+        kLedBars = 0;
+        kLitSigns = 0;
+        kT31Ready.Clear(); // 상호 입체 글자 판·재질 확인 기록 (한 번 생성 안에서만 쓴다)
         for (int i = 0; i < KShops.Length; i++)
         {
-            var tex = KSaveTex("sign_" + i, signPx[i], 1024, 256, KTexKind.Color, false);
+            var tex = KSaveTex("sign_" + i, signPx[i], KSignW, KSignRowH * 3, KTexKind.Color, false, npot: true); // 세 줄 그림판 (상호 · 전화번호 · 바탕)
             M["sign" + i] = KLitMat("M_Sign_" + i, tex, null, Color.white, 0.3f, 0f);
             var lit = KLitMat("M_SignLit_" + i, tex, null, Color.white, 0.3f, 0f);
             bool glow = System.Array.IndexOf(KGlowingSigns, i) >= 0; // 배포판 모습: KGlowingSigns 번호만 글자가 빛난다
@@ -105,9 +123,22 @@ public static partial class GameSceneBuilder
             M["signLit" + i] = lit;
         }
         for (int i = 0; i < KSideSigns.Length; i++)
-            M["sideSign" + i] = KLitMat("M_SideSign_" + i, KSaveTex("sign_side_" + i, sidePx[i], 256, 1024, KTexKind.Color, false), null, Color.white, 0.3f, 0f);
+            M["sideSign" + i] = KLitMat("M_SideSign_" + i, KSaveTex("sign_side_" + i, sidePx[i], 256, KSideSignH, KTexKind.Color, false, npot: true), null, Color.white, 0.3f, 0f);
         for (int i = 0; i < KBanners.Length; i++)
             M["banner" + i] = KPaintMat("M_Banner_" + i, KSaveTex("banner_" + i, bannerPx[i], 1024, 192, KTexKind.ColorAlpha, false), Color.white);
+        // 2~4층 창문 시트지 글자 (알파 클립)와 '임대문의' LED 전광판 (빨간 점 글자, 깜빡임). 도시 씬이 만든다. 컷씬·메인 메뉴는 이 재질을 불러오지 않아 그 씬에는 없다 (2026-12-04)
+        M["windowVinyl"] = KPaintMat("M_WindowVinyl", KSaveTex("window_vinyl", vinylPx, 1024, KVinylH, KTexKind.ColorAlpha, false, npot: true), Color.white);
+        var ledTex = KSaveTex("led_bar", ledPx, KLedW, KLedH, KTexKind.Color, false, maxSize: 2048, npot: true);
+        var led = KLitMat("M_LedBar", ledTex, null, Color.white, 0.6f, 0f);
+        if (!KKeep(led))
+        {
+            led.EnableKeyword("_EMISSION");
+            led.SetTexture("_EmissionMap", ledTex);
+            led.SetColor("_EmissionColor", new Color(2.2f, 2.2f, 2.2f));
+            led.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive; // None이면 URP가 불러올 때 _EMISSION을 꺼 버린다 (새 파일이라 예전 바이트를 지킬 까닭이 없다)
+            EditorUtility.SetDirty(led);
+        }
+        M["ledBar"] = led;
         M["shutter"] = KLitMat("M_Shutter", KSaveTex("street_shutter", shA, 256, 256, KTexKind.Color), KSaveTex("street_shutter_normal", shN, 256, 256, KTexKind.Normal), new Color(0.6f, 0.6f, 0.58f), 0.3f, 0.45f);
         M["whitePaint"] = TexMat("M_WhitePaint", "dirty_concrete", new Color(0.8f, 0.8f, 0.78f), 0.3f);
         M["frameDark"] = TexMat("M_FrameDark", "rusty_metal_02", new Color(0.2f, 0.19f, 0.18f), 0.45f, 0.5f);
@@ -117,32 +148,39 @@ public static partial class GameSceneBuilder
         M["tileStone"] = TexMat("M_TileStone", "concrete_floor_worn_001", new Color(0.3f, 0.3f, 0.3f), 0.35f);
     }
 
-    // 가로 간판 1024×256: 바탕색 + 왼쪽 로고 + 큰 상호 + 작은 설명. 때·긁힘·바램
+    // 가로 간판 그림판 1024×768 (2026-12-04 간판 비율 바로잡기): 256px 줄 셋, 위에서부터 [상호 칸 4:1] [전화번호 칸 4:1] [빈 바탕 4:1].
+    // 간판 앞면(KSignFace)이 판 길이에 맞춰 칸을 원래 비율로 놓고 남는 길이는 바탕 칸을 이어 붙여 채운다 — 글자는 늘어나지 않는다.
+    // 세 줄 모두 같은 바탕·때 무늬(가로 1024px마다 되풀이)를 줄 안의 높이로 그려, 바탕 칸과 상호·전화 칸이 맞닿는 곳이 이어진다.
+    // 옆 테두리는 그리지 않는다 (판 양 끝은 틀이 막는다). 긁힘은 상호·전화 칸에만 (바탕 칸은 되풀이되므로 긁힘이 반복돼 보인다)
+    const int KSignW = 1024, KSignRowH = 256;
     static Color32[] SignPixels(KShop shop, int index, KFont big, KFont small)
     {
-        const int w = 1024, h = 256;
+        const int w = KSignW, rh = KSignRowH, h = rh * 3;
         var px = new Color[w * h];
         var r = new System.Random(900 + index);
-        for (int j = 0; j < h; j++)
-            for (int i = 0; i < w; i++)
-            {
-                var c = shop.bg;
-                float n = GrimeFbm(i, j, 1024, 6, 3, 2100 + index);
-                c *= 0.9f + 0.2f * n;
-                if (i < 8 || i >= w - 8 || j < 8 || j >= h - 8) c = new Color(0.12f, 0.12f, 0.12f);
-                px[j * w + i] = c;
-            }
+        for (int row = 0; row < 3; row++)
+            for (int j = 0; j < rh; j++)
+                for (int i = 0; i < w; i++)
+                {
+                    var c = shop.bg;
+                    float n = GrimeFbm(i, j, 1024, 6, 3, 2100 + index);
+                    c *= 0.9f + 0.2f * n;
+                    if (j < 8 || j >= rh - 8) c = new Color(0.12f, 0.12f, 0.12f);
+                    px[(row * rh + j) * w + i] = c;
+                }
+        // 맨 위 줄: 상호 칸 (예전 그림과 같은 자리·크기, 줄 바닥 = 512)
+        const int oy = rh * 2;
         float textX = 60f;
         if (shop.logo == 1)
         {
-            KFillRect(px, w, h, 50, 48, 210, 208, new Color(0.96f, 0.96f, 0.94f));
-            KText(px, w, h, big, "31", 128, 130f, 128f, shop.bg * 0.9f, 0.5f, KTextMaxRequest);
+            KFillRect(px, w, h, 50, oy + 48, 210, oy + 208, new Color(0.96f, 0.96f, 0.94f));
+            KText(px, w, h, big, "31", 128, 130f, oy + 128f, shop.bg * 0.9f, 0.5f, KTextMaxRequest);
             textX = 250f;
         }
         else if (shop.logo == 2)
         {
-            KFillRect(px, w, h, 90, 48, 170, 208, new Color(0.08f, 0.55f, 0.25f));
-            KFillRect(px, w, h, 50, 88, 210, 168, new Color(0.08f, 0.55f, 0.25f));
+            KFillRect(px, w, h, 90, oy + 48, 170, oy + 208, new Color(0.08f, 0.55f, 0.25f));
+            KFillRect(px, w, h, 50, oy + 88, 210, oy + 168, new Color(0.08f, 0.55f, 0.25f));
             textX = 250f;
         }
         else if (shop.logo == 3)
@@ -152,25 +190,67 @@ public static partial class GameSceneBuilder
                 {
                     float dx = (i - 130f) / 80f, dy = (j - 128f) / 80f;
                     float d = dx * dx + dy * dy;
-                    if (d < 1f && d > 0.55f) px[j * w + i] = shop.fg;
-                    else if (d <= 0.55f && d > 0.3f && j < 128) px[j * w + i] = shop.fg;
+                    if (d < 1f && d > 0.55f) px[(oy + j) * w + i] = shop.fg;
+                    else if (d <= 0.55f && d > 0.3f && j < 128) px[(oy + j) * w + i] = shop.fg;
                 }
             textX = 250f;
         }
         float align = shop.logo == 0 ? 0.5f : 0f;
         float tx = shop.logo == 0 ? w * 0.5f : textX;
-        KText(px, w, h, big, shop.name, shop.name.Length > 5 ? 112 : 128, tx, 150f, shop.fg, align, KTextMaxRequest);
-        KText(px, w, h, small, shop.sub, 32, tx, 54f, Color.Lerp(shop.fg, shop.bg, 0.25f), align);
-        KWear(px, w, h, r, 0.55f);
+        KText(px, w, h, big, shop.name, shop.name.Length > 5 ? 112 : 128, tx, oy + 150f, shop.fg, align, KTextMaxRequest);
+        KText(px, w, h, small, shop.sub, 32, tx, oy + 54f, Color.Lerp(shop.fg, shop.bg, 0.25f), align);
+        // 가운데 줄: 전화번호 칸 (☎ 031-3131-xxxx + 작은 설명)
+        KText(px, w, h, big, "☎ 031-3131-" + KShopTel[index], 104, w * 0.5f, rh + 146f, shop.fg, 0.5f, KTextMaxRequest);
+        KText(px, w, h, small, KShopService[index], 32, w * 0.5f, rh + 50f, Color.Lerp(shop.fg, shop.bg, 0.25f), 0.5f);
+        KWearRows(px, w, rh, 3, r, 0.55f);
         var res = new Color32[w * h];
         for (int k = 0; k < res.Length; k++) { px[k].a = 1f; res[k] = KC(px[k]); }
         return res;
     }
 
-    // 돌출 간판 256×1024: 세로로 쌓은 글자, 맨 위 층 표시
+    // 줄마다 같은 때(아래로 흘러내린 때·바램)를 줄 안 높이로 입힌다. 긁힘은 바탕 줄(0)을 뺀 줄에만, 가로로 넘치면 반대쪽으로 이어 그린다
+    static void KWearRows(Color[] px, int w, int rh, int rows, System.Random r, float amount)
+    {
+        var dirt = new Color(0.22f, 0.2f, 0.17f);
+        for (int row = 0; row < rows; row++)
+            for (int j = 0; j < rh; j++)
+                for (int i = 0; i < w; i++)
+                {
+                    float n = GrimeFbm(i, j, 1024, 5, 4, 3000 + w);
+                    float drip = GrimeFbm(i, j, 1024, 20, 2, 3100 + w);
+                    float bottom = Mathf.Clamp01(1f - j / (float)rh * 2.2f) * (0.4f + 0.6f * drip);
+                    float fade = Smooth01(0.58f, 0.85f, n) * 0.5f;
+                    int k = (row * rh + j) * w + i;
+                    var c = px[k];
+                    var a = c.a;
+                    c = Color.Lerp(c, dirt, Mathf.Clamp01(bottom * 0.55f + fade * 0.6f) * amount);
+                    c.a = a;
+                    px[k] = c;
+                }
+        for (int row = 1; row < rows; row++)
+            for (int k = 0, n = 6 + r.Next(10); k < n; k++)
+            {
+                int x0 = r.Next(w), y0 = r.Next(rh), len = 20 + r.Next(120);
+                float ang = (float)r.NextDouble() * Mathf.PI;
+                for (int s = 0; s < len; s++)
+                {
+                    int x = ((x0 + Mathf.RoundToInt(Mathf.Cos(ang) * s)) % w + w) % w, y = y0 + Mathf.RoundToInt(Mathf.Sin(ang) * s);
+                    if (y < 0 || y >= rh) continue;
+                    int q = (row * rh + y) * w + x;
+                    var c = px[q];
+                    var a = c.a;
+                    c = Color.Lerp(c, new Color(0.15f, 0.14f, 0.13f), 0.6f * amount);
+                    c.a = a;
+                    px[q] = c;
+                }
+            }
+    }
+
+    // 돌출 간판 256×908: 세로로 쌓은 글자, 맨 위 층 표시. 판(0.44×1.56m)과 같은 비율 (예전 256×1024는 글자가 1.13배 넓어 보였다)
+    const int KSideSignH = 908;
     static Color32[] SideSignPixels(string text, int index, KFont big)
     {
-        const int w = 256, h = 1024;
+        const int w = 256, h = KSideSignH;
         var px = new Color[w * h];
         var bgs = new[] { new Color(0.12f, 0.2f, 0.5f), new Color(0.5f, 0.1f, 0.5f), new Color(0.06f, 0.06f, 0.1f), new Color(0.9f, 0.9f, 0.88f), new Color(0.1f, 0.4f, 0.25f), new Color(0.75f, 0.15f, 0.1f) };
         var fgs = new[] { Color.white, new Color(0.98f, 0.8f, 0.3f), new Color(0.3f, 0.9f, 1f), new Color(0.1f, 0.3f, 0.6f), Color.white, Color.white };
@@ -228,6 +308,75 @@ public static partial class GameSceneBuilder
             }
         var res = new Color32[w * h];
         for (int k = 0; k < res.Length; k++) res[k] = KC(px[k]);
+        return res;
+    }
+
+    // 창문 시트지 글자판 1024×640 (알파): 맨 아래 128px 줄은 전화번호 둘(흰·노랑, 512×128), 그 위 두 줄은 흰 글자 16칸, 맨 위 두 줄은 노란 글자 16칸 (칸 128×128).
+    // 글자는 오려 붙인 시트지처럼 꽉 찬 색, 군데군데 벗겨진 자리는 알파 0. 칸 순서 = KVinylSyl
+    const int KVinylH = 640;
+    const string KVinylSyl = "학원노래방당구장호프부동산임대";
+    static readonly string[] KVinylWords = { "학원", "노래방", "당구장", "호프", "부동산", "임대" };
+    static Color32[] VinylPixels(KFont big, KFont small)
+    {
+        const int w = 1024, h = KVinylH;
+        var px = new Color[w * h];
+        var white = new Color(0.93f, 0.93f, 0.89f, 1f);
+        var yellow = new Color(0.95f, 0.78f, 0.18f, 1f);
+        var clear = new Color(white.r, white.g, white.b, 0f);
+        for (int k = 0; k < px.Length; k++) px[k] = clear;
+        // 글자는 KText로 불투명하게 그린 뒤, 바탕을 다시 투명하게: 알파는 글자 색과의 거리로 정한다
+        var tmp = new Color[w * h];
+        var bg = new Color(0f, 0f, 0f, 1f);
+        for (int k = 0; k < tmp.Length; k++) tmp[k] = bg;
+        KText(tmp, w, h, small, "031-3131-0031", 60, 256f, 64f, white, 0.5f);
+        KText(tmp, w, h, small, "031-3131-4949", 60, 768f, 64f, yellow, 0.5f);
+        for (int c = 0; c < KVinylSyl.Length; c++)
+        {
+            float cx = (c % 8) * 128 + 64f;
+            KText(tmp, w, h, big, KVinylSyl[c].ToString(), 104, cx, 128 + (c / 8) * 128 + 62f, white, 0.5f, KTextMaxRequest);
+            KText(tmp, w, h, big, KVinylSyl[c].ToString(), 104, cx, 384 + (c / 8) * 128 + 62f, yellow, 0.5f, KTextMaxRequest);
+        }
+        for (int j = 0; j < h; j++)
+            for (int i = 0; i < w; i++)
+            {
+                var t = tmp[j * w + i];
+                float a = Mathf.Clamp01(Mathf.Max(t.r, Mathf.Max(t.g, t.b)) / 0.85f);
+                // 벗겨짐: 큰 얼룩 무늬가 높은 자리는 시트지가 떨어져 나갔다
+                float peel = GrimeFbm(i, j, 1024, 10, 3, 5100);
+                if (peel > 0.7f) a *= Mathf.Clamp01((0.78f - peel) / 0.08f);
+                var col = j >= 384 || (j < 128 && i >= 512) ? yellow : white;
+                col *= 0.85f + 0.2f * GrimeFbm(i, j, 1024, 24, 2, 5200);
+                px[j * w + i] = new Color(col.r, col.g, col.b, a > 0.5f ? 1f : 0f);
+            }
+        var res = new Color32[w * h];
+        for (int k = 0; k < res.Length; k++) res[k] = KC(px[k]);
+        return res;
+    }
+
+    // '임대문의' LED 전광판 그림 1280×128 (10:1, 판 2.0×0.2m): 검은 바탕에 빨간 점(4px 간격) 글자. 글자를 그린 뒤 점 자리마다 켜고 끈다
+    const int KLedW = 1280, KLedH = 128;
+    static int kLedBars; // 한 씬에 전광판은 하나 (사용자 결정 2026-12-04: 깜빡이는 전광판 하나 더)
+    static int kLitSigns; // 도시 씬의 켜진 간판 차례 (짝수 = 불 들어와 깜빡, 홀수 = 꺼짐. 사용자 2026-12-04 "반정도 깜빡 반은 꺼짐")
+    static Color32[] LedBarPixels(KFont font)
+    {
+        const int w = KLedW, h = KLedH, pitch = 6;
+        var tmp = new Color[w * h];
+        for (int k = 0; k < tmp.Length; k++) tmp[k] = Color.black;
+        KText(tmp, w, h, font, "임대문의 031-3131-0031", 72, w * 0.5f, h * 0.5f, Color.white, 0.5f, KTextMaxRequest);
+        var px = new Color[w * h];
+        var off = new Color(0.05f, 0.03f, 0.03f);
+        var on = new Color(1f, 0.12f, 0.05f);
+        for (int j = 0; j < h; j++)
+            for (int i = 0; i < w; i++)
+            {
+                int cx = (i / pitch) * pitch + pitch / 2, cy = (j / pitch) * pitch + pitch / 2;
+                float dx = i - cx, dy = j - cy;
+                bool dot = dx * dx + dy * dy <= 4.5f;
+                bool lit = tmp[Mathf.Min(h - 1, cy) * w + Mathf.Min(w - 1, cx)].r > 0.45f;
+                px[j * w + i] = dot ? (lit ? on : off) : new Color(0.015f, 0.015f, 0.015f);
+            }
+        var res = new Color32[w * h];
+        for (int k = 0; k < res.Length; k++) { px[k].a = 1f; res[k] = KC(px[k]); }
         return res;
     }
 
@@ -429,7 +578,7 @@ public static partial class GameSceneBuilder
         foreach (int side in new[] { zSide, xSide })
         {
             float len = side < 2 ? w : d;
-            KSignBand(g, side, x0, z0, w, d, 2.95f, 3.95f, r.Next(KTraderShop), r.NextDouble() < 0.12 ? 2 : (r.NextDouble() < 0.3 ? 1 : 0), r.NextDouble() < 0.2, r);
+            KSignBand(g, side, x0, z0, w, d, 2.95f, 3.95f, r.Next(KTraderShop), r.NextDouble() < 0.12 ? 2 : (r.NextDouble() < 0.3 ? 1 : 0), r.NextDouble() < 0.2, r, split: true);
             for (int f = 1; f < floors; f++)
             {
                 float y0 = 3.5f + f * 3.2f + 0.05f, y1 = y0 + 0.8f;
@@ -437,15 +586,43 @@ public static partial class GameSceneBuilder
                 {
                     float cut = len * KF(r, 0.4f, 0.6f);
                     int s1 = r.Next(KTraderShop), s2 = (s1 + 1 + r.Next(KTraderShop - 1)) % KTraderShop; // 서로 다른 상호
-                    KSignBand(g, side, x0, z0, w, d, y0, y1, s1, r.NextDouble() < 0.25 ? 1 : 0, r.NextDouble() < 0.08, r, 0.15f, cut - 0.1f);
-                    KSignBand(g, side, x0, z0, w, d, y0, y1, s2, r.NextDouble() < 0.25 ? 1 : 0, r.NextDouble() < 0.08, r, cut + 0.1f, len - 0.15f);
+                    KSignBand(g, side, x0, z0, w, d, y0, y1, s1, r.NextDouble() < 0.25 ? 1 : 0, r.NextDouble() < 0.08, r, 0.15f, cut - 0.1f, split: true);
+                    KSignBand(g, side, x0, z0, w, d, y0, y1, s2, r.NextDouble() < 0.25 ? 1 : 0, r.NextDouble() < 0.08, r, cut + 0.1f, len - 0.15f, split: true);
                 }
                 else if (r.NextDouble() < 0.8)
-                    KSignBand(g, side, x0, z0, w, d, y0, y1, r.Next(KTraderShop), r.NextDouble() < 0.25 ? 1 : 0, r.NextDouble() < 0.08, r, len * 0.1f, len * 0.9f);
+                    KSignBand(g, side, x0, z0, w, d, y0, y1, r.Next(KTraderShop), r.NextDouble() < 0.25 ? 1 : 0, r.NextDouble() < 0.08, r, len * 0.1f, len * 0.9f, split: true);
             }
         }
         int ss = r.NextDouble() < 0.5 ? xSide : zSide;
         KSideSign(g, ss, (ss < 2 ? w : d) - 0.7f, 3.5f + 3.2f * (1 + r.Next(Mathf.Max(1, floors - 1))) + 0.6f, x0, z0, w, d, r.Next(KSideSigns.Length));
+        // 한 씬에 하나: 1층 간판과 2층 창 사이(4.15~4.35m)에 '임대문의' LED 전광판. 건물 자리로 정한 따로 된 난수 (도시 난수 r은 그대로)
+        if (kLedBars == 0 && M.ContainsKey("ledBar") && KRandom(g.TransformPoint(new Vector3(x0, 0, z0)), 77).NextDouble() < 0.3)
+        {
+            kLedBars++;
+            KLedBar(g, zSide, (zSide < 2 ? w : d) * 0.5f, 4.25f, x0, z0, w, d);
+        }
+    }
+
+    // LED 전광판: 2.0×0.2×0.08m 검은 함 + 빨간 점 글자 앞면 (깜빡임·가끔 스파크, 등은 없다)
+    static void KLedBar(Transform g, int side, float along, float y, float X0, float Z0, float W, float D)
+    {
+        var outN = KSideOut(side);
+        float yaw = side == 0 ? 0f : side == 1 ? 180f : side == 2 ? 90f : -90f; // 로컬 -z가 바깥을 본다 (KSignBand와 같은 규칙)
+        var sg = Group("LedBar", g, FacePoint(side, along, y, X0, Z0, W, D) + outN * 0.06f, yaw);
+        Box("Body", sg, Vector3.zero, new Vector3(2.06f, 0.24f, 0.08f), M["frameDark"], 1f, false);
+        var q = new KQuads();
+        q.Add(new Vector3(0, 0, -0.042f), Vector3.back, 2.0f, 0.2f, new Rect(0f, 0f, 1f, 1f));
+        KQuadsInto(sg, "Face", q, M["ledBar"]);
+        var face = sg.GetChild(sg.childCount - 1).GetComponent<MeshRenderer>();
+        GameObjectUtility.SetStaticEditorFlags(face.gameObject, 0);
+        var sf = sg.gameObject.AddComponent<SignFlicker>();
+        sf.face = face;
+        sf.sparkLocal = new Vector3(0.9f, -0.12f, -0.04f);
+        sf.sparkNormal = Vector3.back;
+        sf.sparkChance = 0.3f;
+        var rods = new List<CombineInstance>();
+        KRod(rods, new Vector3(0.9f, 0.05f, 0.04f), new Vector3(1.05f, 0.6f, 0.06f), 0.012f); // 늘어진 전원선
+        CombineInto(sg, "Cable", rods, M["cable"]);
     }
 
     // ---------- 간판 ----------
@@ -453,7 +630,7 @@ public static partial class GameSceneBuilder
     // 가로 간판: 바깥 면 side의 벽 위 (y 2.95~3.95) 전체 폭. kind: 0 걸림, 1 기움, 2 떨어짐(인도에 기대 누움). lit이면 켜진 재질 + 깜빡이는 등
     // a0~a1: 면을 따라 간판이 차지하는 구간 (a1 < 0이면 면 전체)
     // doorAlong: 면을 따라 잰 문 중심(음수면 문 없음). 떨어진 간판(kind 2)이 문 앞을 막지 않게 한다
-    static void KSignBand(Transform g, int side, float X0, float Z0, float W, float D, float y0, float y1, int shop, int kind, bool lit, System.Random r, float a0 = 0f, float a1 = -1f, float doorAlong = -1f)
+    static void KSignBand(Transform g, int side, float X0, float Z0, float W, float D, float y0, float y1, int shop, int kind, bool lit, System.Random r, float a0 = 0f, float a1 = -1f, float doorAlong = -1f, bool split = false)
     {
         float faceLen = side < 2 ? W : D;
         if (a1 < 0f) a1 = faceLen;
@@ -503,32 +680,139 @@ public static partial class GameSceneBuilder
             sg.localRotation *= Quaternion.Euler(0, 0, KF(r, 7f, 14f) * (r.NextDouble() < 0.5 ? 1f : -1f) * (side >= 2 ? -1f : 1f));
             sg.localPosition += Vector3.up * -0.1f;
         }
-        Box("Body", sg, new Vector3(0, 0, 0), new Vector3(len - 0.2f, h, dep), M["tire"], 1f, kind == 2);
-        var face = Prim(PrimitiveType.Quad, "Face", sg, new Vector3(0, 0, -dep / 2f - 0.002f), new Vector3(len - 0.26f, h - 0.06f, 1f), mat);
-        face.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
-        // 틀 (위·아래·양 끝)
+        // 상가 빌딩(KTowerSigns, split)에 9.5m가 넘게 걸린 간판(kind 0)은 실제 거리처럼 간판 둘로 나눈다 (가로 간판은 10m·건물 폭 80% 이하): 오른쪽 것은 다른 세입자, 꺼진 간판.
+        // 들어갈 수 있는 상점·잡상인 건물(City.cs·Ruins.cs)은 안의 가게와 간판이 한 집이라 나누지 않는다.
+        // 나누는 자리·두 번째 상호는 간판 자리(높이 포함)로 정한 따로 된 난수에서 뽑는다 — 도시의 난수 r은 예전과 같은 수를 같은 차례로 쓴다.
+        // 걸린 간판의 몸통에는 충돌이 없어(떨어진 간판 kind 2만 있다) 내비메시·배치는 그대로다
+        var pr = KRandom(new Vector3(center.x + center.y * 13.7f, 0f, center.z - center.y * 7.1f), 71);
+        float cut = split && kind == 0 && len > 9.5f && shop != KTraderShop ? (float)(0.42 + 0.16 * pr.NextDouble()) : 1f;
+        int shop2 = (shop + 1 + pr.Next(KTraderShop - 1)) % KTraderShop;
+        Renderer firstFace = null;
+        // 켜진 간판 가운데 절반만 불이 들어온다 (도시 씬만, 도시 난수와 무관한 차례 세기). 꺼진 쪽도 아래에서 도시 난수는 예전처럼 뽑는다
+        bool litOn = lit && kind != 2 && (!kTripoCity || (kLitSigns++ % 2) == 0);
+        var letterTiers = new List<Renderer>(); // 약국 입체 글자 (켜진 간판이면 함께 깜빡인다)
+        float px0 = 0f, pl0 = len; // 첫 조각(켜진 간판이면 빛나는 쪽)의 가운데·길이: 등과 스파크 자리를 그 조각에 맞춘다
         var trim = new List<CombineInstance>();
-        KPart(trim, new Vector3(len - 0.16f, 0.04f, dep + 0.02f), 1f, new Vector3(0, h / 2f, 0), Quaternion.identity);
-        KPart(trim, new Vector3(len - 0.16f, 0.04f, dep + 0.02f), 1f, new Vector3(0, -h / 2f, 0), Quaternion.identity);
-        foreach (float x in new[] { -(len - 0.2f) / 2f, (len - 0.2f) / 2f })
-            KPart(trim, new Vector3(0.04f, h + 0.02f, dep + 0.02f), 1f, new Vector3(x, 0, 0), Quaternion.identity);
-        // 걸이 (벽 쪽 받침 둘)
-        if (kind != 2)
-            foreach (float x in new[] { -len * 0.35f, len * 0.35f })
-                KPart(trim, new Vector3(0.06f, 0.06f, 0.14f), 1f, new Vector3(x, h / 2f - 0.1f, dep / 2f + 0.06f), Quaternion.identity);
-        CombineInto(sg, "Trim", trim, M["steelGrey"]);
-        if (lit && kind != 2)
+        for (int part = 0; part < (cut < 1f ? 2 : 1); part++)
         {
-            var l = PointLight("SignLight", sg, new Vector3(0, -h / 2f - 0.2f, -0.7f), new Color(1f, 0.92f, 0.8f), 5f, 8f);
+            // part 0 = 왼쪽(또는 전체), part 1 = 오른쪽. 두 조각의 몸통 사이는 0.5m 빈 벽
+            float pa = part == 0 ? -len / 2f : -len / 2f + len * cut + 0.15f;
+            float pb = cut >= 1f ? len / 2f : (part == 0 ? -len / 2f + len * cut - 0.15f : len / 2f);
+            float pl = pb - pa, px = (pa + pb) / 2f;
+            Box("Body", sg, new Vector3(px, 0, 0), new Vector3(pl - 0.2f, h, dep), M["tire"], 1f, kind == 2);
+            var pmat = part == 0 ? mat : M["sign" + shop2];
+            // 삼일약국(상호 1)은 Tripo 입체 글자: 앞면의 상호 칸은 바탕만 칠하고 그 앞에 글자를 세운다 (도시 씬만, 판·재질이 있을 때)
+            // 상호마다 Tripo 입체 글자 (2026-12-05 사용자 "모든 가게들의 간판을 업그레이드"): 판·재질이 있는 상호만, 도시 씬만
+            int pshop = part == 0 ? shop : shop2;
+            bool letters3d = kTripoCity && kind != 2 && T31LettersReady(pshop);
+            var fr = KSignFace(sg, px, pl - 0.26f, h - 0.06f, -dep / 2f - 0.002f, pmat, pr, letters3d, out float mainX, out float mainW);
+            if (letters3d)
+            {
+                // 글자가 빛나는 것은 사용자가 정한 빛나는 상호(KGlowingSigns)만 — 나머지 켜진 간판은 판만 빛난다
+                bool letLit = part == 0 && litOn && System.Array.IndexOf(KGlowingSigns, pshop) >= 0;
+                var lt = T31ShopLetters(sg, pshop, px + mainX + mainW / 2f, mainW, h - 0.06f, -dep / 2f - 0.002f, letLit);
+                if (lt != null && letLit) letterTiers.AddRange(lt); // 빛나지 않는 글자는 함께 깜빡이지 않는다 (판만 깜빡임: 꺼질 때 글자가 검게 죽지 않게)
+            }
+            if (part == 0) { firstFace = fr; px0 = px; pl0 = pl; }
+            // 틀 (위·아래·양 끝)
+            KPart(trim, new Vector3(pl - 0.16f, 0.04f, dep + 0.02f), 1f, new Vector3(px, h / 2f, 0), Quaternion.identity);
+            KPart(trim, new Vector3(pl - 0.16f, 0.04f, dep + 0.02f), 1f, new Vector3(px, -h / 2f, 0), Quaternion.identity);
+            foreach (float x in new[] { px - (pl - 0.2f) / 2f, px + (pl - 0.2f) / 2f })
+                KPart(trim, new Vector3(0.04f, h + 0.02f, dep + 0.02f), 1f, new Vector3(x, 0, 0), Quaternion.identity);
+            // 걸이 (벽 쪽 받침 둘)
+            if (kind != 2)
+                foreach (float x in new[] { px - pl * 0.35f, px + pl * 0.35f })
+                    KPart(trim, new Vector3(0.06f, 0.06f, 0.14f), 1f, new Vector3(x, h / 2f - 0.1f, dep / 2f + 0.06f), Quaternion.identity);
+        }
+        CombineInto(sg, "Trim", trim, M["steelGrey"]);
+        if (lit && kind != 2 && !litOn)
+        {
+            // 꺼진 간판: 도시 난수는 예전처럼 두 번 뽑고(스파크 자리·확률) 버린다. 앞면은 빛나지 않는 재질
+            KF(r, -len * 0.35f, len * 0.35f);
+            KF(r, 0.25f, 0.5f);
+            if (firstFace != null) firstFace.sharedMaterial = M["sign" + shop];
+        }
+        else if (lit && kind != 2)
+        {
+            var l = PointLight("SignLight", sg, new Vector3(px0, -h / 2f - 0.2f, -0.7f), new Color(1f, 0.92f, 0.8f), 5f, 8f);
             Flicker(l, 0.45f, 11f, true);
             // 고장 난 전기: 글자 빛이 들어왔다 나가고 가끔 노란 스파크가 파지직 튄다 (런타임 SignFlicker)
             var sf = sg.gameObject.AddComponent<SignFlicker>();
-            sf.face = face.GetComponent<MeshRenderer>();
+            sf.face = firstFace;
             sf.lamp = l;
-            sf.sparkLocal = new Vector3(KF(r, -len * 0.35f, len * 0.35f), -h / 2f + 0.02f, -dep / 2f);
+            sf.sparkLocal = new Vector3(px0 + KF(r, -len * 0.35f, len * 0.35f) / len * pl0, -h / 2f + 0.02f, -dep / 2f); // 뽑는 수는 예전 그대로, 첫 조각 안으로 옮긴다
             sf.sparkNormal = Vector3.back;
             sf.sparkChance = (float)KF(r, 0.25f, 0.5f);
+            if (letterTiers.Count > 0) sf.extraFaces = letterTiers.ToArray();
         }
+    }
+
+    // 가로 간판 앞면: 그림판(SignPixels)의 칸을 원래 비율(4:1)로 놓고, 남는 길이는 바탕 칸을 4:1 조각으로 이어 붙인다. 글자는 늘어나지 않는다.
+    //  - 판이 칸 하나보다 짧거나 비슷하면(≤1.06배) 상호 칸 하나를 판에 맞춘다 (칸보다 짧은 판에서는 그만큼 좁아진다: 문을 비킨 떨어진 간판 3m면 23%. 예전과 같다)
+    //  - 상호 칸 둘 + 여백이 들어가는 긴 판(높이의 8.7배 이상)은 왼쪽에 상호, 남은 자리 가운데에 전화번호 칸
+    //  - 그 사이는 상호 칸을 가운데 또는 왼쪽(간판 자리 난수 pr)에
+    // 바탕 조각은 칸에서 멀어지는 쪽으로 이어 붙여 칸과 맞닿는 곳의 무늬가 이어진다 (칸 왼쪽은 u 1에서 끝나고, 오른쪽은 u 0에서 시작).
+    // 한 메시(Face)로 합쳐 SignFlicker가 예전처럼 렌더러 하나를 깜빡인다. cx = 판 가운데 x, z = 앞면 깊이 (sg 로컬, 보는 쪽 -z)
+    // blankMain: 상호 칸에 그림 대신 바탕만 (그 앞에 입체 글자를 세울 때). mainX·mainW: 상호 칸의 왼쪽 끝(판 가운데 기준)과 폭
+    static Renderer KSignFace(Transform sg, float cx, float W, float H, float z, Material mat, System.Random pr, bool blankMain, out float mainX, out float mainW)
+    {
+        const float inset = 2f / (KSignRowH * 3); // 줄 경계에서 이웃 줄이 번지지 않게 2px 안쪽
+        var mainUV = blankMain ? new Rect(0f, inset, 1f, 1f / 3f - 2f * inset) : new Rect(0f, 2f / 3f + inset, 1f, 1f / 3f - 2f * inset);
+        var telUV = new Rect(0f, 1f / 3f + inset, 1f, 1f / 3f - 2f * inset);
+        float bgV0 = inset, bgV1 = 1f / 3f - inset;
+        var q = new KQuads();
+        float tw = 4f * H; // 칸 하나·바탕 조각 하나의 폭
+        bool left = pr.NextDouble() < 0.35; // 전화번호 칸이 없는 중간 길이 판에서 상호를 왼쪽에
+        System.Action<float, float, Rect> Panel = (x0, wdt, uv) => q.Add(new Vector3(cx + x0 + wdt / 2f, 0, z), Vector3.back, wdt, H, uv);
+        // 바탕 채우기: [a, b] 구간을 dir 쪽으로 이어 붙인다. dir +1 = a에서 시작해 오른쪽으로 (u 0부터), -1 = b에서 시작해 왼쪽으로 (u 1에서 끝)
+        System.Action<float, float, int> Fill = (a, b, dir) =>
+        {
+            float g = b - a;
+            if (g < 1e-4f) return;
+            int full = Mathf.FloorToInt(g / tw);
+            float rem = g - full * tw;
+            for (int k = 0; k < full; k++)
+            {
+                float x0 = dir > 0 ? a + k * tw : b - (k + 1) * tw;
+                Panel(x0, tw, new Rect(0f, bgV0, 1f, bgV1 - bgV0));
+            }
+            if (rem > 1e-4f)
+            {
+                float f = rem / tw;
+                if (dir > 0) Panel(a + full * tw, rem, new Rect(0f, bgV0, f, bgV1 - bgV0));
+                else Panel(a, rem, new Rect(1f - f, bgV0, f, bgV1 - bgV0));
+            }
+        };
+        float L = -W / 2f, R = W / 2f;
+        mainX = L; mainW = W;
+        if (W <= tw * 1.06f) Panel(L, W, mainUV);
+        else if (W >= 2f * tw + 0.7f * H)
+        {
+            float m0 = L + 0.35f * H, m1 = m0 + tw;
+            // 전화번호 칸은 남은 자리 가운데쯤, 다만 상호 칸과의 사이가 바탕 조각의 정수배가 되게 (그래야 전화 칸 왼쪽 무늬가 이어진다. 남는 길이는 오른쪽 끝으로 간다)
+            float t0 = m1 + Mathf.Floor(((m1 + R) / 2f - tw / 2f - m1) / tw + 0.5f) * tw;
+            t0 = Mathf.Min(t0, R - tw);
+            float t1 = t0 + tw;
+            Fill(L, m0, -1);
+            Panel(m0, tw, mainUV);
+            mainX = m0; mainW = tw;
+            Fill(m1, t0, +1);
+            Panel(t0, tw, telUV);
+            Fill(t1, R, +1);
+        }
+        else
+        {
+            float m0 = left ? Mathf.Min(L + 0.35f * H, R - tw) : -tw / 2f, m1 = m0 + tw; // 판이 짧아 여백이 안 나오면 칸이 판 밖으로 나가지 않게
+            Fill(L, m0, -1);
+            Panel(m0, tw, mainUV);
+            mainX = m0; mainW = tw;
+            Fill(m1, R, +1);
+        }
+        KQuadsPad24(q);
+        KQuadsInto(sg, "Face", q, mat);
+        var face = sg.GetChild(sg.childCount - 1).GetComponent<MeshRenderer>();
+        GameObjectUtility.SetStaticEditorFlags(face.gameObject, 0); // 예전 앞면(Prim 사각형)처럼 정적 묶음에 넣지 않는다 (깜빡이는 간판이 재질 사본을 쓴다)
+        return face;
     }
 
     // 돌출 간판: 바깥 면 side의 along 자리, y 높이에 벽에서 0.55m 나와 선다 (브래킷 둘)
@@ -635,6 +919,7 @@ public static partial class GameSceneBuilder
         var glass = new List<CombineInstance>();
         var sash = new List<CombineInstance>();
         var shards = new List<CombineInstance>();
+        var vinylWins = new List<KVinylWin>();
         for (int f = 0; f < floors; f++)
         {
             float y = baseY + f * 3.2f + 1.7f;
@@ -650,6 +935,7 @@ public static partial class GameSceneBuilder
                     var p = FacePoint(side, u, y, x0, z0, w, d) + outN * 0.03f;
                     var q = side < 2 ? Quaternion.identity : Quaternion.Euler(0, 90, 0);
                     bool broken = r.NextDouble() < 0.12;
+                    if (!broken && f < 3) vinylWins.Add(new KVinylWin { f = f, side = side, p = p, outN = outN });
                     if (!broken) glass.Add(new CombineInstance { mesh = BoxMesh(new Vector3(1.04f, 1.44f, 0.04f), 1f), transform = Matrix4x4.TRS(p, q, Vector3.one) });
                     else
                         for (int s = 0; s < 3; s++)
@@ -666,6 +952,57 @@ public static partial class GameSceneBuilder
         CombineInto(g, "UpperGlass", glass, M["glass"]);
         CombineInto(g, "UpperSash", sash, M["whitePaint"]);
         CombineInto(g, "UpperShards", shards, M["glass"]);
+        KWindowVinyl(g, x0, z0, vinylWins);
+    }
+
+    struct KVinylWin { public int f, side; public Vector3 p, outN; }
+
+    // 2~4층 창문 시트지 (2026-12-04): 층·면마다 가끔 세입자 한 집 — 상호를 창 한 칸에 한 글자씩 (학·원), 가끔 빠진 글자, 가끔 아래쪽에 전화번호.
+    // 창 자리는 KUpperWindows가 이미 뽑은 값만 쓰고(깨진 창은 뺀다), 고르는 수는 건물 자리로 정한 따로 된 난수 (도시 난수 r은 그대로).
+    // 재질이 없는 씬(컷씬·메인 메뉴는 이 재질을 불러오지 않는다)에서는 하지 않는다
+    static void KWindowVinyl(Transform g, float x0, float z0, List<KVinylWin> wins)
+    {
+        if (wins.Count == 0 || !M.TryGetValue("windowVinyl", out var mat) || mat == null) return;
+        var vr = KRandom(g.TransformPoint(new Vector3(x0, 0, z0)), 75);
+        var q = new KQuads();
+        const float cw = 128f / 1024f, ch = 128f / KVinylH;
+        for (int f = 0; f < 3; f++)
+            for (int side = 0; side < 4; side++)
+            {
+                var row = wins.FindAll(v => v.f == f && v.side == side);
+                if (row.Count == 0 || vr.NextDouble() > 0.45) continue;
+                // 밖에서 볼 때 왼쪽 → 오른쪽 차례로 (면마다 따라 재는 방향이 달라 그대로 두면 '장구당'처럼 거꾸로 읽힌다)
+                var rightDir = Vector3.Cross(row[0].outN, Vector3.up);
+                row.Sort((a, b) => Vector3.Dot(a.p, rightDir).CompareTo(Vector3.Dot(b.p, rightDir)));
+                string word = KVinylWords[vr.Next(KVinylWords.Length)];
+                bool yellow = vr.NextDouble() < 0.35;
+                if (row.Count >= word.Length)
+                {
+                    int start = vr.Next(row.Count - word.Length + 1);
+                    for (int k = 0; k < word.Length; k++)
+                    {
+                        if (vr.NextDouble() < 0.1) continue; // 떨어져 나간 글자
+                        int c = KVinylSyl.IndexOf(word[k]);
+                        var v = row[start + k];
+                        var uv = new Rect((c % 8) * cw, ((yellow ? 3 : 1) + c / 8) * ch, cw, ch);
+                        q.Add(v.p + v.outN * 0.025f + Vector3.up * 0.14f, v.outN, 0.8f, 0.8f, uv);
+                    }
+                }
+                if (vr.NextDouble() < 0.5)
+                {
+                    var v = row[vr.Next(row.Count)];
+                    q.Add(v.p + v.outN * 0.025f + Vector3.up * -0.48f, v.outN, 0.92f, 0.23f, new Rect(yellow ? 0.5f : 0f, 0f, 0.5f, ch));
+                }
+            }
+        KQuadsPad24(q);
+        KQuadsInto(g, "WindowVinyl", q, mat);
+    }
+
+    // 정점이 꼭 24개(사각형 6장)인 메시는 FixCoplanarFaces가 상자로 보고 2mm 줄일 수 있다: 쓰지 않는 정점 하나를 더한다 (MqMesh·PkBuf와 같은 방식)
+    static void KQuadsPad24(KQuads q)
+    {
+        if (q.v.Count != 24) return;
+        q.v.Add(q.v[0]); q.n.Add(q.n[0]); q.uv.Add(q.uv[0]);
     }
 
     // ---------- 옥상·홈통·계량기 ----------

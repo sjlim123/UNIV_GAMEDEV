@@ -44,7 +44,7 @@ public static partial class GameSceneBuilder
         var aptNum = new List<Color32[]>();
         // 글자·크기는 KText가 그릴 때마다 스스로 요청한다 (미리 큰 크기로 요청하면 글꼴 텍스처만 찬다)
         var dohyeon = KFontFor("Fonts/DoHyeon-Regular", "삼일아파트동SAMILPT");
-        var pretendard = KFontFor("Fonts/Pretendard-Bold", "삼일아파트동SAMILPT");
+        var pretendard = KFontFor("Fonts/Pretendard-Bold", "삼일아파트동SAMILPTRMEN0123·");
         var aptPlate = new List<Color32[]>();
         foreach (int n in new[] { 101, 102, 103 }) { aptNum.Add(AptStripePixels(n, dohyeon)); aptPlate.Add(AptPlatePixels(n, dohyeon)); }
         var gate = AptGatePixels(dohyeon, pretendard);
@@ -54,7 +54,7 @@ public static partial class GameSceneBuilder
             M["aptNum" + i] = KLitMat("M_AptStripe_" + (101 + i), KSaveTex("apt_stripe_" + (101 + i), aptNum[i], 192, 2048, KTexKind.Color, false), null, Color.white, 0.2f, 0f);
             M["aptPlate" + i] = KLitMat("M_AptPlate_" + (101 + i), KSaveTex("apt_plate_" + (101 + i), aptPlate[i], 256, 64, KTexKind.Color, false), null, Color.white, 0.35f, 0f);
         }
-        M["aptGate"] = KLitMat("M_AptGate", KSaveTex("apt_gate", gate, 1024, 256, KTexKind.Color, false), null, Color.white, 0.3f, 0f);
+        M["aptGate"] = KLitMat("M_AptGate", KSaveTex("apt_gate", gate, 2048, 128, KTexKind.Color, false, maxSize: 2048), null, Color.white, 0.3f, 0f); // 8×0.5m 판과 같은 16:1
         M["aptWall"] = TexMat("M_AptWall", "concrete_wall_008", new Color(0.8f, 0.76f, 0.7f), 0.1f);
         M["aptBand"] = TexMat("M_AptBand", "concrete_wall_008", new Color(0.55f, 0.5f, 0.46f), 0.1f);
         M["aptRail"] = TexMat("M_AptRail", "rusty_metal_02", new Color(0.35f, 0.36f, 0.38f), 0.4f, 0.5f);
@@ -114,21 +114,22 @@ public static partial class GameSceneBuilder
         return res;
     }
 
-    // 정문 표지 1024×256: 돌판에 '삼일아파트'
+    // 정문 표지 2048×128: 돌판 가운데 큰 '삼일아파트', 양옆에 영문 이름과 동 번호. 판(8×0.5m)과 같은 16:1 (예전 1024×256은 글자가 4배 넓어 보였다, 2026-12-04)
     static Color32[] AptGatePixels(KFont big, KFont small)
     {
-        const int w = 1024, h = 256;
+        const int w = 2048, h = 128;
         var px = new Color[w * h];
         for (int j = 0; j < h; j++)
             for (int i = 0; i < w; i++)
             {
-                float n = GrimeFbm(i, j, 1024, 20, 4, 4300);
+                float n = GrimeFbm(i, j, 2048, 40, 4, 4300); // 8m 판 전체에서 한 번 (1024 주기면 왼쪽·오른쪽 반이 같은 무늬)
                 var c = new Color(0.3f, 0.3f, 0.32f) * (0.8f + 0.4f * n);
-                if (GrimeNoise(i, j, 1024, 256, 4400) > 0.9f) c *= 1.4f;
+                if (GrimeNoise(i, j, 2048, 512, 4400) > 0.9f) c *= 1.4f;
                 px[j * w + i] = c;
             }
-        KText(px, w, h, big, "삼일아파트", 128, w * 0.5f, h * 0.58f, new Color(0.9f, 0.86f, 0.78f), 0.5f, KTextMaxRequest);
-        KText(px, w, h, small, "SAMIL APT · 101 - 103", 36, w * 0.5f, h * 0.2f, new Color(0.75f, 0.72f, 0.66f), 0.5f);
+        KText(px, w, h, big, "삼일아파트", 96, w * 0.5f, h * 0.5f, new Color(0.9f, 0.86f, 0.78f), 0.5f, KTextMaxRequest);
+        KText(px, w, h, small, "SAMIL APARTMENT", 34, w * 0.16f, h * 0.5f, new Color(0.75f, 0.72f, 0.66f), 0.5f);
+        KText(px, w, h, small, "101 · 102 · 103동", 34, w * 0.84f, h * 0.5f, new Color(0.75f, 0.72f, 0.66f), 0.5f);
         var res = new Color32[w * h];
         for (int k = 0; k < res.Length; k++) { px[k].a = 1f; res[k] = KC(px[k]); }
         return res;
@@ -248,6 +249,17 @@ public static partial class GameSceneBuilder
         foreach (float s in new[] { -1f, 1f })
         {
             float sy0 = 0.3f, sy1 = (damaged && s > 0 ? endH : h) - 0.2f; // 파손 동의 날아간 끝은 토막 높이까지만
+            float full = h - 0.2f - sy0;
+            if (sy1 - sy0 < full - 0.01f)
+            {
+                // 파손 동의 토막 쪽 띠: 그림을 줄이지 않고 아래에서부터 토막 높이만큼만 쓴다 (7m 높이 번호가 원래 비율로 남는다, 2026-12-04.
+                // 예전에는 띠 그림 전체를 짧은 판에 눌러 담아 글자가 세로로 1.75배 눌렸다)
+                var sq = new KQuads();
+                sq.Add(new Vector3(s * (width / 2f + 0.012f), (sy0 + sy1) / 2f, 0), new Vector3(s, 0, 0), 3.6f, sy1 - sy0, new Rect(0f, 0f, 1f, (sy1 - sy0) / full));
+                KQuadsInto(g, "NumberStripe", sq, M["aptNum" + numIndex]);
+                GameObjectUtility.SetStaticEditorFlags(g.GetChild(g.childCount - 1).gameObject, 0);
+                continue;
+            }
             var face = Prim(PrimitiveType.Quad, "NumberStripe", g, new Vector3(s * (width / 2f + 0.012f), (sy0 + sy1) / 2f, 0), new Vector3(3.6f, sy1 - sy0, 1f), M["aptNum" + numIndex], new Vector3(0, s > 0 ? -90f : 90f, 0));
             face.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
         }

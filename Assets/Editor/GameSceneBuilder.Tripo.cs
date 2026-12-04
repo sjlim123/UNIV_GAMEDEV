@@ -90,6 +90,13 @@ public static partial class GameSceneBuilder
         { "apt_control_panel_01",     new TripoSpec(new Color(0.55f, 0.55f, 0.55f), 0.3f, 0.3f, 0f) },
         { "apt_machine_room_door_01", new TripoSpec(new Color(0.6f, 0.6f, 0.6f), 0.4f, 0.3f, 0f) },
         { "apt_fluorescent_lamp_01",  new TripoSpec(new Color(0.6f, 0.6f, 0.6f), 0.2f, 0.3f, 0f) },
+        // 방공호 문짝 4종 (12-04 웹 스튜디오 H3.5 프리뷰, 맵 리팩토링 3라운드). 앞이 +Z. 판·재질·놓기는 GameSceneBuilder.TripoShelterDoors.cs. 수납장은 Tripo 수납장 몸체와 같은 값
+        { "shelter_sliding_door_01",  new TripoSpec(new Color(0.7f, 0.7f, 0.7f), 0.4f, 0.3f, 0f) },
+        { "shelter_blast_door_01",    new TripoSpec(new Color(0.7f, 0.7f, 0.7f), 0.35f, 0.3f, 0f) },
+        { "shelter_locker_door_01",   new TripoSpec(new Color(0.8f, 0.8f, 0.8f), 0.3f, 0.25f, 0f) },
+        { "shelter_bulkhead_door_01", new TripoSpec(new Color(0.6f, 0.6f, 0.6f), 0.4f, 0.3f, 0f) }, // 출발 연출에서 0.56 m 앞에서 손전등을 받는다: 하얗게 날지 않게 어둡게
+        // 메인 메뉴 터널 바닥 판 (12-04 웹 스튜디오 H3.5 프리뷰, 메뉴 품질 작업). 쇠붙이 없는 콘크리트, 비에 젖어 조금 매끈. 판·재질·놓기는 GameSceneBuilder.TripoMenuFloor.cs
+        { "menu_tunnel_floor_01",     new TripoSpec(new Color(0.85f, 0.85f, 0.85f), 0f, 0.3f, 0f) },
     };
 
     // 도시 씬을 만드는 동안만 켠다: 같은 함수(소화전·정류장·불 드럼통 등)를 메인 메뉴·컷씬도 쓰지만, 사용자가 정할 때까지 그 씬들은 예전 모습 그대로 둔다

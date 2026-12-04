@@ -137,7 +137,10 @@ public static partial class GameSceneBuilder
 
         // 작은 소품(천장 전등·벽 비상등·보급 상자·배전함·물통·옛 통로 잔해)의 겉모습을 Tripo 모델로 (콜라이더·불빛 그대로, GameSceneBuilder.TripoShelterProps.cs)
         Debug.Log("[GameSceneBuilder] Shelter: Tripo 작은 소품 — " + TripoShelterProps(root, t));
+        // 문짝 4종(미닫이·방폭문·수납장 두 짝·출구 격벽 문)의 겉모습을 Tripo 모델로 (충돌체·이름·자리·스크립트 그대로, 핸드휠·문틀·레일·손잡이는 그대로, GameSceneBuilder.TripoShelterDoors.cs)
+        TsShelterDoors(root);
         ShelterFixturePass(root); // 천장 배관·전선관 등 설비 꾸밈 (콜라이더 없음. Tripo 소품 패스 뒤, 길 찾기 지도 굽기 전. GameSceneBuilder.ShelterPipes.cs)
+        ShelterDoorHardwarePass(root); // 문 넷의 둘레(핸드휠·문틀·레일·경첩)를 코드 메시로 (콜라이더 없음. 문짝 모델 TsShelterDoors와 설비 패스 뒤: 설비 패스의 재질을 쓴다. GameSceneBuilder.ShelterDoors.cs)
 
         // 내비메시 굽기 (정전 때 들어온 좀비가 다닐 길). 방폭문은 빼고 구워 문간이 통로와 이어지게 한다
         var surface = root.gameObject.AddComponent<NavMeshSurface>();

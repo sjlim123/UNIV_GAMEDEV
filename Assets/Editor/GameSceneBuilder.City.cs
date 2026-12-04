@@ -122,6 +122,7 @@ public static partial class GameSceneBuilder
         if (kTripoCity) Debug.Log($"[GameSceneBuilder] City: Tripo 트럭 {TripoTruckColliders(geo)}대의 긴 짐칸에 콜라이더를 더함 (굽기 직전)");
         if (kTripoCity) Debug.Log($"[GameSceneBuilder] City: Tripo 남은 소품 1차 (잔해·상자·방호벽·모래주머니): {TripoCityRound1(geo)} (굽기 직전, 겉모습만)");
         if (kTripoCity) Debug.Log($"[GameSceneBuilder] City: Tripo 남은 소품 2차 (매트리스·계산대·쓰레기통·물탱크·콘크리트 판·볼라드): {TripoCityRound2(geo)} (굽기 직전, 겉모습만)");
+        if (kTripoCity) Debug.Log($"[GameSceneBuilder] City: THE 31 정문·경비실 (Tripo, 2026-12-04): {TripoThe31Gates(geo)} (굽기 직전, 기둥 충돌은 보이는 돌기둥 크기로)");
         var surface = geo.gameObject.AddComponent<NavMeshSurface>();
         surface.collectObjects = CollectObjects.Children;
         surface.useGeometry = NavMeshCollectGeometry.PhysicsColliders;
@@ -1647,13 +1648,16 @@ public static partial class GameSceneBuilder
                 Box("RibWall", t, new Vector3(side * (rad - 0.06f), H / 2, z), new Vector3(0.12f, H, 0.22f), M["metal"], 1f, false);
         }
         // 입구: 두꺼운 콘크리트 머리벽(아치)과 양옆 기둥·위 블록이 둘레 벽의 틈(8m)을 메운다. 아치 안쪽 테두리에 경고 줄무늬
-        Arch(t, "Headwall", rad, 1.8f, new Vector3(0, H, 0.3f), 1.4f, M["cracked"], 16, 2f);
+        // 12-04 (엔딩 크레인 장면에서 사용자 지적 "구멍 주위가 부들부들"): 아치 토막·옆 기둥·위 블록의 앞면이 같은 z(1.0)에서 겹쳐 깜빡이고 토막마다 결이 돌았다.
+        // 덩어리들은 앞면만 2 cm 뒤로 물리고(길이 1.38, 가운데 0.29), 앞면은 반원 구멍이 뚫린 판 한 장(KTunnelFacePlate, 평면 UV /4)으로 덮는다. 난수는 쓰지 않는다
+        Arch(t, "Headwall", rad, 1.8f, new Vector3(0, H, 0.29f), 1.38f, M["cracked"], 16, 2f);
         foreach (var side in new[] { -1f, 1f })
         {
-            Box("HeadwallSide", t, new Vector3(side * (rad + 0.5f + 0.65f), 5f, 0.3f), new Vector3(1.3f, 10f, 1.4f), M["cracked"], 4f, true);
-            Box("CollarWall", t, new Vector3(side * (rad + 0.35f), H / 2, 0.3f), new Vector3(0.7f, H, 1.4f), M["dirty"], 2f);
+            Box("HeadwallSide", t, new Vector3(side * (rad + 0.5f + 0.65f), 5f, 0.29f), new Vector3(1.3f, 10f, 1.38f), M["cracked"], 4f, true);
+            Box("CollarWall", t, new Vector3(side * (rad + 0.35f), H / 2, 0.29f), new Vector3(0.7f, H, 1.38f), M["dirty"], 2f);
         }
-        Box("HeadwallTop", t, new Vector3(0, 7f, 0.3f), new Vector3(8f, 6f, 1.4f), M["cracked"], 4f, true);
+        Box("HeadwallTop", t, new Vector3(0, 7f, 0.29f), new Vector3(8f, 6f, 1.38f), M["cracked"], 4f, true);
+        KTunnelFacePlate(t, rad, H, 4.0f, 10f, 1.0f, M["cracked"], 4f);
         Arch(t, "Hazard", rad - 0.02f, 0.06f, new Vector3(0, H, 0.03f), 0.06f, M["blastStripe"], 24, 1f);
         // 안쪽 끝은 어둠 (검은 벽과 천장)
         Box("BackWall", t, new Vector3(0, 1.7f, -L - 0.15f), new Vector3(rad * 2 + 0.6f, 3.4f, 0.3f), M["tire"], 1f, false);

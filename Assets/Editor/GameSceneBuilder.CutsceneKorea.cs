@@ -39,6 +39,9 @@ public static partial class GameSceneBuilder
             KoreaApartmentMaterials();
         }
         if (!M.ContainsKey("soot") || !M.ContainsKey("ashPile")) RuinMaterials();
+        // 창문 시트지·LED 전광판은 도시 씬에만 (2026-12-04): 같은 에디터에서 도시를 먼저 만들었으면 M에 남아 있으므로 지워, 컷씬·메인 메뉴 결과가 늘 같게 한다
+        M.Remove("windowVinyl");
+        M.Remove("ledBar");
         M["parkPaint"] = M["paintW"];
     }
 

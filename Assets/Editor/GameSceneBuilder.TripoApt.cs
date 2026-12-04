@@ -160,10 +160,17 @@ public static partial class GameSceneBuilder
         foreach (var t in geo.GetComponentsInChildren<Transform>(true))
         {
             if (t == null || t.parent == null) continue;
-            if (t.name == "GuardBooth") { if (TaGuardBooth(t)) add("apt_guard_booth_01"); }
+            if (t.name == "GuardBooth")
+            {
+                // 2026-12-04 사용자 'THE 31' 경비실: 새 디자인 판·재질이 있으면 그것으로 (GameSceneBuilder.TripoThe31.cs), 없으면 예전 경비실 모델
+                if (T31Ready(T31BoothId)) { if (T31PlaceBooth(t)) add(T31BoothId); }
+                else if (TaGuardBooth(t)) add("apt_guard_booth_01");
+            }
             else if (t.name == "Slide" && t.parent.name == "Playground") { if (TaSlide(t)) add("apt_slide_01"); }
             else if (t.name == "RelayCabinet") { if (TaRelayCabinet(t)) add("apt_relay_cabinet_01"); }
         }
+
+        add(TripoThe31Apt102Gate(geo)); // 'THE 31' 정문 (돌기둥 충돌은 보이는 기둥 크기로, 게시판은 새 기둥 앞면으로)
 
         // 렌더러 하나씩
         foreach (var r in geo.GetComponentsInChildren<MeshRenderer>(true))
