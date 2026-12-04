@@ -21,6 +21,7 @@ public class Door : Interactable
     float leafWidth = 1.3f, leafHeight = 2.25f;
 
     public bool IsOpen => Mathf.Abs(targetAngle) > 1f;
+    public Vfx.DoorKind Kind => kind; // 나무·철·황금 (감염자가 두드리고 부수는 소리를 고를 때)
     // 문짝 가운데 (경첩이 아니라): 감염자가 문 앞에 붙었는지 볼 때 쓴다
     public Vector3 LeafCenter => transform.TransformPoint(new Vector3(leafWidth * 0.5f, 1f, 0));
     // 닫힌 문의 앞쪽 방향 (문틀 기준, OpenAwayFrom과 같은 축)
@@ -115,7 +116,10 @@ public class Door : Interactable
         OpenAwayFrom(from);
         closing = false;
         burstUntil = Time.time + 0.6f; // 예전에는 speed를 8로 바꾼 채 두어, 한 번 부서진 문은 그 뒤로 늘 빨리 여닫혔다
-        ProceduralAudio.PlayAt(ProceduralAudio.DoorSlam(), transform.position, 1f, 0.8f);
+        // 나무 문은 쪼개지며 벌컥 열리는 녹음 (Action/door_break, 12-03). 철문이거나 녹음이 없으면 예전 문 쾅 소리
+        var burst = kind == Vfx.DoorKind.Wood ? EffectAudio.Action("door_break") : null;
+        if (burst != null) ProceduralAudio.PlayAt(burst, LeafCenter, 1f, Random.Range(0.94f, 1.04f));
+        else ProceduralAudio.PlayAt(ProceduralAudio.DoorSlam(), transform.position, 1f, 0.8f);
         Debris(2.2f);
     }
 

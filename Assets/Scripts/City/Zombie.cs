@@ -691,8 +691,16 @@ public class Zombie : MonoBehaviour, IDamageable
         float breakTime = IsRaider ? 1.6f : IsBoss ? 1.4f : Kind == ZombieKind.Heavy ? 2f : 3.5f;
         float before = doorTimer;
         doorTimer += dt;
-        if (Mathf.Floor(before / 0.8f) != Mathf.Floor(doorTimer / 0.8f))
-            ProceduralAudio.PlayAt(ProceduralAudio.DoorSlam(), near.transform.position, 0.9f, Random.Range(0.9f, 1.1f));
+        // 부서지는 그 프레임에는 두드리지 않는다 (약탈자는 1.6초 = 두드림 두 번째와 같은 순간이라 쾅과 부서짐이 겹쳤다)
+        if (Mathf.Floor(before / 0.8f) != Mathf.Floor(doorTimer / 0.8f) && doorTimer <= breakTime)
+        {
+            // 주먹으로 나무 문을 쾅 두드리는 녹음 (Action/door_pound, 12-03). 거대·보스는 더 낮고 크게. 철문이거나 녹음이 없으면 예전 문 쾅 소리
+            // 나무 문: 두드림 녹음 4개에 예전 문 쾅(World/door_slam 3개)을 다섯 번에 한 번꼴로 섞어 더 다양하게 (12-04)
+            var pound = near.Kind == Vfx.DoorKind.Wood && Random.value >= 0.2f ? EffectAudio.Action("door_pound") : null;
+            bool heavy = HeavyBody;
+            if (pound != null) ProceduralAudio.PlayAt(pound, near.LeafCenter, heavy ? 1f : 0.85f, heavy ? Random.Range(0.78f, 0.88f) : Random.Range(0.93f, 1.07f));
+            else ProceduralAudio.PlayAt(ProceduralAudio.DoorSlam(), near.transform.position, 0.9f, Random.Range(0.9f, 1.1f));
+        }
         if (doorTimer > breakTime) { near.ForceOpen(transform.position); doorTimer = 0; }
     }
 
