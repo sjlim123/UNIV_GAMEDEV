@@ -307,6 +307,7 @@ public static partial class GameSceneBuilder
             float bl = doorSide < 2 ? W : D, by = roofY + 0.2f;
             KBanner(g, FacePoint(doorSide, bl * 0.22f, by, X0, Z0, W, D) + outN * 0.1f, FacePoint(doorSide, bl * 0.78f, by, X0, Z0, W, D) + outN * 0.1f, outN, shopRng.Next(KBanners.Length), shopRng);
         }
+        KClearSignClutter(g, X0, Z0, W, D); // 간판 띠에 걸린 실외기·돌출 간판 정리 (12-05, 난수 안 씀)
 
         // 출입구: 문을 달거나(70%), 그중 일부는 판자로 막아 앉아서만 기어 들어가게 한다 (도시 배치 난수와 따로 둔 난수)
         bool door = !trader && Chance(0.7);
@@ -766,6 +767,7 @@ public static partial class GameSceneBuilder
         KTowerSigns(g, xSide, zSide, x0, z0, w, d, floors, towerRng);
         KRooftop(g, x0, z0, w, d, h, towerRng);
         KDownpipe(g, zSide, 0.4f, x0, z0, w, d, h);
+        KClearSignClutter(g, x0, z0, w, d); // 간판 띠에 걸린 실외기·돌출 간판 정리 (12-05, 난수 안 씀)
     }
 
     static void CollapsedBuilding(Transform block, Transform points, int ix, int iz)

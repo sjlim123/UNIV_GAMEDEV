@@ -356,6 +356,7 @@ public static partial class GameSceneBuilder
     // '임대문의' LED 전광판 그림 1280×128 (10:1, 판 2.0×0.2m): 검은 바탕에 빨간 점(4px 간격) 글자. 글자를 그린 뒤 점 자리마다 켜고 끈다
     const int KLedW = 1280, KLedH = 128;
     static int kLedBars; // 한 씬에 전광판은 하나 (사용자 결정 2026-12-04: 깜빡이는 전광판 하나 더)
+    static bool kShopLetters; // 컷씬·메인 메뉴 거리(CsKoreaBuilding)의 간판에도 Tripo 입체 글자를 세운다 (2026-12-05 사용자 "컷씬 간판도 입체 글자", "메인 메뉴도 넣기") — 도시는 kTripoCity
     static int kLitSigns; // 도시 씬의 켜진 간판 차례 (짝수 = 불 들어와 깜빡, 홀수 = 꺼짐. 사용자 2026-12-04 "반정도 깜빡 반은 꺼짐")
     static Color32[] LedBarPixels(KFont font)
     {
@@ -702,9 +703,9 @@ public static partial class GameSceneBuilder
             Box("Body", sg, new Vector3(px, 0, 0), new Vector3(pl - 0.2f, h, dep), M["tire"], 1f, kind == 2);
             var pmat = part == 0 ? mat : M["sign" + shop2];
             // 삼일약국(상호 1)은 Tripo 입체 글자: 앞면의 상호 칸은 바탕만 칠하고 그 앞에 글자를 세운다 (도시 씬만, 판·재질이 있을 때)
-            // 상호마다 Tripo 입체 글자 (2026-12-05 사용자 "모든 가게들의 간판을 업그레이드"): 판·재질이 있는 상호만, 도시 씬만
+            // 상호마다 Tripo 입체 글자 (2026-12-05 사용자 "모든 가게들의 간판을 업그레이드"): 판·재질이 있는 상호만, 도시 씬과 컷씬·메인 메뉴 거리(kShopLetters, 12-05)
             int pshop = part == 0 ? shop : shop2;
-            bool letters3d = kTripoCity && kind != 2 && T31LettersReady(pshop);
+            bool letters3d = (kTripoCity || kShopLetters) && kind != 2 && T31LettersReady(pshop);
             var fr = KSignFace(sg, px, pl - 0.26f, h - 0.06f, -dep / 2f - 0.002f, pmat, pr, letters3d, out float mainX, out float mainW);
             if (letters3d)
             {
@@ -863,6 +864,138 @@ public static partial class GameSceneBuilder
     }
 
     // 실외기: 상자 + 앞면 팬 격자(로컬 +z, rot이 바깥을 보게 돌린다) + 받침 브래킷 + 배관
+    // 간판 앞 잡동사니 정리 (2026-12-05 사용자 "간판쪽은 실외기를 제거하거나 위치를 이동"): 건물 하나를 다 지은 뒤 부른다.
+    // 창 아래 1.2m에 다는 실외기(KUpperWindows)가 층마다 가로 간판 띠에 걸려 입체 글자·간판을 가렸고, 돌출 간판(SideSign)이 간판 띠 끝에 겹쳤다.
+    // 간판은 제 좌표(기운 간판도 기운 그대로)의 상자로 겹침을 잰다 — 세계 축 상자로 재면 기운 간판이 벽 전체를 덮는 것으로 잡혔다 (12-05 검토).
+    // 돌출 간판: 위아래로 가장 적게 옮기고(발밑 2.6m 위·지붕 0.3m 아래), 둘 데가 없으면 뺀다.
+    // 실외기: 몸통(받침 팔·배관 제외)으로 재어 아래로(최대 1m, 간판 띠 밑 창 위 빈 벽)·옆으로(벽 모서리 0.45m 안)·위로 아주 조금(8cm, 위 창틀에 닿지 않게) 가운데 가장 적게 옮기고, 둘 데가 없으면 뺀다.
+    // 난수를 쓰지 않는다 — 도시 난수 차례·배치는 그대로. 실외기 몸통 충돌체도 같이 옮겨지며 모두 2.4m보다 높은 벽에 붙어 길찾기에는 영향이 없다
+    static int kClutterAcMoved, kClutterAcRemoved, kClutterSideMoved, kClutterSideRemoved;
+    struct KSignBox { public Transform t; public Bounds lb; }
+    static readonly Vector3[] kCorner = new Vector3[8];
+    static void KCorners(Bounds b)
+    {
+        int i = 0;
+        for (int x = 0; x < 2; x++) for (int y = 0; y < 2; y++) for (int z = 0; z < 2; z++)
+            kCorner[i++] = new Vector3(x == 0 ? b.min.x : b.max.x, y == 0 ? b.min.y : b.max.y, z == 0 ? b.min.z : b.max.z);
+    }
+    // t 아래 메시들을 space 좌표의 상자로 (space가 null이면 세계 축). skip 이름의 자식(과 그 아래)은 뺀다
+    static bool KLocalBounds(Transform t, Transform space, string skip, out Bounds b)
+    {
+        b = new Bounds(); bool any = false;
+        foreach (var r in t.GetComponentsInChildren<MeshRenderer>(true))
+        {
+            if (skip != null) { bool under = false; for (var p = r.transform; p != null && p != t; p = p.parent) if (p.name == skip) { under = true; break; } if (under) continue; }
+            var mf = r.GetComponent<MeshFilter>();
+            if (mf == null || mf.sharedMesh == null) continue;
+            KCorners(mf.sharedMesh.bounds);
+            for (int i = 0; i < 8; i++)
+            {
+                var w = r.transform.TransformPoint(kCorner[i]);
+                var q = space != null ? space.InverseTransformPoint(w) : w;
+                if (!any) { b = new Bounds(q, Vector3.zero); any = true; } else b.Encapsulate(q);
+            }
+        }
+        return any;
+    }
+    // above: 간판 윗변 위로 이만큼은 비운다 (실외기는 0.35m — 간판 바로 위에 얹힌 실외기는 길에서 올려다보면 글자를 가렸다, 12-05 후 사진)
+    // front: 간판 앞(간판 좌표 -z)으로 이만큼은 비운다 (실외기는 1.2m — 컷씬 거리는 건물 사이가 1.3m라 맞은편 벽 실외기가 간판 바로 앞에 매달려 글자를 가렸다)
+    static bool KHitsSign(Bounds wb, List<KSignBox> signs, float above = 0f, float front = 0f)
+    {
+        KCorners(wb);
+        foreach (var s in signs)
+        {
+            var lb = new Bounds(s.t.InverseTransformPoint(kCorner[0]), Vector3.zero);
+            for (int i = 1; i < 8; i++) lb.Encapsulate(s.t.InverseTransformPoint(kCorner[i]));
+            var sb = s.lb;
+            if (above > 0f) sb.max += new Vector3(0f, above, 0f);
+            if (front > 0f) sb.min -= new Vector3(0f, 0f, front);
+            if (lb.Intersects(sb)) return true;
+        }
+        return false;
+    }
+    static bool KHitsAny(Bounds b, List<Bounds> list, int skip = -1)
+    {
+        for (int i = 0; i < list.Count; i++) if (i != skip && list[i].Intersects(b)) return true;
+        return false;
+    }
+    static void KClearSignClutter(Transform g, float X0, float Z0, float W, float D)
+    {
+        var signs = new List<KSignBox>();
+        var props = new List<Bounds>();
+        var sides = new List<Transform>();
+        var acs = new List<Transform>();
+        float roofTop = float.MinValue;
+        // 이웃 건물도 본다 (같은 부모 아래 이미 지은 건물): 컷씬·메인 메뉴 거리는 건물이 붙어 있어 옆 건물 실외기가 이 건물 간판 앞에 걸렸다 (12-05 후 사진).
+        // 이웃 건물의 실외기는 그 벽의 폭을 모르므로 위아래로만 옮기거나 뺀다. 돌출 간판은 이 건물 것만 옮긴다
+        var scope = g.parent != null ? g.parent : g;
+        foreach (var t in scope.GetComponentsInChildren<Transform>(true))
+        {
+            if (t == g || t == scope) continue;
+            bool own = t.IsChildOf(g);
+            if (t.name == "Sign" || t.name == "LedBar") { if (KLocalBounds(t, t, null, out var lb)) signs.Add(new KSignBox { t = t, lb = lb }); }
+            else if (t.name == "SideSign") { if (own) sides.Add(t); else if (KLocalBounds(t, null, null, out var b)) props.Add(b); }
+            else if (t.name == "AcUnit") acs.Add(t);
+            else if (t.name == "Downpipe" || t.name == "Banner" || t.name == "MeterBox") { if (KLocalBounds(t, null, null, out var b)) props.Add(b); }
+            else if ((t.name == "Mass" || t.name == "Upper") && t.parent == g) { if (KLocalBounds(t, null, null, out var b)) roofTop = Mathf.Max(roofTop, b.max.y); }
+        }
+        if (signs.Count == 0) return;
+        float groundY = g.position.y;
+        if (roofTop == float.MinValue) roofTop = groundY + 100f;
+        // 1) 돌출 간판
+        var sideB = new List<Bounds>();
+        foreach (var s in sides)
+        {
+            if (!KLocalBounds(s, null, null, out var b)) continue;
+            if (KHitsSign(b, signs))
+            {
+                float best = float.NaN;
+                for (int k = 1; k <= 12 && float.IsNaN(best); k++)
+                    foreach (float dy in new[] { -0.2f * k, 0.2f * k })
+                    {
+                        var nb = b; nb.center += Vector3.up * dy;
+                        if (nb.min.y - groundY < 2.6f || nb.max.y > roofTop - 0.3f || KHitsSign(nb, signs) || KHitsAny(nb, props)) continue;
+                        best = dy; break;
+                    }
+                if (float.IsNaN(best)) { Object.DestroyImmediate(s.gameObject); kClutterSideRemoved++; continue; }
+                s.position += Vector3.up * best; b.center += Vector3.up * best; kClutterSideMoved++;
+            }
+            sideB.Add(b);
+        }
+        props.AddRange(sideB);
+        // 2) 실외기 (몸통만 잰다: 받침 팔·배관 'Bracket'은 뺀다)
+        var acB = new List<Bounds>();
+        foreach (var a in acs) { KLocalBounds(a, null, "Bracket", out var b); b.Expand(-0.02f); acB.Add(b); }
+        var moves = new List<Vector3>();
+        for (int k = 1; k <= 20; k++) moves.Add(Vector3.down * (0.05f * k));
+        moves.Add(Vector3.up * 0.04f); moves.Add(Vector3.up * 0.08f); // 위로는 아주 조금만 (위 창틀)
+        for (int i = 0; i < acs.Count; i++)
+        {
+            var a = acs[i];
+            var b = acB[i];
+            if (!KHitsSign(b, signs, 0.35f, 1.2f) && !KHitsAny(b, sideB)) continue;
+            var tw = a.right; tw.y = 0f; if (tw.sqrMagnitude > 1e-6f) tw.Normalize();
+            bool ownAc = a.IsChildOf(g);
+            var cand = new List<Vector3>(moves);
+            if (ownAc) for (int k = 1; k <= 12; k++) { cand.Add(tw * (0.25f * k)); cand.Add(-tw * (0.25f * k)); }
+            var tl = g.InverseTransformDirection(tw);
+            bool alongX = Mathf.Abs(tl.x) > Mathf.Abs(tl.z);
+            Vector3 bestMove = Vector3.zero; float bestLen = float.MaxValue;
+            foreach (var mv in cand)
+            {
+                if (mv.magnitude >= bestLen) continue;
+                var nb = b; nb.center += mv;
+                var lp = g.InverseTransformPoint(a.position + mv);
+                if (ownAc && (alongX ? (lp.x < X0 + 0.45f || lp.x > X0 + W - 0.45f) : (lp.z < Z0 + 0.45f || lp.z > Z0 + D - 0.45f))) continue; // 벽 모서리 안쪽
+                if (nb.min.y - groundY < 2.4f) continue;
+                if (KHitsSign(nb, signs, 0.35f, 1.2f) || KHitsAny(nb, props) || KHitsAny(nb, acB, i)) continue;
+                bestMove = mv; bestLen = mv.magnitude;
+            }
+            if (bestLen < float.MaxValue) { a.position += bestMove; b.center += bestMove; acB[i] = b; kClutterAcMoved++; }
+            else { Object.DestroyImmediate(a.gameObject); acB[i] = new Bounds(new Vector3(0, -9999f, 0), Vector3.zero); kClutterAcRemoved++; }
+        }
+    }
+
     static void KAcUnit(Transform parent, Vector3 pos, Quaternion rot, System.Random r)
     {
         var g = Group("AcUnit", parent, pos);

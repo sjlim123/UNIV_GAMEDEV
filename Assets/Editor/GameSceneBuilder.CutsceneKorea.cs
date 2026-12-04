@@ -57,9 +57,13 @@ public static partial class GameSceneBuilder
         int roadSide = side < 0 ? 3 : 2;
         KUpperWindows(g, x0, z0, w, d, 3.5f, floors, r);
         KTowerShopfront(g, roadSide, x0, z0, w, d, r);
-        KTowerSigns(g, roadSide, 0, x0, z0, w, d, floors, r);
+        // 간판 상호는 도시와 같은 Tripo 입체 글자로 (컷씬·메인 메뉴 거리 모두. 판·재질이 있을 때만, 난수는 쓰지 않는다 — 거리 모양은 그대로)
+        kShopLetters = true;
+        try { KTowerSigns(g, roadSide, 0, x0, z0, w, d, floors, r); }
+        finally { kShopLetters = false; }
         KRooftop(g, x0, z0, w, d, h, r);
         KDownpipe(g, roadSide, 0.5f, x0, z0, w, d, h);
+        KClearSignClutter(g, x0, z0, w, d); // 간판 띠에 걸린 실외기·돌출 간판 정리 (12-05)
     }
 
     // 차선·횡단보도·정지선·연석·점자 블록·맨홀 (맵의 BuildRoadMarkings와 같은 재질·치수). 길: x -7~7, 광장(z 0~7) 앞에서 z 100까지

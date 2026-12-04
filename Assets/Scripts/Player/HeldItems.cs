@@ -55,6 +55,9 @@ public class HeldSpec
     // 두 손으로 상자 들듯 든다 (부피가 큰 것: 엔진, 2026-12-04 사용자 "양손으로 박스 들듯이"). PlayerHands.Carry.cs가 쓴다.
     // Grip·Pose·Scale은 손바닥(Palm) 그대로 둔다: 두 손 자리를 셈하지 못하면(메시를 못 읽으면) 예전 한 손바닥에 예전 크기로 든다
     public bool TwoHand;
+    // 쥠 세기 0~2 (2026-12-05 사용자 "더 움켜쥐게 해주세요"): 0 = 겉면에 닿으면 멈춤(예전), 1 = 손가락이 겉면에 약 0.45×굵기 더 깊이 닿아 조이고 끝 마디를 12°·14° 더 굽힘, 손잡이는 손바닥 쪽으로 4 mm,
+    // 2 = 굽힘만 두 배(24°·28°). 굽힌 마디가 겉면 안쪽으로 굵기의 80%보다 깊이 들어가면 거기서 멈춘다 (HandRig.Wrap·DeepIn, PlayerHands.Attach)
+    public float Squeeze;
     public float CarryScale;        // 두 손으로 들 때 크기 (0이면 Scale)
     public Vector3 CarryEuler;      // 화면에서 본 물건 돌림 (도). 0 = 아이템 +z가 앞(화면 안쪽), +y가 위. 화면 ±x를 보는 두 옆면에 손바닥이 닿는다
     public Vector3 CarryPalmR, CarryPalmL; // 손바닥이 닿는 겉면 자리 (Tripo 모델 아이템 좌표 m). 0이면 경계 상자 옆면에서 저절로 (코드 모델은 늘). 프리팹 표시 CarryPalmR·CarryPalmL이 있으면 그것
@@ -210,6 +213,13 @@ public static class HeldItems
 
         // 손전등 (오른손으로 들 때): 몸통을 쥐고 빛이 앞으로
         specs["flashlight"] = Power(HoldPose.Forward, new Vector3(0, 0.028f, -0.03f), Vector3.forward, Vector3.up, 0.02f);
+
+        // 쥠 세기 (2026-12-05 사용자 "더 움켜쥐게 해주세요", "연료통처럼 손에 뚫리지 않도록 모두 검수"): 아이템마다 0·0.5·1·2로 손을 들려
+        // 1인칭 손 메시가 물건 겉면 안에 들어간 점을 세어(편집 모드 검사, _session_drafts/icon-weathering/new8/pose_audit/tool/pierce.cs.txt) 뚫림이 늘지 않는 가장 센 값으로.
+        // 단단한 물건은 쥠을 올리면 손가락 끝이 파고들어 0 (엔진 쪽 손가락 굵기 판정이 장갑 메시보다 가늘어서 — 모델링 세션에 넘김). 가방·연료통은 2 (늘지 않음, 남은 뚫림은 소매 끝)
+        foreach (var sq in new[] { "backpack", "bandage", "baseball_bat", "circuit_board", "dagger", "engine", "fuel", "grip_leather", "head_nails", "head_plate", "large_backpack", "metal", "navigation", "old_backpack", "pouch_leather", "wheel" }) Get(sq).Squeeze = 2f; // Get: 행이 없는 아이템(가죽 손잡이·못·철판)은 기본 손바닥 행을 만든다
+        foreach (var sq in new[] { "leather" }) Get(sq).Squeeze = 0.5f;
+        // 나머지는 0 (기본값). 왼손 손전등도 0
     }
 
     // 왼손 손전등: 손등이 위로 오게 위에서 감아쥔다. 렌즈(+z)가 새끼손가락 쪽으로 나오도록 손잡이 축을 뒤집고, 버튼(+y)은 손가락 쪽

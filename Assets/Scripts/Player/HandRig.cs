@@ -320,14 +320,17 @@ public partial class HandRig // 실제 겉면에 닿는 손가락은 HandRig.Sur
 
     // 손가락(mask의 비트, 1 << 손가락)을 start 자세에서 max 쪽으로 함께 굽히다가, 마디가 물건에 닿으면 그 마디까지 멈추고 나머지 끝마디만 더 감는다.
     // 결과 자세를 pose에 쓴다. shapes는 쥔 물건의 모양 (ShapesOf)
-    public void Wrap(float[] pose, float[] max, List<Shape> shapes, int mask, int steps = 44)
+    // squeeze (0~2, 2026-12-05 사용자 "더 움켜쥐게 해주세요", "배낭은 더 조이고 손에 뚫리지 않게"): 0이면 예전처럼 겉면에 닿으면 멈춘다. 클수록 손가락이 겉면에 조금 더 깊이 닿고
+    // (닿는 여유: 굵기×0.85 → 1에서 ×0.40, 그 위로는 ×0.35에서 멈춤), 닿은 뒤 가운데·끝 마디를 더 굽혀 조인다 (12°·14°×세기, 엄지 뿌리 10°×세기). 1보다 크면 조이는 각도만 커진다.
+    // 조이기는 조금씩 굽히며 마디가 겉면 안쪽으로 굵기×0.80보다 깊이 들어가면 그 마디를 거기서 멈춘다 (뚫림 막기, DeepIn)
+    public void Wrap(float[] pose, float[] max, List<Shape> shapes, int mask, int steps = 44, float squeeze = 0f)
     {
         for (int f = 0; f < 5; f++)
-            if ((mask & (1 << f)) != 0) WrapFinger(f, pose, max, shapes, steps);
+            if ((mask & (1 << f)) != 0) WrapFinger(f, pose, max, shapes, steps, Mathf.Clamp(squeeze, 0f, MaxSqueeze));
         Apply(pose);
     }
 
-    void WrapFinger(int f, float[] pose, float[] max, List<Shape> shapes, int steps)
+    void WrapFinger(int f, float[] pose, float[] max, List<Shape> shapes, int steps, float squeeze)
     {
         int o = f * 4;
         var start = new float[3];
@@ -337,7 +340,7 @@ public partial class HandRig // 실제 겉면에 닿는 손가락은 HandRig.Sur
         for (int j = 0; j < 3; j++) start[j] = cur[j] = pose[o + 1 + j];
         ApplyFinger(f, pose[o], cur[0], cur[1], cur[2]);
         // 처음부터 닿아 있는 마디(와 그 안쪽)는 그대로 둔다 — 손바닥에 올린 납작한 물건 밑의 손가락
-        int hit = LastHit(f, shapes);
+        int hit = LastHit(f, shapes, squeeze);
         for (int j = 0; j <= hit; j++) frozen[j] = true;
         for (int s = 1; s <= steps && !(frozen[0] && frozen[1] && frozen[2]); s++)
         {
@@ -349,7 +352,7 @@ public partial class HandRig // 실제 겉면에 닿는 손가락은 HandRig.Sur
             }
             ApplyFinger(f, pose[o], cur[0], cur[1], cur[2]);
             // 가장 바깥쪽으로 닿은 마디까지 멈춘다: 그 안쪽 마디를 더 굽히면 닿은 마디가 물건 속으로 밀려 들어간다
-            hit = LastHit(f, shapes);
+            hit = LastHit(f, shapes, squeeze);
             if (hit < 0) continue;
             for (int j = 0; j <= hit; j++)
                 if (!frozen[j])
@@ -359,15 +362,53 @@ public partial class HandRig // 실제 겉면에 닿는 손가락은 HandRig.Sur
                 }
             ApplyFinger(f, pose[o], cur[0], cur[1], cur[2]);
         }
+        if (squeeze > 0f)
+        {
+            // 닿은 뒤 조이기: 가운데·끝 마디를 더 굽힌다 (엄지는 뿌리도 굽혀 검지 위로 덮는다). 조금씩 굽히며, 굽힌 마디(와 그 바깥 마디)가 겉면 안쪽으로 너무 깊이 들어가면 그 마디는 한 걸음 되돌려 멈춘다
+            var add = new float[] { f == 0 ? 10f * squeeze : 0f, 12f * squeeze, 14f * squeeze };
+            var stop = new bool[3];
+            const int SqueezeSteps = 8;
+            for (int s = 0; s < SqueezeSteps; s++)
+                for (int j = 0; j < 3; j++)
+                {
+                    if (stop[j] || add[j] <= 0f) continue;
+                    float was = cur[j];
+                    cur[j] += add[j] / SqueezeSteps;
+                    ApplyFinger(f, pose[o], cur[0], cur[1], cur[2]);
+                    if (DeepIn(f, j, shapes))
+                    {
+                        cur[j] = was;
+                        stop[j] = true;
+                        ApplyFinger(f, pose[o], cur[0], cur[1], cur[2]);
+                    }
+                }
+        }
         for (int j = 0; j < 3; j++) pose[o + 1 + j] = cur[j];
     }
 
     static readonly float[] Samples = { 0.3f, 0.65f, 1f };
 
     // 손가락 f에서 물건에 닿은 가장 끝 쪽 마디 (없으면 -1). 전에는 뿌리 쪽 마디만 보고 바깥 마디는 계속 감아 물건을 뚫었다
-    int LastHit(int f, List<Shape> shapes)
+    public const float MaxSqueeze = 2f;
+    const float DeepMargin = 0.20f; // 조이기로 마디가 들어갈 수 있는 한계: 손가락 중심이 겉면에서 굵기×0.20보다 가까우면(굵기의 80%가 겉면 안쪽) 뚫린 것으로 본다
+
+    // 조이기 뚫림 검사: from 마디부터 끝 마디까지 (끝은 손톱 너머 조금까지) 겉면에 너무 깊이 들어갔는지
+    bool DeepIn(int f, int from, List<Shape> shapes)
     {
-        float margin = radii[f] * 0.85f;
+        float margin = radii[f] * DeepMargin;
+        for (int j = from; j < 3; j++)
+        {
+            var t = joints[f][j];
+            float len = lengths[f][j] + (j == 2 ? radii[f] * 0.35f : 0);
+            foreach (var k in Samples)
+                if (Hits(shapes, t.TransformPoint(0, 0, len * k), margin)) return true;
+        }
+        return false;
+    }
+
+    int LastHit(int f, List<Shape> shapes, float squeeze = 0f)
+    {
+        float margin = radii[f] * Mathf.Max(0.35f, 0.85f - 0.45f * squeeze); // 쥠이 세면 손가락이 겉면에 조금 더 깊이 닿는다 (1 위로는 0.35에서 멈춤: 더 조이는 건 굽힘으로만)
         for (int j = 2; j >= 0; j--)
         {
             var t = joints[f][j];

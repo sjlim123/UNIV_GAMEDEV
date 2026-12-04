@@ -115,13 +115,13 @@ public partial class PlayerHands
         // 손가락: 편 손에서 옆면에 닿을 때까지 (모델이 오른손목 자식이라 상대 자리는 이미 맞다)
         var shapes = CarryShapes(model, tripo ? spec.CarryBoxes : null, box, pr, pl, side);
         System.Array.Copy(CarryStart, gripPose, HandRig.PoseLength);
-        right.Wrap(gripPose, CarryMax, shapes, 0b11111);
+        right.Wrap(gripPose, CarryMax, shapes, 0b11111, 44, spec.Squeeze); // 쥠 세기 (2026-12-05 사용자 "더 움켜쥐게")
         // 왼손은 붙을 자리에 잠깐 놓고 감는다 (같은 프레임 PoseLeft가 다시 놓는다)
         var handL = Quaternion.Inverse(handsRoot.rotation) * model.rotation * boxRotL;
         var palmL = handsRoot.InverseTransformPoint(model.TransformPoint(pl));
         left.Place(palmL - handL * PalmAt(left), handL, Quaternion.identity);
         System.Array.Copy(CarryStart, boxGripL, HandRig.PoseLength);
-        left.Wrap(boxGripL, CarryMax, shapes, 0b11111);
+        left.Wrap(boxGripL, CarryMax, shapes, 0b11111, 44, spec.Squeeze);
         // 방망이를 휘두르다 바꿔 들었으면 남은 키 몸짓이 상자를 손목 둘레로 돌리지 않게 끝낸다 (맞는 판정은 PlayerCombat이 따로 한다)
         if (melee != null) { ClearMelee(); moveT = 1f; }
         boxFor = model.gameObject;

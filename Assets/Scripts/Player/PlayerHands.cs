@@ -491,13 +491,13 @@ public partial class PlayerHands : MonoBehaviour
         switch (spec.Grip)
         {
             case GripKind.Power: // 손바닥과 손가락 사이 홈
-                at = new Vector3(-side * (0.012f + rig.PalmGap + r), 0, 0.07f);
+                at = new Vector3(-side * (0.012f + rig.PalmGap + r - 0.004f * Mathf.Clamp01(spec.Squeeze)), 0, 0.07f - 0.004f * Mathf.Clamp01(spec.Squeeze)); // 쥠이 세면 손잡이가 손바닥 쪽·손목 쪽으로 몇 mm 더 들어온다 (1 위로는 그대로: 손등 뚫림 막기)
                 axis = PowerAxis;
                 second = Vector3.forward;
                 break;
             case GripKind.Hook: // 손잡이를 주먹으로 쥐고, 물건은 화면에서 똑바로 아래로 매달린다
             {
-                at = new Vector3(-side * (0.012f + rig.PalmGap + r), 0, 0.07f);
+                at = new Vector3(-side * (0.012f + rig.PalmGap + r - 0.004f * Mathf.Clamp01(spec.Squeeze)), 0, 0.07f - 0.004f * Mathf.Clamp01(spec.Squeeze)); // 쥠이 세면 손잡이가 손바닥 쪽·손목 쪽으로 몇 mm 더 들어온다 (1 위로는 그대로: 손등 뚫림 막기)
                 axis = PowerAxis;
                 BasePose(spec.Pose == HoldPose.HangLow ? HoldPose.HangLow : HoldPose.Hook, out _, out var arm, out var wristBend); // 옆에 늘어뜨려 들어도 물건은 화면에서 똑바로 아래로
                 second = Quaternion.Inverse(arm * wristBend) * Vector3.up;
@@ -568,7 +568,7 @@ public partial class PlayerHands : MonoBehaviour
         else if (spec.Grip == GripKind.Edge) { start = EdgePose(EdgeThumbStart, EdgeFingerStart); max = EdgePose(EdgeThumbMax, EdgeFingerMax); }
         System.Array.Copy(start, pose, HandRig.PoseLength);
         if (spec.ThumbStart != null) System.Array.Copy(spec.ThumbStart, pose, Mathf.Min(4, spec.ThumbStart.Length)); // 엄지를 굽힌 채 시작 (닭다리: 펴면 끝이 먼저 살에 닿아 감지 못한다)
-        rig.Wrap(pose, max, shapes, mask);
+        rig.Wrap(pose, max, shapes, mask, 44, spec.Squeeze); // 쥠 세기: 아이템마다 (HeldSpec.Squeeze, 0이면 예전)
     }
 
     // ---------- 자세 ----------
