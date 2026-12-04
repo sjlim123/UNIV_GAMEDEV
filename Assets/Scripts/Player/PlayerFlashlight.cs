@@ -19,6 +19,30 @@ public class PlayerFlashlight : MonoBehaviour
     float flickerSeed;
 
     public bool IsOn => on;
+
+    // 딸깍 박자 (2026-12-04 모션 다듬기 3, 사용자 "모션과 소리 싱크를 중요히"). 전에는 키를 누른 프레임에 소리가 나고 불이 바뀌었다 (손이 아직 화면 밖일 때).
+    // 이제 꺼낼 때는 손이 올라오기를 기다렸다가(PlayerHands가 HandReady로 알린다) 딸깍을 시작하고, 넣을 때는 딸깍이 끝난 뒤에 손이 내려간다.
+    // 딸깍 하나: 엄지가 누르기 시작 -> ThumbLead 초 뒤 다 눌린 순간에 녹음의 가장 큰 순간이 오고 불이 바뀐다.
+    // 손이 보이지 않으면(잠·연출) 예전처럼 바로 한다
+    public const float ThumbLead = 0.11f; // 엄지가 버튼을 다 누르는 데 걸리는 시간 (PlayerHands 엄지 몸짓 0.22초의 절반)
+    bool drawWait;          // 꺼내는 중: 손이 올라오기를 기다린다
+    float drawWaitLeft;     // 손이 알리지 못하면 이 시간 뒤에 스스로 시작한다
+    float flipIn = -1f;     // 불이 바뀔 때까지 남은 시간 (없으면 음수)
+    float soundIn = -1f;    // 소리를 낼 때까지 남은 시간
+    bool flipTo;
+    const float PeakCap = 0.30f; // 딸깍 녹음의 가장 큰 순간을 이만큼까지 기다린다 (가장 긴 녹음 0.245초를 넣는 피치 0.9로 틀면 0.272초)
+    public int ClickId { get; private set; } // 딸깍마다 +1 (PlayerHands가 딸깍 하나에 엄지를 한 번만 누르게)
+    AudioClip drawClip;     // 꺼낼 때 낼 딸깍 (미리 골라 둔다: 손이 그 길이에 맞춰 시작을 알린다)
+    float drawPitch = 1f;
+    // 켜는 딸깍을 시작해서 불이 켜질 때까지 걸리는 시간 (PlayerHands가 손이 올라오는 때에 맞춰 HandReady를 부른다)
+    public float DrawLead => Mathf.Max(ThumbLead, Mathf.Min(PlayerHands.PeakOf(drawClip) / Mathf.Max(0.5f, drawPitch), PeakCap));
+    AudioClip flipClip;
+    float flipVolume, flipPitch;
+    public bool DrawWaiting => drawWait;
+    public float FlipIn => flipIn;
+    // 손 자세용: 겨눠 드는가 (켜는 딸깍을 기다리는 동안에도 겨눈다), 아직 손에 들고 있는가 (끄는 딸깍이 날 때까지는 든다)
+    public bool AimOn => on || drawWait || (flipIn >= 0f && flipTo);
+    public bool HandOut => IsOut || (flipIn >= 0f && !flipTo && Has);
     // 왼손에 꺼내 들고 있는가 (배터리가 다 됐으면 꺼진 채 들고 있다)
     public bool IsOut => Has && GameManager.Instance.State.FlashlightOut;
 
@@ -55,11 +79,33 @@ public class PlayerFlashlight : MonoBehaviour
         var s = GameManager.Instance.State;
         if (!Has) value = false;
         if (s.FlashlightOut == value) return;
+        if (flipIn >= 0f) Flip(s); // 하던 딸깍은 바로 끝낸다
         s.FlashlightOut = value;
+        bool timed = PlayerHands.Instance != null && PlayerHands.Instance.TimesLightClick;
         // 손전등 스위치 녹음 (Interact/flashlight_on, 2026-12-03): 켤 때·끌 때 딸깍 (끌 때는 조금 낮게). 없으면 예전 바스락 + 딸깍
         var sw = EffectAudio.Interact("flashlight_on");
         if (sw == null) ProceduralAudio.Play2D(ProceduralAudio.Rustle(), 0.4f, value ? 1.15f : 0.9f);
-        if (value)
+        if (value && timed)
+        {
+            // 손이 올라온 뒤에 딸깍 (HandReady). 그때까지 불은 꺼져 있다
+            on = false;
+            drawWait = true;
+            drawWaitLeft = 0.45f;
+            drawClip = sw != null ? sw : ProceduralAudio.Click();
+            drawPitch = sw != null ? Random.Range(0.97f, 1.03f) : 1f;
+        }
+        else if (!value && drawWait)
+        {
+            drawWait = false; // 켜기도 전에 도로 넣었다: 딸깍 없이
+            on = false;
+        }
+        else if (!value && timed && on)
+        {
+            // 끄는 딸깍이 난 뒤에 불이 꺼지고 손이 내려간다
+            if (sw != null) BeginClick(false, sw, 0.42f, 0.9f);
+            else BeginClick(false, ProceduralAudio.Click(), 0.35f, 1f);
+        }
+        else if (value)
         {
             on = s.FlashlightCharge > 0;
             if (sw != null) ProceduralAudio.Play2D(sw, on ? 0.5f : 0.35f, Random.Range(0.97f, 1.03f));
@@ -73,13 +119,69 @@ public class PlayerFlashlight : MonoBehaviour
         }
     }
 
+    // 손이 올라왔다 (PlayerHands.LeftClick. 못 알리면 Update가 0.45초 뒤에): 켜는 딸깍을 시작한다
+    public void HandReady()
+    {
+        if (!drawWait) return;
+        drawWait = false;
+        var s = GameManager.Instance.State;
+        if (!s.FlashlightOut) return;
+        float volume = s.FlashlightCharge > 0 ? 0.5f : 0.35f;
+        BeginClick(true, drawClip, volume, drawPitch);
+    }
+
+    // 딸깍 하나를 시작한다: 녹음의 가장 큰 순간(PlayerHands.PeakOf)이 엄지가 다 눌린 순간(ThumbLead 뒤)보다 이르면 소리를 그만큼 늦추고, 늦으면 불을 그만큼 늦춘다
+    void BeginClick(bool to, AudioClip clip, float volume, float pitch)
+    {
+        ClickId++;
+        float peak = Mathf.Min(PlayerHands.PeakOf(clip) / Mathf.Max(0.5f, pitch), PeakCap);
+        flipTo = to;
+        flipClip = clip;
+        flipVolume = volume;
+        flipPitch = pitch;
+        soundIn = Mathf.Max(0f, ThumbLead - peak);
+        flipIn = soundIn + peak;
+        if (soundIn <= 0f) ClickSound();
+    }
+
+    void ClickSound()
+    {
+        soundIn = -1f;
+        if (flipClip != null) ProceduralAudio.Play2D(flipClip, flipVolume, flipPitch);
+        flipClip = null;
+    }
+
+    // 불이 바뀌는 순간
+    void Flip(GameState s)
+    {
+        if (soundIn >= 0f) ClickSound();
+        flipIn = -1f;
+        if (!flipTo) { on = false; return; }
+        on = s.FlashlightOut && s.FlashlightCharge > 0;
+        if (!on && s.FlashlightOut) Depleted(s);
+    }
+
     void Update()
     {
         var gm = GameManager.Instance;
         var s = gm.State;
         bool has = Has;
+        float dt = Time.deltaTime;
+        if (drawWait)
+        {
+            drawWaitLeft -= dt;
+            if (drawWaitLeft <= 0f) HandReady();
+        }
+        if (flipIn >= 0f)
+        {
+            if (soundIn >= 0f) { soundIn -= dt; if (soundIn <= 0f) ClickSound(); }
+            flipIn -= dt;
+            if (flipIn < 0f) Flip(s);
+        }
         if (!has)
         {
+            drawWait = false;
+            flipIn = soundIn = -1f;
             on = false;
             s.FlashlightOut = false;
         }
@@ -90,7 +192,7 @@ public class PlayerFlashlight : MonoBehaviour
             if (KeyBindings.Pressed(GameAction.Flashlight)) Toggle();
             if (KeyBindings.Pressed(GameAction.Reload)) TrySwapBattery(s);
         }
-        if (!s.FlashlightOut) on = false;
+        if (!s.FlashlightOut && flipIn < 0f) on = false; // 끄는 딸깍이 나기 전까지는 켜져 있다
         if (AdminMode.Items) s.FlashlightCharge = 100f; // 관리자 빌드: 배터리가 닳지 않는다 (AdminMode)
 
         if (on)
@@ -150,7 +252,7 @@ public class PlayerFlashlight : MonoBehaviour
             ProceduralAudio.Play2D(ProceduralAudio.Rustle(), 0.45f, 1.05f);
             ProceduralAudio.Play2D(ProceduralAudio.Click(), 0.55f, 1.1f);
         }
-        if (s.FlashlightOut) on = true;
+        if (s.FlashlightOut && !drawWait && flipIn < 0f) on = true; // 꺼내는 중이면 딸깍이 켠다
         ui.ShowMessage("배터리를 갈아 끼웠다." + (s.FlashlightOut ? " 손전등이 다시 켜진다." : ""));
     }
 }

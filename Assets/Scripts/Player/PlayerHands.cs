@@ -226,7 +226,7 @@ public partial class PlayerHands : MonoBehaviour
         string want = hotbar != null ? hotbar.SelectedId : null;
         if (want == "flashlight") want = null; // 손전등은 왼손 담당
         Vector2 look = Mouse.current != null && !pc.InputBlocked ? Mouse.current.delta.ReadValue() : Vector2.zero;
-        Drive(dt, want, flashlight != null && flashlight.IsOut, flashlight != null && flashlight.IsOn, pc.IsRunning, pc.HorizontalSpeed, look);
+        Drive(dt, want, flashlight != null && flashlight.HandOut, flashlight != null && flashlight.AimOn, pc.IsRunning, pc.HorizontalSpeed, look);
     }
 
     // ---------- 고기 뜯기 화면 당김 ----------
@@ -393,14 +393,15 @@ public partial class PlayerHands : MonoBehaviour
     // 손에 든 것이 바뀌면 손을 화면 아래로 내렸다가 새 물건을 들고 올라온다
     void UpdateSwap(float dt, string want)
     {
+        SwapSound(want); // 꺼내는 소리를 손이 올라오는 박자에 (PlayerHands.Equip.cs)
         if (want != heldId)
         {
-            lower = Mathf.MoveTowards(lower, 1f, dt / 0.14f);
-            if (lower >= 1f) SetHeld(want);
+            lower = Mathf.MoveTowards(lower, 1f, dt / SwapDown(dt)); // 쥐는 자세마다 다른 시간 (PlayerHands.Equip.cs. 예전 0.14)
+            if (lower >= 1f && SwapSettled(dt)) SetHeld(want); // 다 내린 손이 실제로 바닥에 닿은 뒤에 바꾼다
             return;
         }
-        lower = Mathf.MoveTowards(lower, 0f, dt / 0.24f);
-        grab = Mathf.MoveTowards(grab, 1f, dt / 0.3f);
+        lower = Mathf.MoveTowards(lower, 0f, dt / SwapUp(dt)); // 예전 0.24
+        grab = Mathf.MoveTowards(grab, 1f, dt / GrabSeconds);
         if (lower > 0.05f) return;
         if (useQueued && useItem != null && useItem == heldId)
         {
@@ -663,16 +664,17 @@ public partial class PlayerHands : MonoBehaviour
             wrist += heldSpec.Offset;
             rot = Quaternion.Euler(heldSpec.Euler) * rot;
         }
-        HandRig.Blend(HandRig.Open, gripPose, Ease(grab), target);
+        GrabPose(target); // 손가락이 차례로 감긴다 (PlayerHands.Equip.cs)
         if (heldSpec == null && run > 0) HandRig.Blend(target, HandRig.Open, 0.85f * run, target); // 빈손으로 달리면 손을 편다
         var turn = Quaternion.identity;
         if (moveT < 1f) ApplyMove(ref wrist, ref turn);
 
         // 달리기: 양팔을 엇갈려 앞뒤로 젓는다 (빈손이면 크게, 물건을 들었으면 작게). 바꿔 들 때는 화면 아래로 내린다
-        float l = Ease(lower);
+        float l = SwapLegacy(); // 예전 길의 몫 (두 손 들기만). 나머지는 아래 SwapPose
         float pr = pump * (heldSpec == null ? 1f : 0.45f) * (1f - 0.7f * meleeEnv); // 휘두르는 동안은 달리기 팔 젓기를 줄인다
         wrist += new Vector3(-0.02f * pr - 0.025f * run, -0.04f * run + 0.085f * pr, 0.13f * pr - 0.02f * run) + new Vector3(0.03f, -0.2f, -0.08f) * l;
         rot = Quaternion.Euler(16f * run + 45 * l - 28f * pr, -5f * pr, 9f * pr) * rot;
+        SwapPose(ref wrist, ref rot); // 바꿔 드는 길: 쥐는 자세마다 다르다 (PlayerHands.Equip.cs)
         float wr = Ease(wallR); // 벽이 가까우면 아래·몸 쪽으로 내리고 앞으로 숙인다
         wrist += WallPull * wr;
         rot = Quaternion.Euler(WallTilt * wr, 0f, 0f) * rot;
@@ -943,7 +945,7 @@ public partial class PlayerHands : MonoBehaviour
         if (hasLight != leftHolds)
         {
             if (!left.Elbow.gameObject.activeSelf) leftSwap = 1f; // 보이지 않던 손은 내릴 것도 없다
-            leftSwap = Mathf.MoveTowards(leftSwap, 1f, dt / 0.16f);
+            leftSwap = Mathf.MoveTowards(leftSwap, 1f, dt / LeftDown(hasLight)); // 빈손이 손전등을 가지러 갈 때는 빨리 (예전 0.16)
             if (leftSwap >= 1f)
             {
                 leftHolds = hasLight;
@@ -954,6 +956,7 @@ public partial class PlayerHands : MonoBehaviour
             }
         }
         else leftSwap = Mathf.MoveTowards(leftSwap, 0f, dt / 0.26f);
+        LeftClick(dt, hasLight); // 손이 올라온 뒤 딸깍, 엄지는 불이 바뀌기 직전에 누른다 (PlayerHands.Equip.cs)
         float swap = Ease(leftSwap);
         // 연출로 왼손을 붙이면 손전등은 잠시 감춘다. 두 손 내리찍기 동안은 주머니에 꽂아 감추고 불빛은 가슴에서 비춘다
         float smashGrip = SmashGrip();
@@ -973,7 +976,7 @@ public partial class PlayerHands : MonoBehaviour
         if (on != wasOn)
         {
             wasOn = on;
-            clickT = 0;
+            if (ThumbFree) clickT = 0;
         }
         // 켠 채 달리면 불빛이 앞을 비추도록 조금만 내리고(화면 안에 남게), 끄면 내린다
         lowerLeft = Mathf.MoveTowards(lowerLeft, on ? run * 0.18f : 1f, dt * 4);
@@ -992,8 +995,7 @@ public partial class PlayerHands : MonoBehaviour
         wrist += new Vector3(0.02f * pl + 0.025f * run, -0.04f * run * (on ? 0.4f : 1f) + 0.085f * pl, 0.13f * pl - 0.02f * run);
         forearm = Quaternion.Euler(16f * run * (on ? 0.4f : 1f) - 28f * pl, 5f * pl, -9f * pl) * forearm;
         // 꺼내거나 넣는 중: 화면 왼쪽 아래로 내린다
-        wrist += new Vector3(-0.03f, -0.22f, -0.08f) * swap;
-        forearm = Quaternion.Euler(40f * swap, 0, -10f * swap) * forearm;
+        LeftSwap(swap, ref wrist, ref forearm);
         // 붕대를 감을 때: 왼팔을 화면 가운데 아래에 가로로 들고 손을 편다 (팔꿈치는 왼쪽 아래)
         float k = Ease(wrap);
         if (k > 0)
@@ -1009,13 +1011,14 @@ public partial class PlayerHands : MonoBehaviour
         ApplyLeftLock(ref wrist, ref forearm, ref bend);
         PlaceArm(left, ref springL, wrist, forearm, bend, dt, Mathf.Max(lockWeightL, smashGrip));
 
+        LeftFingersKeep();
         System.Array.Copy(leftGrip, leftFingers, HandRig.PoseLength);
         leftFingers[2] += 25 * c;
         leftFingers[3] += 30 * c;
         if (k > 0) HandRig.Blend(leftFingers, HandRig.Open, k, leftFingers);
         if (lockWeightL > 0 && lockFingersL != null) HandRig.Blend(leftFingers, lockFingersL, lockWeightL, leftFingers);
         if (smashGrip > 0f) HandRig.Blend(leftFingers, gripPose, smashGrip, leftFingers); // 방망이 손잡이를 감아쥔다 (오른손 쥔 모양, 두 손은 거울)
-        left.Apply(leftFingers);
+        LeftFingersApply(dt);
     }
 
     // 손전등을 넣어 둔 왼손: 힘을 뺀 빈손(오른손 빈손의 거울). 달리면 오른손과 엇갈려 젓고 손을 편다. 붕대를 감을 때는 팔을 든다.
@@ -1027,8 +1030,7 @@ public partial class PlayerHands : MonoBehaviour
         float pl = -pump;
         wrist += new Vector3(0.02f * pl + 0.025f * run, -0.04f * run + 0.085f * pl, 0.13f * pl - 0.02f * run);
         forearm = Quaternion.Euler(16f * run - 28f * pl, 5f * pl, -9f * pl) * forearm;
-        wrist += new Vector3(-0.03f, -0.22f, -0.08f) * swap;
-        forearm = Quaternion.Euler(40f * swap, 0, -10f * swap) * forearm;
+        LeftSwap(swap, ref wrist, ref forearm);
         float k = Ease(wrap);
         if (k > 0)
         {
@@ -1041,11 +1043,12 @@ public partial class PlayerHands : MonoBehaviour
         SmashLeft(ref wrist, ref forearm, ref bend, false);
         ApplyLeftLock(ref wrist, ref forearm, ref bend);
         PlaceArm(left, ref springL, wrist, forearm, bend, dt, Mathf.Max(lockWeightL, SmashGrip()));
+        LeftFingersKeep();
         HandRig.Blend(HandRig.Relaxed, HandRig.Open, Mathf.Max(0.85f * run, k), leftFingers);
         if (lockWeightL > 0 && lockFingersL != null) HandRig.Blend(leftFingers, lockFingersL, lockWeightL, leftFingers);
         float smashGrip = SmashGrip();
         if (smashGrip > 0f) HandRig.Blend(leftFingers, gripPose, smashGrip, leftFingers);
-        left.Apply(leftFingers);
+        LeftFingersApply(dt);
     }
 
     GameObject AddLighterFlame(Transform lighter)
@@ -1082,6 +1085,9 @@ public partial class PlayerHands : MonoBehaviour
         if (id != heldId) SetHeld(id);
         lower = 0;
         grab = 1;
+        swapOut = false;
+        swapAge = 10f; // 매단 물건의 흔들림이 미리보기에 섞이지 않게
+        swapDir = 0f;
         run = 0;
         pump = 0;
         lockWeight = 0;

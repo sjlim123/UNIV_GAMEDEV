@@ -63,7 +63,10 @@ public class PlayerHotbar : MonoBehaviour
         var c = EffectAudio.Interact("draw_weapon");
         if (c == null) return;
         drawSoundAt = Time.unscaledTime;
-        ProceduralAudio.Play2D(c, 0.4f, Random.Range(0.95f, 1.05f));
+        // 손이 올라와 서는 박자에 소리의 가장 큰 순간이 오게 손 쪽에서 낸다 (PlayerHands.Equip.cs. 전에는 키를 누른 프레임에 냈다)
+        float pitch = Random.Range(0.95f, 1.05f);
+        if (PlayerHands.Instance != null) PlayerHands.Instance.QueueDraw(id, c, 0.4f, pitch);
+        else ProceduralAudio.Play2D(c, 0.4f, pitch);
     }
 
     // 가방·방어구를 메거나 입고 벗는 소리 (Interact/equip_gear, 2026-12-03). 없으면 예전 바스락
