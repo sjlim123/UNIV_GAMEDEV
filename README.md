@@ -2,9 +2,11 @@
 
 **"더 챙길까, 지금 돌아갈까?"**
 
-서울 민방위 대피소를 나와 5분씩 폐허를 뒤지는 1인칭 생존 공포 게임
+서울 민방위 대피소를 나와 5분씩 폐허를 뒤지는 1인칭 서바이벌 게임
 
-![실제 플레이 화면. 왼쪽 위에 할 일, 오른쪽 위에 남은 시간, 아래에 상태와 아이템 칸이 보인다](.github/readme/play.jpg)
+[![실행 영상 보기 (유튜브, 6분 30초)](.github/readme/video.jpg)](https://youtu.be/pQUajGZA8FQ)
+
+**▶ [실행 영상 보기 (유튜브, 6분 30초)](https://youtu.be/pQUajGZA8FQ)** — 0.7.0 빌드로 메인 메뉴부터 102동 보스 3명, 두 엔딩까지 담았습니다.
 
 - 팀: Team_31 벙커랩 (AI:ON 2026, T-2026-0031)
 - 플랫폼: PC (Windows 64비트)
@@ -24,7 +26,7 @@
 ## 어떻게 플레이하나요?
 
 1. **방공호에서 준비하기**: 제작대에서 장비를 만들고, 음식을 먹고, 발전기에 연료를 넣습니다.
-2. **5분 동안 도시 뒤지기**: 건물 안에서 쓸 만한 물건을 찾고, 감염자를 피하거나 맞서 싸웁니다.
+2. **5분 동안 도시 뒤지기**: 건물 안에서 쓸 만한 물건을 찾고, 감염자를 피하거나 맞서 싸웁니다. 67일차부터는 보스가 지키는 삼일아파트 102동(10분)에도 갈 수 있습니다.
 3. **시간 안에 돌아오기**: 돌아오면 자동으로 저장됩니다. 침대에서 자고 다음 탐험을 준비합니다.
 4. **트럭 고치기**: 모은 재료로 부품을 만들어 트럭 정비소에 넣습니다. 부품 11개를 모두 넣으면 탈출합니다.
 
@@ -38,9 +40,15 @@
 - **싸우기보다 피하는 판단이 중요합니다.** 적은 감염자 4종과 들개, 약탈자까지 6종이고, 102동에는 보스 3종이 더 있습니다. 날이 지날수록 새로운 적이 섞이고, 쫓아오는 속도와 공격력도 오릅니다.
 - **직접 만들어 쓰는 재미가 있습니다.** 아이템 49종, 제작대 조합법 34개, 화로 제련 2개가 있습니다. 찾아온 재료로 무기와 방어구, 트럭 부품을 만듭니다.
 
-| ![방공호 거실](.github/readme/shelter.jpg) | ![도시 길거리](.github/readme/city.jpg) |
+![실제 플레이 화면. 왼쪽 위에 할 일, 오른쪽 위에 남은 시간, 아래에 상태와 아이템 칸이 보인다](.github/readme/play.jpg)
+
+| ![메인 메뉴](.github/readme/menu.jpg) | ![방공호](.github/readme/shelter.jpg) |
 |:---:|:---:|
-| **방공호**: 쉬고, 만들고, 다음 탐험을 준비하는 곳 | **도시**: 폐허가 된 한국의 동네 길거리 |
+| **메인 메뉴**: 저장 칸 3개, 설정, 패치노트 | **방공호**: 쉬고, 만들고, 다음 탐험을 준비하는 곳 |
+| ![도시 길거리](.github/readme/city.jpg) | ![삼일아파트 102동](.github/readme/apt102.jpg) |
+| **도시**: 폐허가 된 한국의 동네 길거리 | **삼일아파트 102동**: 층마다 지킴이, 꼭대기에 보스 |
+| ![탈출 성공 엔딩](.github/readme/ending_escape.jpg) | ![탈출 실패 엔딩](.github/readme/ending_fail.jpg) |
+| **탈출 성공**: 고친 트럭을 타고 도시를 빠져나간다 | **탈출 실패**: 100일째, 감염자 떼가 대피소로 몰려든다 |
 
 
 
@@ -49,7 +57,7 @@
 메인 메뉴부터 탈출 엔딩까지 한 판의 흐름이 이어지는 베타 버전입니다. 아직 남은 일도 있습니다.
 
 - 트럭을 완성하는 데 재료가 너무 많이 들어서, 처음부터 끝까지 해 보는 시험을 아직 하지 못했습니다.
-- 엔딩은 탈출 성공(트럭을 타고 터널로)과 100일째 탈출 실패 두 가지가 실시간 연출로 들어갔지만, 탈출 목적지의 이름(서울시 ○○)은 아직 임시입니다.
+- 엔딩은 탈출 성공(트럭을 타고 터널로)과 100일째 탈출 실패 두 가지이고, 둘 다 게임 안 실시간 연출입니다. 정해진 날짜에 터지는 이벤트와 새 맵은 아직 없습니다.
 - 외부 테스터의 평가를 아직 받지 못했고, 저사양 PC에서의 성능도 재 보지 않았습니다.
 
 ## 바로 플레이하기
@@ -89,9 +97,12 @@
 | `Assets/Scripts/City` | 도시 탐험 진행, 좀비 4종·약탈자(`Zombie`·`ZombieLooks`), 원거리 투사체, 들개, 잡상인, 해치 |
 | `Assets/Scripts/UI` | HUD, 메뉴, 설정, 아이콘, 도입 컷씬, 제작대 화면 |
 | `Assets/Scripts/World` | 문, 바닥 아이템(줍기), 아이템 모양, 깜빡이는 조명 |
-| `Assets/Scripts/Audio` | 코드로 합성하는 효과음 |
+| `Assets/Scripts/Audio` | 효과음 재생 (발소리, 근접 타격, 감염자 목소리, 발전기·화로·라디오·트럭 소리) |
+| `Assets/Scripts/Combat` · `Effects` | 타격 효과, 불붙음(`Burning`), 피격 표현, 연기·충돌 이펙트 |
+| `Assets/Scripts/Characters` | 플레이어·감염자·들개 모델과 리깅 구동, 래그돌 |
+| `Assets/Scripts/Cutscene` | 새 게임 도입 컷씬 (게임 안 실시간 3D 연출) |
+| `Assets/Scripts/Ending` | 탈출 성공(`EndingDirector.Escape`)·탈출 실패(`EndingDirector.Fail`) 엔딩 연출 |
 | `Assets/Editor/GameSceneBuilder*.cs` | 씬·프리팹·머티리얼 자동 생성 도구 (공통 / `.Prefabs` / `.Shelter` / `.City` / `.Menu` / `.Cutscene`) |
-| `Assets/Resources/Cutscene` | 새 게임 도입 컷씬 사진 3장 (`cut1~3.png`, 1920×1080) |
 | `Assets/Resources/ItemIcons` | 2D 아이템 아이콘 (`ItemDatabase.cs`의 `icon:` 이름과 같은 파일명) |
 | `Assets/Resources/GameBalance.asset` | **밸런스 수치** (인스펙터에서 수정) |
 | `Assets/Resources/PatchNotes.json` | 게임 안 패치노트 (버전별 추가·수정·패치 사항) |
@@ -102,7 +113,7 @@
 - **밸런스 조정**: `Assets/Resources/GameBalance.asset`을 선택하고 인스펙터에서 숫자를 바꿉니다.
 - **아이템·조합법·거래 추가**: `Assets/Scripts/Core/ItemDatabase.cs` (도시에 떨어지게 하려면 같은 파일의 `LootWeights`에도 추가). 새 아이템의 모양은 `Assets/Scripts/World/ItemVisuals.cs`에 추가하며, 없으면 회색 상자로 보입니다.
 - **씬 다시 만들기**: 메뉴 `Tools > 핵폭발 생존 > 게임 씬 전체 생성` — MainMenu·Shelter·City 씬과 함께 `Assets/Prefabs`(Player·Zombie·Dog), `Assets/Materials/Game`, `Assets/Settings`의 포스트 프로세싱 프로필, `Assets/Generated` 메시·내비메시, URP 설정, Build Settings 씬 목록을 새로 만듭니다. 이것들을 손으로 고친 내용은 사라지므로, 바꾸고 싶으면 `Assets/Editor/GameSceneBuilder*.cs`를 고치세요. (`GameBalance.asset`은 없을 때만 만들어서 팀이 고친 값은 유지됩니다)
-- **컷씬 사진 다시 만들기**: 메뉴 `Tools > 핵폭발 생존 > 컷씬 이미지 생성`. 직접 그린 그림으로 바꾸려면 `Assets/Resources/Cutscene/cut1~3.png`를 같은 이름으로 덮어쓰면 됩니다. 자막은 `Assets/Scripts/UI/UIManager.Cutscene.cs`의 `CutShots`.
+- **컷씬 고치기**: 도입 컷씬은 게임 안 실시간 3D 연출입니다. 연출은 `Assets/Scripts/Cutscene/CutsceneDirector*.cs`, 자막은 `Assets/Scripts/UI/UIManager.Cutscene.cs`의 `CutShots`에 있습니다.
 - **아이템 아이콘·등급 바꾸기**: 아이콘은 `Assets/Resources/ItemIcons`에 PNG를 넣고 `ItemDatabase.cs`에서 그 아이템의 `icon:` 이름을 적습니다. 등급 색은 `ItemRarityInfo.Color`, 칸 배경은 `Assets/SurvivalInventory/Resources/SurvivalInventory/Rarity`.
 - **저장 파일**: `%USERPROFILE%\AppData\LocalLow\DefaultCompany\UNIV_GAMEDEV\save1.json`~`save3.json` (저장 칸 1~3, 지우면 그 칸이 처음부터)
 - **버전 올리기**: `Edit > Project Settings > Player > Version`을 바꾸고, `Assets/Resources/PatchNotes.json` 맨 위에 그 버전 항목(`added` 추가사항 · `changed` 수정사항 · `patched` 패치사항)을 추가한 뒤 빌드합니다. 메인 메뉴의 패치노트 화면이 이 파일을 읽습니다. GitHub용 `PATCH_NOTES.md`도 같은 내용으로 맞춥니다.
