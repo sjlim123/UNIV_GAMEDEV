@@ -35,18 +35,23 @@ public class CutsceneActor : MonoBehaviour
     }
 
     // 소파에 기대 앉아 왼팔은 등받이에 걸치고 오른손은 무릎 위 (리모컨).
-    // 왼팔: 팔꿈치가 등받이 윗면(높이 약 1.0m, 어깨보다 조금 위)에 얹히고 아래팔이 등받이를 따라 바깥쪽으로 눕는다.
+    // 왼팔은 지금 등받이를 따라 거의 펴서 걸친다 (아래 2026-12-07 마지막 기록). 그 전 판들: 왼팔: 팔꿈치가 등받이 윗면(높이 약 1.0m, 어깨보다 조금 위)에 얹히고 아래팔이 등받이를 따라 바깥쪽으로 눕는다.
     // 팔꿈치 목표를 위쪽(y 1.25)에 두어 팔꿈치가 들리고, 손목은 등받이 뒤쪽 모서리 위에서 40° 굽혀 손이 등받이 뒤로 늘어진다
     // (예전 값은 팔꿈치가 아래로 처져 아래팔이 위를 향했고, 손만 등받이 위로 솟아 꺾여 보였다)
+    // 2026-12-07 사용자 "소파 위에 팔 올려진 모습 뼈 꺾인 것처럼 괴랄": 주인공이 트리포 모델 몸이 된 뒤로 손목 40°가 등받이 모서리에서 손을 아래로 갈고리처럼 꺾었다.
+    // 실행 중에 각도 일곱 가지를 찍어 비교한 결과(손목 꺾임 8°, 손을 앞으로 15° 돌림)가 손이 등받이 윗면에 편하게 얹혀 가장 자연스러웠다
+    // 2026-12-07 사용자 "아직도 팔이 반대로 꺾여있다, 팔을 내리거나 펴는 게 해결책, 팔을 올릴 때 몸도 살짝 왼쪽이 들려야": 손목만으로는 안 됐다.
+    // 팔꿈치 목표가 위(y 1.25)에 있어 팔꿈치가 하늘로 솟아 반대로 꺾여 보였다. 팔꿈치 목표를 아래 뒤쪽으로 옮겨 팔을 등받이 따라 거의 펴서 걸치고,
+    // 몸을 왼쪽으로 5° 기울여(Body.z) 왼어깨를 들었다. 펴기 / 펴기+어깨 들기 / 방석 위 / 무릎 위 네 가지를 찍어 보여드린 뒤 사용자가 고른 판
     public static readonly Pose Sit = new Pose
     {
         Drop = 0.43f,
-        Body = new Vector3(-10, -6, 0), Head = new Vector3(5, -10, 0),
-        HandL = new Vector3(-0.673f, 1.025f, -0.292f), ElbowL = new Vector3(-0.41f, 1.25f, -0.25f),
+        Body = new Vector3(-10, -6, -5), Head = new Vector3(5, -10, 0),
+        HandL = new Vector3(-0.692f, 1.016f, -0.328f), ElbowL = new Vector3(-0.36f, 0.646f, -0.621f),
         HandR = new Vector3(0.16f, 0.6f, 0.3f), ElbowR = new Vector3(0.5f, 0.55f, -0.05f),
         FootL = new Vector3(-0.15f, 0.07f, 0.42f), KneeL = new Vector3(-0.15f, 0.95f, 0.7f),
         FootR = new Vector3(0.17f, 0.07f, 0.37f), KneeR = new Vector3(0.19f, 0.95f, 0.7f),
-        HandRotL = new Vector3(0, 0, 40), HandRotR = new Vector3(-20, 0, 0),
+        HandRotL = new Vector3(-15, 0, 15), HandRotR = new Vector3(-20, 0, 0),
     };
 
     // 똑바로 선 자세, 팔은 힘을 빼고 내린다 (팔꿈치가 살짝 굽고 손은 허벅지 조금 앞에 느슨하게)
@@ -116,6 +121,9 @@ public class CutsceneActor : MonoBehaviour
     public Vector3 BodyAdd, HeadAdd;      // 몸통·머리 회전 덧붙임 (도), 숨쉬기 다음에 더한다
     public float DropAdd;                 // 엉덩이 추가 낮춤 (m): 발 목표는 그대로라 무릎이 굽는다
     public float CurlOverrideL = -1f, CurlOverrideR = -1f; // 0 이상이면 손가락 굽힘을 이 값으로
+    public float Life;                    // 0보다 크면 선 자세에 생기를 더한다 (숨쉬기·몸무게 옮기기·둘러보기: Alive). 소지품 창의 내 모습이 1로 쓴다 (컷씬은 0 = 예전 그대로)
+    public bool NaturalHands;             // 참이면 모델 몸 손가락을 손가락마다 다르게 굽히고 살짝 벌리며(CharacterRig.FingerStyle), 달릴 때 팔 젓기에 맞춰 쥐었다 푼다. 도입 컷씬이 켠다
+    public bool FootProbe;                // 참이면 달릴 때 발마다 아래 땅 높이를 재어 계단을 딛는다 (도입 컷씬 3번 장면)
 
     // 입을 가릴 때 손바닥이 입 앞에 떠 있는 거리, 입을 찾지 못할 때의 머리 기준 입 위치
     const float MouthGap = 0.016f;
@@ -125,6 +133,17 @@ public class CutsceneActor : MonoBehaviour
     Pose stand = Stand, sit = Sit, freeze = Freeze, shield = Shield;   // 이 몸에 맞춘 자세 (관 몸이면 원래 값 그대로)
     Pose from, to;
     float blend = 1, blendTime = 1, phase, breath;
+    float lifeT;      // 생기(Alive)의 시계: 몸무게 옮기기·둘러보기
+    Vector3 hipShift; // 생기: 엉덩이를 옆으로 옮긴 거리 (발은 땅에 붙은 채, Apply가 몸에 준다)
+    SkinnedPlayerDriver skinDriver; // 생기: 모델 몸이면 어깨·윗가슴 뼈로 숨쉰다 (SkinnedPlayerDriver.Breath)
+    float lifeCurlL = -1f, lifeCurlR = -1f; // 생기: 이번 프레임 손가락 굽힘 (0 이상이면 ArmIK가 쓴다. 생기가 없으면 -1)
+    // 자연스러운 달리기 (2026-12-07 도입 컷씬): 걸음 자세(GaitPose)가 이번 프레임에 계산한 발 기울기·발가락·쇄골·팔 앞뒤·옆 출렁임 (Tick이 달리기에 들어간 만큼 섞어 쓴다)
+    float gaitPitchL, gaitPitchR, gaitToeL, gaitToeR, gaitClavL, gaitClavR, gaitSwL, gaitSwR, gaitHipX, gaitFollowL, gaitFollowR;
+    float probeL, probeR; // 계단: 발 아래 땅 높이 (부드럽게 따라간다: 흔드는 발이 계단 모서리를 지날 때 16 cm씩 튀지 않게, 12-07 검토)
+    float curlSmL = -1f, curlSmR = -1f, tickDt;  // 달리는 손가락 굽힘 (팔보다 조금 늦게 따라간다)
+    float bagOff, bagVel, lastDrop, lastDropVel; // 가방 흔들림 (몸통 기준 위아래 m와 그 빠르기)
+    readonly RaycastHit[] probeHits = new RaycastHit[8];
+    Vector3 footWorldL, footWorldR;              // 이번 프레임 발목 목표 (월드): 달릴 때 발소리를 그 발에서 낸다
     bool lastLeftDown;
     // 바깥 좌표에 붙인 손 (문 밀기): 손바닥 가운데 자리, 손 회전, 팔꿈치가 향할 곳, 섞는 정도
     Vector3 lockPalmL, lockPalmR, lockPoleL, lockPoleR;
@@ -316,13 +335,26 @@ public class CutsceneActor : MonoBehaviour
     {
         if (Rig == null) return;
         breath += dt;
+        tickDt = dt;
         if (PhaseOverride.HasValue) phase = PhaseOverride.Value;
+        else if (Current == Mode.Run && RunGait.Natural && moving > 0f)
+        {
+            // 걸음 시계를 실제로 움직인 거리로 돌린다 (2026-12-07): 한 주기 길이 = 디딘 발이 뒤로 가는 거리 ÷ 디딤 비율이라,
+            // 디딘 발이 몸과 같은 빠르기로 뒤로 가 땅에 붙어 있다 (예전에는 시간으로 돌아 처음 0.5초 가속하는 동안 발이 미끄러졌다)
+            float cycleLen = (RunGait.StrideFront + RunGait.StrideBack) * Mathf.Max(0.05f, RunAmount) / RunGait.Stance;
+            phase += Mathf.PI * 2f * moving / Mathf.Max(0.05f, cycleLen);
+        }
         else if (Current == Mode.Run) phase += dt * RunCadence * Mathf.PI * 2 * Mathf.Max(0.3f, RunAmount);
         else if (Current == Mode.Walk) phase += dt * WalkCadence * Mathf.PI * 2 * Mathf.Max(0.3f, RunAmount);
         if (blend < 1) blend = Mathf.Min(1, blend + dt / blendTime);
 
-        Pose target = Moving(to);
+        hipShift = Vector3.zero;
+        lifeCurlL = lifeCurlR = -1f;
+        gaitPitchL = gaitPitchR = gaitToeL = gaitToeR = gaitClavL = gaitClavR = gaitSwL = gaitSwR = gaitHipX = gaitFollowL = gaitFollowR = 0f;
+        Pose target = Moving(to); // 달리기면 GaitPose가 위의 gait 값들을 채운다
         var p = blend >= 1 ? target.Clone() : Pose.Mix(from, target, Ease(blend));
+        float runW = Current == Mode.Run ? (blend >= 1 ? 1f : Ease(blend)) : 0f; // 달리기에 들어간 정도
+        hipShift.x += gaitHipX * runW; // 달릴 때 엉덩이가 디딘 발 위로 옮겨 간다
 
         // 숨쉬기: 몸통이 아주 조금 오르내린다
         float br = Mathf.Sin(breath * (Current == Mode.Run ? 6f : Current == Mode.Walk ? 3.5f : Current == Mode.Freeze ? 3.2f : 1.5f));
@@ -337,18 +369,139 @@ public class CutsceneActor : MonoBehaviour
             p.HandR += j * 0.5f;
             p.Head += new Vector3(j.x, j.y, j.z) * 120f * Tremble;
         }
+        float inhale = Life > 0f && Current == Mode.Stand ? Alive(p, dt) : 0f;
+        if (Life > 0f || skinDriver != null)
+        {
+            if (skinDriver == null && model != null) skinDriver = model.GetComponentInChildren<SkinnedPlayerDriver>(); // 모델 몸이면 어깨·가슴 뼈로도 숨쉰다
+            if (skinDriver != null) skinDriver.Breath = inhale;
+        }
         p.Body += BodyAdd;
         p.Head += HeadAdd;
         p.Drop += DropAdd;
         Apply(p);
+        // 모델 몸에 넘기는 걸음 세부 (적·메뉴 몸은 이 값을 쓰지 않는다): 달리기에 들어간 만큼(runW) 섞고, 바깥 점에 손을 붙이는 동안(문 밀기)은 쇄골을 쉬게 한다
+        // 흔드는 발은 땅이 아니라 정강이를 따라간다 (12-07 검토: 땅 기준 -30°로 두면 뒤꿈치를 높이 찬 정강이에 대해 발목이 40~52° 젖혀져 갈고리 발이 됐다).
+        // 다리를 굽힌 뒤(Apply) 정강이 각을 읽어 흔들기 앞·가운데에 쓰고, 닿기 전에는 땅 기준(+8°)으로 돌아온다
+        if (runW > 0f)
+        {
+            gaitPitchL = Mathf.Lerp(gaitPitchL, ShinFollowPitch(Rig.ShinL), gaitFollowL);
+            gaitPitchR = Mathf.Lerp(gaitPitchR, ShinFollowPitch(Rig.ShinR), gaitFollowR);
+        }
+        Rig.FootPitchL = gaitPitchL * runW; Rig.FootPitchR = gaitPitchR * runW;
+        Rig.ToeL = gaitToeL * runW; Rig.ToeR = gaitToeR * runW;
+        Rig.ClavL = gaitClavL * runW * (1f - lockWL); Rig.ClavR = gaitClavR * runW * (1f - lockWR);
+        Rig.TwistSplit = runW * Mathf.Clamp01(RunAmount);
+        Rig.FingerStyle = NaturalHands ? 1f : 0f;
+        UpdateBag(dt, runW, p.Drop);
 
-        // 달리기·걷기: 발이 땅에 닿는 순간
+        // 달리기·걷기: 발이 땅에 닿는 순간 (달리기는 닿은 그 발 자리에서 소리를 낸다)
         if (Current == Mode.Run || Current == Mode.Walk)
         {
             bool leftDown = Mathf.Sin(phase) > 0;
-            if (leftDown != lastLeftDown && OnFootstep != null && blend > 0.3f) OnFootstep(transform.position);
+            if (leftDown != lastLeftDown && OnFootstep != null && blend > 0.3f)
+                OnFootstep(Current == Mode.Run && RunGait.Natural ? (leftDown ? footWorldL : footWorldR) : transform.position);
             lastLeftDown = leftDown;
         }
+    }
+
+    // 가방이 걸음에 맞춰 살짝 늦게 튄다 (달릴 때만, 2026-12-07): 몸이 아래로 빨라지면 가방은 늦게 따라와 몸에 대해 위로 뜨고, 위아래 ±2 cm 흔들린다.
+    // 감쇠 스프링(4.5 Hz)을 암시적으로 적분해 프레임이 길어도 터지지 않는다. 달리지 않으면 제자리로 돌아온다
+    void UpdateBag(float dt, float runW, float drop)
+    {
+        if (backpack == null || !backpack.gameObject.activeSelf || dt <= 0f)
+        {
+            bagOff = bagVel = 0f; lastDrop = drop; lastDropVel = 0f;
+            return;
+        }
+        float dropVel = (drop - lastDrop) / dt;
+        float acc = Mathf.Clamp((dropVel - lastDropVel) / dt, -40f, 40f); // 몸이 아래로 빨라지는 정도 (m/s², +면 아래로)
+        lastDrop = drop; lastDropVel = dropVel;
+        const float w = 2f * Mathf.PI * 4.5f, z = 0.35f;
+        bagVel = (bagVel + dt * (-w * w * bagOff + acc * runW)) / (1f + 2f * z * w * dt + w * w * dt * dt);
+        bagOff = Mathf.Clamp(bagOff + bagVel * dt, -0.02f, 0.02f);
+        backpack.localPosition = new Vector3(0f, bagOff, 0f);
+        // 앞뒤 돌림은 주지 않는다 (12-07 검토: 가방 루트가 척추 아래 관절이라 돌리면 가슴 앞 끈·버클이 가슴 속으로 들어간다). 위아래로만 튄다
+        backpack.localRotation = Quaternion.identity;
+    }
+
+    // 길 위의 잔해 덩어리 (RubblePile의 Chunk 등): 땅으로 치지 않는다 (12-07 검토: 몸·발이 덩어리 위로 최대 66 cm 튀어 올랐다). 연출기(CutsceneDirector.Exit)도 쓴다
+    public static bool IsDebris(Collider c)
+    {
+        string n = c.name;
+        return n == "Chunk" || n == "Slab" || n.StartsWith("Rubble") || n.StartsWith("Debris");
+    }
+
+    // 발 아래 땅 높이 (사람 발밑 기준, m): 위에서 아래로 재어 가장 가까운 땅. 자기 몸·잔해는 뺀다. 없으면 0 (계단: 디딜 계단 높이에 발을 둔다)
+    float ProbeGround(Vector3 footWorld)
+    {
+        var o = new Vector3(footWorld.x, transform.position.y + 0.6f, footWorld.z);
+        int n = Physics.RaycastNonAlloc(o, Vector3.down, probeHits, 1.3f, ~0, QueryTriggerInteraction.Ignore);
+        float best = float.MaxValue, y = 0f;
+        for (int i = 0; i < n; i++)
+        {
+            var h = probeHits[i];
+            if (h.collider.transform.IsChildOf(transform) || IsDebris(h.collider)) continue;
+            if (h.distance < best) { best = h.distance; y = h.point.y - transform.position.y; }
+        }
+        return best < float.MaxValue ? Mathf.Clamp(y, -0.35f, 0.35f) : 0f;
+    }
+
+    // ---------- 생기 (선 자세) ----------
+    // 2026-12-06, 사용자 "캐릭터 모델 보이는 부분 생기가 있도록, 살짝 몸이 숨쉬는 것까지 구현해서 마치 내 모습을 인벤토리에서 보는 것처럼" (Life = 1이면 아래 크기 그대로).
+    // 같은 날 두 번째 요청 "참고 사진처럼 서 있고, 살아 있는 것처럼 생기 있게 대기하는 느낌으로" (자세만 참고: 곧게 선 몸, 팔은 몸 옆에 자연스럽게 내려 살짝 벌림, 발은 어깨너비):
+    //  - 대기 자세: 선 자세(Stand)의 손·발 목표를 바꾼다. 손목은 지금 어깨 자리에서 팔 길이의 98.8%(팔꿈치 약 15°만 굽음), 바깥 9°·앞 4° 쪽에 두고
+    //    팔꿈치는 뒤를 향한다 (Stand 그대로면 손 목표가 팔 길이의 93%라 팔꿈치가 43° 굽어 두 손이 엉덩이 앞으로 나와 갈고리처럼 보였다).
+    //    손목 목표를 어깨에 맞춰 매 프레임 다시 잡으므로, 몸이 숨·몸무게 옮기기로 움직여도 팔꿈치 굽힘이 덜컥이지 않고 팔이 어깨에 매달린 채 따라간다.
+    //    손은 힘을 뺀 채 손바닥이 허벅지를 본다. 발은 가운데 사이 30 cm (어깨너비).
+    //  - 숨 (위의 숨쉬기와 같은 4.2초 박자): 들이쉬면 가슴이 펴지며 몸통이 조금 뒤로 서고(0.9°) 고개는 그만큼 숙여 시선은 그대로다.
+    //    모델 몸이면 윗가슴이 펴지고 어깨(쇄골)가 올라가 팔이 통째로 따라 오른다 (SkinnedPlayerDriver.Breath). 돌려주는 값: 들이쉰 정도 (0~1)
+    //  - 몸무게 옮기기 (9초): 엉덩이가 한쪽 다리 위로 1.2 cm 옮겨 가고 몸통은 반대로 1.2° 기울어 머리는 발 위에 남는다. 골반도 1.2° 돈다. 발은 땅에 붙은 채 다리가 받는다.
+    //  - 내린 팔: 골반이 도는 것보다 조금 늦게 두 팔이 엇갈려 앞뒤로 1 cm 흔들리고, 따로 4 mm 안에서 떠돈다. 손가락은 천천히 조금 쥐었다 풀린다.
+    //  - 둘러보기: 고개가 아주 천천히 좌우 4°·위아래 2.5° 안에서 움직인다 (펄린 잡음이라 되풀이되지 않는다).
+    //  - 무릎을 8 mm 풀어 둔다 (곧게 편 다리는 엉덩이를 옮길 틈이 없다)
+    const float IdleReach = 0.988f;                                       // 어깨~손목 거리 / 팔 길이
+    static readonly Vector3 IdleArmDir = new Vector3(0.158f, -1f, 0.07f); // 오른팔 기준 손 방향 (바깥 9°, 앞 4°). 왼팔은 x를 뒤집는다
+    static readonly Vector3 IdleElbowPole = new Vector3(0.05f, -0.2f, -0.4f); // 어깨 기준 팔꿈치가 향할 곳 (오른팔 기준: 뒤, 조금 바깥)
+    const float IdleFootX = 0.15f;                                        // 발 가운데의 좌우 자리 (사이 30 cm)
+    // 손가락 굽힘 (0 편 손 ~ 1 느슨한 주먹)과 쥐었다 푸는 폭. 12-06 영상을 본 사용자 "손은 펴지게": 0.5(반쯤 쥔 손) → 0.12(거의 편 손, 마디가 아주 조금만 굽는다)
+    const float IdleCurl = 0.12f, IdleCurlMove = 0.06f;
+    // 생기 크기 배율: 위 주석의 숫자(숨 0.9°·어깨 3°, 엉덩이 1.2 cm, 팔 1 cm, 고개 4°…)에 곱한다. 12-06 영상을 본 사용자 "조금 더 크게" → 1.5배
+    const float IdleMotion = 1.5f;
+
+    float Alive(Pose p, float dt)
+    {
+        lifeT += dt;
+        float L = Life * IdleMotion;
+        float inhale = 0.5f - 0.5f * Mathf.Sin(breath * 1.5f); // 1 = 다 들이쉼 (위의 숨쉬기가 몸통을 뒤로 세우는 때와 같다)
+        float shift = Mathf.Sin(lifeT * 0.7f);                 // +1 = 몸무게가 오른다리에
+        float twist = Mathf.Sin(lifeT * 0.7f + 0.8f);
+        float lag = Mathf.Sin(lifeT * 0.7f - 0.1f);            // 골반 돌림(twist)보다 0.9 라디안(1.3초) 늦은 팔 흔들림
+        float lookY = (Mathf.PerlinNoise(lifeT * 0.25f, 1.7f) - 0.5f) * 2f, lookX = (Mathf.PerlinNoise(lifeT * 0.2f, 4.2f) - 0.5f) * 2f; // 0.12·0.1이면 9초 동안 0.7°만 움직여 보이지 않았다
+        p.Drop += 0.008f * L;
+        hipShift = new Vector3(0.012f * shift * L, 0f, 0f);
+        p.Body += new Vector3(-0.9f * inhale, 1.2f * twist, 1.2f * shift) * L;
+        p.Head += new Vector3(0.4f * inhale + 2.5f * lookX, 4f * lookY - 1.2f * twist, -0.8f * shift) * L;
+
+        // 대기 자세: 발은 어깨너비, 팔은 몸 옆에 내린다 (어깨는 지난 프레임 자리: 숨·몸무게 옮기기는 느려 한 프레임 차이는 보이지 않는다)
+        p.FootL = new Vector3(-IdleFootX, 0.08f, 0f); p.KneeL = new Vector3(-IdleFootX, 0.5f, 1f);
+        p.FootR = new Vector3(IdleFootX, 0.08f, 0f); p.KneeR = new Vector3(IdleFootX, 0.5f, 1f);
+        float reach = (Rig.UpperArmLen + Rig.ForearmLen) * IdleReach;
+        for (int i = 0; i < 2; i++)
+        {
+            float side = i == 0 ? -1f : 1f;
+            var arm = i == 0 ? Rig.ArmL : Rig.ArmR;
+            Vector3 sh = arm != null ? transform.InverseTransformPoint(arm.position)
+                                     : new Vector3(side * Rig.Shoulder.x, Rig.BodyY + Rig.Shoulder.y - p.Drop, Rig.Shoulder.z);
+            var dir = new Vector3(side * IdleArmDir.x, IdleArmDir.y, IdleArmDir.z).normalized;
+            float swing = (0.010f * lag * side + 0.004f * (Mathf.PerlinNoise(lifeT * 0.3f, 7.1f + i * 3f) - 0.5f) * 2f) * L; // 두 팔은 엇갈린다
+            var hand = sh + dir * reach + new Vector3(0f, 0f, swing);
+            var pole = sh + new Vector3(side * IdleElbowPole.x, IdleElbowPole.y, IdleElbowPole.z);
+            var rot = new Vector3(-6f, 0f, side * 4f);
+            float curl = Mathf.Max(0f, IdleCurl + IdleCurlMove * (Mathf.PerlinNoise(lifeT * 0.35f, 11.3f + i * 5f) - 0.5f) * 2f * L);
+            if (i == 0) { p.HandL = hand; p.ElbowL = pole; p.HandRotL = rot; lifeCurlL = curl; }
+            else { p.HandR = hand; p.ElbowR = pole; p.HandRotR = rot; lifeCurlR = curl; }
+        }
+        return inhale * L;
     }
 
     // ---------- 걸음 (달리기·빠른 걸음) ----------
@@ -359,28 +512,42 @@ public class CutsceneActor : MonoBehaviour
     {
         public float Stance, HalfStride, Lift, Lean, BobDepth, BobAmp;
         public float ArmFwd, ArmBack, ElbowBase, ElbowExtra, ArmOut, HandIn;
+        // 2026-12-07 자연스러운 달리기 (사용자 "뛰는 폼이 마치 레고"): Natural이면 발을 앞 StrideFront·뒤 StrideBack로 비대칭으로 딛고(발이 몸 가까이 떨어진다),
+        // 뒤꿈치→발끝으로 구르며, 몸통 비틀림·기울기가 팔 젓기와 같은 박자이고, 엉덩이가 디딘 발 위로 옮겨 간다.
+        // BobSign: 위아래 출렁임 방향 (-1 = 디딤 가운데 가장 높다: 걷기의 거꾸로 선 진자, +1 = 디딤 가운데 가장 낮다: 달리기). ArmLag: 아래팔·손목이 위팔보다 늦는 정도 (주기 비율)
+        public bool Natural;
+        public float StrideFront, StrideBack, BobSign, ArmLag;
     }
 
     static readonly Gait RunGait = new Gait
     {
-        Stance = 0.34f, HalfStride = 0.42f, Lift = 0.30f, Lean = 1f, BobDepth = 0.09f, BobAmp = 0.03f,
-        // 팔은 뒤로 크게, 앞으로는 작게: 어깨 앞 18°·뒤 44°, 팔꿈치는 앞에서 98°로 접히고 뒤에서 62°로 펴진다.
-        // (12-03 전 값 앞 27°·뒤 24°는 몸을 숙인 만큼 팔이 앞으로 더 들려, 뒤로 간 팔도 몸통 앞에 남아 두 손이 늘 가슴 앞에 떠 있었다)
-        ArmFwd = 18f, ArmBack = 44f, ElbowBase = 62f, ElbowExtra = 36f, ArmOut = 0.09f, HandIn = 0.17f,
+        // 2026-12-07: 예전 값(디딤 34%·보폭 ±0.42·내려앉음 9 cm·출렁임 3 cm, 출렁임 방향이 거꾸로)은 발을 디딘 순간 다리가 닿지 않아(필요 거리 101%) 무릎이 막대처럼 펴지고,
+        // 발이 땅에 있을 때 몸이 가장 높았다. 모델 다리(0.795 m)에 맞춰 디딤 22%(약 0.15초)·앞 22 cm·뒤 36 cm, 내려앉음 2 cm + 출렁임 4.5 cm(디딤 가운데 가장 낮다)
+        Stance = 0.22f, HalfStride = 0.29f, Lift = 0.30f, Lean = 1f, BobDepth = 0.02f, BobAmp = 0.045f,
+        // 팔: 어깨 앞 24°·뒤 44°, 팔꿈치 72~104° (출발 연출 1인칭 75~103°에 가깝게. 예전 18°·62~98°는 앞으로 오는 팔이 작았다)
+        ArmFwd = 24f, ArmBack = 44f, ElbowBase = 72f, ElbowExtra = 32f, ArmOut = 0.09f, HandIn = 0.17f,
+        Natural = true, StrideFront = 0.22f, StrideBack = 0.36f, BobSign = 1f, ArmLag = 0.1f,
     };
 
     static readonly Gait WalkGait = new Gait
     {
         Stance = 0.62f, HalfStride = 0.31f, Lift = 0.085f, Lean = 0.3f, BobDepth = 0.035f, BobAmp = 0.016f,
         ArmFwd = 32f, ArmBack = 26f, ElbowBase = 34f, ElbowExtra = 22f, ArmOut = 0.11f, HandIn = 0.15f,
+        Natural = false, StrideFront = 0.31f, StrideBack = 0.31f, BobSign = -1f, ArmLag = 0.07f, // 걷기(방공호 귀환 연출)는 예전 그대로
     };
 
     Pose RunPose(float ph) => GaitPose(ph, RunGait, RunLean);
     Pose WalkPose(float ph) => GaitPose(ph, WalkGait, 5f);
 
-    // 발 하나의 자리: z(앞뒤), y(높이), lift(들린 정도 0~1)
-    static void Foot(float u, Gait g, float k, out float z, out float y, out float lift)
+    // 발 하나의 자리: z(앞뒤), y(높이), lift(들린 정도 0~1), pitch(발 기울기 도, +면 발끝이 들림), toe(발가락 젖힘 도)
+    static void Foot(float u, Gait g, float k, out float z, out float y, out float lift, out float pitch, out float toe, out float follow)
     {
+        if (g.Natural)
+        {
+            NaturalFoot(u, g, k, out z, out y, out lift, out pitch, out toe, out follow);
+            return;
+        }
+        pitch = toe = follow = 0f;
         float L = g.HalfStride * k;
         if (u < g.Stance)
         {
@@ -399,31 +566,96 @@ public class CutsceneActor : MonoBehaviour
         y = 0.08f + g.Lift * k * lift;
     }
 
+    // 자연스러운 달리기의 발 (2026-12-07, Gait.Natural): 디딤 동안 발은 앞 Lf에서 뒤 Lb까지 몸 빠르기로 쓸려 가며(걸음 시계가 거리로 돌아 미끄러지지 않는다)
+    // 뒤꿈치로 닿고(+8°, 디딤 15% 안에 평평) 디딤 뒤쪽 45%에서 뒤꿈치를 들어(최대 -25°) 앞꿈치로 밀어낸다. 발가락은 땅에 남아 젖혀지고(28°) 발목은 앞꿈치 지렛대만큼 올라간다.
+    // 흔들기: 떼어진 발이 잠깐 더 뒤로 흐르며(디딤 빠르기의 35%) 무릎이 접혀 뒤꿈치가 높이 차오르고, 앞으로 나간 뒤 닿기 직전 살짝 뒤로 당긴다 (예전 곡선은 양 끝 빠르기가 0이라 발이 쿵 찍혔다).
+    // 발끝은 닿기 직전 들린다(+8°). 디딤 끝 ↔ 흔들기 시작, 흔들기 끝 ↔ 디딤 시작에서 자리·각도·높이가 이어진다.
+    // follow: 흔드는 발이 땅 대신 정강이를 따라가는 정도 (Tick이 다리를 굽힌 뒤 정강이 각으로 발 기울기를 다시 잡는다: 흔들기 앞·가운데 1, 닿기 전 0).
+    // 뒤꿈치를 들 때 발은 앞꿈치(발목 앞 15.5 cm·아래 6 cm)를 축으로 돈다: 발목이 그만큼 올라가고 앞으로 나와 앞꿈치가 땅에서 미끄러지지 않는다 (12-07 검토: 예전 식은 4 cm 미끄러졌다)
+    static void NaturalFoot(float u, Gait g, float k, out float z, out float y, out float lift, out float pitch, out float toe, out float follow)
+    {
+        const float BallL = 0.155f, BallH = 0.06f, HeelDeg = 25f, ToeDeg = 28f, LandDeg = 8f;
+        float Lf = g.StrideFront * k, Lb = g.StrideBack * k;
+        float phiMax = HeelDeg * k * Mathf.Deg2Rad;
+        float dzMax = BallH * Mathf.Sin(phiMax) + BallL * (1f - Mathf.Cos(phiMax)), dyMax = BallH * (Mathf.Cos(phiMax) - 1f) + BallL * Mathf.Sin(phiMax);
+        if (u < g.Stance)
+        {
+            float a = u / g.Stance;
+            float heel = Mathf.SmoothStep(0f, 1f, (a - 0.55f) / 0.45f);
+            float phi = HeelDeg * heel * k * Mathf.Deg2Rad;
+            z = Lf - (Lf + Lb) * a + BallH * Mathf.Sin(phi) + BallL * (1f - Mathf.Cos(phi));
+            y = 0.08f + BallH * (Mathf.Cos(phi) - 1f) + BallL * Mathf.Sin(phi);
+            lift = 0f;
+            pitch = (LandDeg * (1f - Mathf.SmoothStep(0f, 1f, a / 0.15f)) - HeelDeg * heel) * k;
+            toe = ToeDeg * heel * k;
+            follow = 0f;
+            return;
+        }
+        float w = (u - g.Stance) / (1f - g.Stance);
+        float T = 1f - g.Stance;
+        float z0 = -Lb + dzMax;
+        float v0 = -(Lf + Lb) / g.Stance * 0.35f * T, v1 = -0.25f * (Lf + Lb); // w 기준 시작·끝 접선 (Hermite)
+        float w2 = w * w, w3 = w2 * w;
+        z = (2f * w3 - 3f * w2 + 1f) * z0 + (w3 - 2f * w2 + w) * v0 + (-2f * w3 + 3f * w2) * Lf + (w3 - w2) * v1;
+        lift = Mathf.Pow(Mathf.Sin(Mathf.PI * Mathf.Pow(w, 0.75f)), 1.3f);
+        y = 0.08f + dyMax * (1f - Mathf.SmoothStep(0f, 1f, w / 0.3f)) + g.Lift * k * lift;
+        // 땅 기준 기울기: 뗀 각(-25°)을 지키다 흔들기 뒤쪽에서 닿을 각(+8°)으로. 앞·가운데는 정강이를 따라간다 (follow)
+        pitch = (w < 0.5f ? -HeelDeg : Mathf.Lerp(-HeelDeg, LandDeg, Mathf.SmoothStep(0f, 1f, (w - 0.5f) / 0.4f))) * k;
+        follow = Mathf.SmoothStep(0f, 1f, w / 0.15f) * (1f - Mathf.SmoothStep(0f, 1f, (w - 0.5f) / 0.35f));
+        toe = ToeDeg * (1f - Mathf.SmoothStep(0f, 1f, w / 0.2f)) * k;
+    }
+
+    // 정강이를 따라가는 발 기울기 (도, 사람 기준): 정강이와 직각인 자리에서 15° 더 편다 (힘을 뺀 발목). 정강이가 뒤로 젖혀질수록(발목이 무릎보다 뒤) 발끝이 내려간다
+    float ShinFollowPitch(Transform shin)
+    {
+        if (shin == null) return 0f;
+        var d = transform.InverseTransformDirection(-shin.up); // 정강이 마디의 아래쪽(-y)이 발목 쪽 (Aim)
+        float alpha = Mathf.Atan2(-d.z, -d.y) * Mathf.Rad2Deg;
+        return -alpha - 15f;
+    }
+
     Pose GaitPose(float ph, Gait g, float leanDeg)
     {
         float k = Mathf.Clamp01(RunAmount);
         float uL = Mathf.Repeat(ph / (Mathf.PI * 2), 1f), uR = Mathf.Repeat(uL + 0.5f, 1f);
         var p = stand.Clone();
 
-        // 다리
-        Foot(uL, g, k, out float zL, out float yL, out float liftL);
-        Foot(uR, g, k, out float zR, out float yR, out float liftR);
-        p.FootL = new Vector3(-0.11f, yL, zL);
-        p.FootR = new Vector3(0.11f, yR, zR);
-        p.KneeL = new Vector3(-0.14f, 0.5f + 0.2f * liftL, 1.1f);
-        p.KneeR = new Vector3(0.14f, 0.5f + 0.2f * liftR, 1.1f);
+        // 다리 (자연스러운 달리기는 발을 몸 가운데 쪽으로 모은다: 빨라질수록 ±11 → ±6 cm, 무릎도 안쪽으로)
+        Foot(uL, g, k, out float zL, out float yL, out float liftL, out float pitchL, out float toeL, out float followL);
+        Foot(uR, g, k, out float zR, out float yR, out float liftR, out float pitchR, out float toeR, out float followR);
+        float fx = g.Natural ? Mathf.Lerp(0.11f, 0.06f, k) : 0.11f, kx = g.Natural ? Mathf.Lerp(0.14f, 0.09f, k) : 0.14f;
+        p.FootL = new Vector3(-fx, yL, zL);
+        p.FootR = new Vector3(fx, yR, zR);
+        p.KneeL = new Vector3(-kx, 0.5f + 0.2f * liftL, 1.1f);
+        p.KneeR = new Vector3(kx, 0.5f + 0.2f * liftR, 1.1f);
 
-        // 몸: 디딤 가운데서 가장 낮고 두 발이 뜰 때 가장 높다. 골반·어깨가 걸음에 맞춰 조금 돌고 기운다
+        // 몸: 걷기는 디딤 가운데서 가장 높고(BobSign -1, 예전 그대로), 달리기는 디딤 가운데서 가장 낮고 두 발이 뜰 때 가장 높다 (BobSign +1)
         float cyc = Mathf.Sin(uL * Mathf.PI * 2), cyc2 = Mathf.Cos(uL * Mathf.PI * 2);
-        float bob = -Mathf.Cos((uL - g.Stance * 0.5f) * Mathf.PI * 4); // +1 = 디딤 가운데
+        float bob = g.BobSign * Mathf.Cos((uL - g.Stance * 0.5f) * Mathf.PI * 4);
         float lean = leanDeg * g.Lean * k;
         p.Drop = g.BobDepth * k + g.BobAmp * k * (0.5f + 0.5f * bob);
-        p.Body = new Vector3(lean + 1.5f * bob * k, 6f * cyc * k, 2.5f * cyc2 * k);
-        p.Head = new Vector3(-lean * 0.45f + 3f - 1.2f * bob * k, -4f * cyc * k, -1.5f * cyc2 * k);
+        if (g.Natural)
+        {
+            // 몸통 비틀림은 팔 젓기와 같은 박자 (왼발이 닿을 때 왼어깨가 뒤), 옆기울기는 디딘 발 쪽으로 (디딤 가운데 최대).
+            // 머리는 비틀림의 80%·기울기의 70%를 되돌려 앞을 보고, 숙인 몸에서 4~5° 아래를 본다. 엉덩이는 디딘 발 위로 1.5 cm
+            float mid = Mathf.Cos((uL - g.Stance * 0.5f) * Mathf.PI * 2);
+            float twist = -8f * cyc2 * k, roll = 2.5f * mid * k;
+            p.Body = new Vector3(lean + 1.5f * bob * k, twist, roll);
+            p.Head = new Vector3(-lean * 0.8f + 2f - 1.2f * bob * k, -0.8f * twist, -0.7f * roll);
+            gaitHipX = -0.015f * mid * k;
+            gaitPitchL = pitchL; gaitPitchR = pitchR; gaitToeL = toeL; gaitToeR = toeR; gaitFollowL = followL; gaitFollowR = followR;
+            gaitSwL = -cyc2; gaitSwR = -Mathf.Cos(uR * Mathf.PI * 2);
+            gaitClavL = gaitSwL * k; gaitClavR = gaitSwR * k;
+        }
+        else
+        {
+            p.Body = new Vector3(lean + 1.5f * bob * k, 6f * cyc * k, 2.5f * cyc2 * k);
+            p.Head = new Vector3(-lean * 0.45f + 3f - 1.2f * bob * k, -4f * cyc * k, -1.5f * cyc2 * k);
+        }
 
         // 팔: 같은 쪽 다리와 반대로. 어깨에서 흔들고 팔꿈치는 굽힌 채(달리기) 손은 안쪽으로 모인다. 아래팔·손목은 위팔보다 조금 늦게 따라온다 (채찍처럼)
-        Arm(p, true, -Mathf.Cos(uL * Mathf.PI * 2), -Mathf.Cos((uL - 0.07f) * Mathf.PI * 2), g, k, lean);
-        Arm(p, false, -Mathf.Cos(uR * Mathf.PI * 2), -Mathf.Cos((uR - 0.07f) * Mathf.PI * 2), g, k, lean);
+        Arm(p, true, -Mathf.Cos(uL * Mathf.PI * 2), -Mathf.Cos((uL - g.ArmLag) * Mathf.PI * 2), g, k, lean);
+        Arm(p, false, -Mathf.Cos(uR * Mathf.PI * 2), -Mathf.Cos((uR - g.ArmLag) * Mathf.PI * 2), g, k, lean);
         return p;
     }
 
@@ -433,14 +665,22 @@ public class CutsceneActor : MonoBehaviour
         float side = left ? -1f : 1f;
         float lean = leanDeg * Mathf.Deg2Rad;
         var sh = Rig.Shoulder; // 몸통 관절 기준 어깨 (몸통이 lean만큼 앞으로 숙는다)
-        var shoulder = new Vector3(side * sh.x, Rig.BodyY - p.Drop + sh.y * Mathf.Cos(lean) - sh.z * Mathf.Sin(lean), sh.y * Mathf.Sin(lean) + sh.z * Mathf.Cos(lean));
+        Vector3 shoulder;
+        var yawQ = Quaternion.identity;
+        if (g.Natural)
+        {
+            // 자연스러운 달리기: 어깨 자리는 몸통의 숙임·비틀림·기울기와 엉덩이 옆 출렁임을 모두 따라가고, 팔 흔들기 면도 몸통 비틀림을 탄다
+            shoulder = new Vector3(gaitHipX, Rig.BodyY - p.Drop, 0f) + Quaternion.Euler(p.Body) * new Vector3(side * sh.x, sh.y, sh.z);
+            yawQ = Quaternion.Euler(0f, p.Body.y, 0f);
+        }
+        else shoulder = new Vector3(side * sh.x, Rig.BodyY - p.Drop + sh.y * Mathf.Cos(lean) - sh.z * Mathf.Sin(lean), sh.y * Mathf.Sin(lean) + sh.z * Mathf.Cos(lean));
         float theta = (sw > 0 ? g.ArmFwd * sw : g.ArmBack * sw) * k * Mathf.Deg2Rad;
         float bend = (g.ElbowBase + g.ElbowExtra * (0.5f + 0.5f * swLag)) * Mathf.Deg2Rad * Mathf.Lerp(0.3f, 1f, k);
         // 팔은 몸통을 따라 다 숙지 않고 중력 쪽으로 늘어진다 (몸 기울기의 40%만 따라간다)
         float a = theta + lean * 0.4f;
-        var upper = new Vector3(side * g.ArmOut, -Mathf.Cos(a), Mathf.Sin(a)).normalized;
+        var upper = yawQ * new Vector3(side * g.ArmOut, -Mathf.Cos(a), Mathf.Sin(a)).normalized;
         float f = a + bend;
-        var fore = new Vector3(-side * g.HandIn * (0.5f + 0.5f * sw), -Mathf.Cos(f), Mathf.Sin(f)).normalized;
+        var fore = yawQ * new Vector3(-side * g.HandIn * (0.5f + 0.5f * sw), -Mathf.Cos(f), Mathf.Sin(f)).normalized;
         var elbow = shoulder + upper * Rig.UpperArmLen;
         var wrist = elbow + fore * Rig.ForearmLen;
         // 서 있는 자세(k=0)의 손 자리와 섞어 멈춰 설 때 팔이 자연스럽게 내려온다
@@ -460,7 +700,9 @@ public class CutsceneActor : MonoBehaviour
 
     void Apply(Pose p)
     {
-        model.localPosition = new Vector3(0, -p.Drop, 0);
+        // 계단을 내려갈 때: 낮은 계단을 딛는 발이 닿게 엉덩이를 그 높이 차의 60%만큼 내린다 (지난 프레임의 발 아래 높이. 12-07 검토: 다리가 곧게 펴졌다)
+        float stairDrop = FootProbe && Current == Mode.Run ? Mathf.Max(0f, -Mathf.Min(probeL, probeR)) * 0.6f : 0f;
+        model.localPosition = new Vector3(hipShift.x, -p.Drop - stairDrop, hipShift.z); // hipShift: 생기(Alive)·달리기가 옮긴 엉덩이 (평소 0)
         Rig.Body.localRotation = Quaternion.Euler(p.Body);
         Rig.Head.localRotation = Quaternion.Euler(p.Head);
         var fwd = transform.forward;
@@ -478,6 +720,17 @@ public class CutsceneActor : MonoBehaviour
             if (FootLiftL >= 0f) footL.y = 0.08f + FootLiftL;
             if (FootLiftR >= 0f) footR.y = 0.08f + FootLiftR;
         }
+        // 계단: 달릴 때 발마다 그 아래 땅 높이만큼 발을 올리고 내린다 (몸은 연출이 발밑 한 점의 땅을 따라가게 둔다)
+        if (FootProbe && Current == Mode.Run)
+        {
+            float kp = 1f - Mathf.Exp(-18f * Mathf.Max(0f, tickDt));
+            probeL = Mathf.Lerp(probeL, ProbeGround(P(footL)), kp);
+            probeR = Mathf.Lerp(probeR, ProbeGround(P(footR)), kp);
+            footL.y += probeL;
+            footR.y += probeR;
+        }
+        else probeL = probeR = 0f;
+        footWorldL = P(footL); footWorldR = P(footR);
         Reach(Rig.LegL, Rig.ShinL, Rig.ThighLen, Rig.ShinLen, P(footL + ankle), P(p.KneeL), fwd, right);
         Reach(Rig.LegR, Rig.ShinR, Rig.ThighLen, Rig.ShinLen, P(footR + ankle), P(p.KneeR), fwd, right);
         ArmIK(true, P(p.HandL), P(p.ElbowL), p.HandRotL, p.MouthL);
@@ -536,9 +789,27 @@ public class CutsceneActor : MonoBehaviour
         if (w > 0) local = Quaternion.Slerp(local, Quaternion.Inverse(fore.rotation) * worldRot, w);
         hand.localRotation = local;
         // 모델 몸 손가락 굽힘: 달리고 걸을 때 느슨한 주먹, 서고 앉으면 힘을 뺀 손, 입을 가리면 둥글게 감싼 손
-        float curl = Current == Mode.Run || Current == Mode.Walk ? 1f : 0.55f;
-        curl = Mathf.Lerp(curl, 1f, left ? lockWL : lockWR); // 바깥 점(바퀴 테두리)을 쥔 손은 주먹으로
+        float curl;
+        float lw2 = left ? lockWL : lockWR;
+        if (Current == Mode.Run && NaturalHands)
+        {
+            // 달리는 손 (2026-12-07, 사용자 "손가락도 딱딱하고"): 팔이 앞으로 올 때 조금 더 쥐고(0.7) 뒤로 가면 푼다(0.55). 손가락은 팔보다 조금 늦게 따라간다 (초당 12).
+            // 문을 밀 때(바깥 점에 손을 붙일 때)는 손바닥을 편다 (예전에는 달리는 내내 같은 주먹이고 문도 주먹으로 밀었다)
+            float want = 0.55f + 0.15f * (0.5f + 0.5f * (left ? gaitSwL : gaitSwR));
+            float sm = left ? curlSmL : curlSmR;
+            sm = sm < 0f ? want : sm + (want - sm) * (1f - Mathf.Exp(-12f * tickDt));
+            if (left) curlSmL = sm; else curlSmR = sm;
+            curl = Mathf.Lerp(sm, 0.15f, lw2);
+        }
+        else
+        {
+            if (left) curlSmL = -1f; else curlSmR = -1f;
+            curl = Current == Mode.Run || Current == Mode.Walk ? 1f : 0.55f;
+            curl = Mathf.Lerp(curl, 1f, lw2); // 바깥 점(바퀴 테두리)을 쥔 손은 주먹으로
+        }
         curl = Mathf.Lerp(curl, 0.3f, mouth);
+        float lifeCurl = left ? lifeCurlL : lifeCurlR; // 생기(Alive): 힘을 뺀 손이 천천히 조금 쥐었다 풀린다
+        if (lifeCurl >= 0f) curl = lifeCurl;
         float curlOv = left ? CurlOverrideL : CurlOverrideR;
         if (curlOv >= 0f) curl = curlOv;
         if (left) Rig.CurlL = curl; else Rig.CurlR = curl;

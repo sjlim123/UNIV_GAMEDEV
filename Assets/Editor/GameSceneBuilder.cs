@@ -336,7 +336,9 @@ public static partial class GameSceneBuilder
         if (KKeep(m)) return m;
         m.EnableKeyword("_EMISSION");
         m.SetColor("_EmissionColor", emission);
-        m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None;
+        // None(0)이면 에디터가 이 재질을 처음 그릴 때 URP 재질 검증이 _EMISSION을 끄고 '저장 안 됨'으로 만든다 (BaseShaderGUI.SetMaterialKeywords).
+        // 실시간 GI·라이트맵을 쓰지 않으므로 RealtimeEmissive는 화면을 바꾸지 않고 키워드만 지킨다 (2026-12-06 재질 변형 수정)
+        m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive;
         EditorUtility.SetDirty(m);
         return m;
     }

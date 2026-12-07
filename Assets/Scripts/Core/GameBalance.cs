@@ -10,7 +10,7 @@ public class EnemyStats
     public float damage;
     [Tooltip("기획 속도 단위. 실제 m/s = 속도 × speedUnit")]
     public float speed;
-    [Tooltip("공격 간격(초)")]
+    [Tooltip("공격속도: 한 번 공격한 뒤 다음 공격까지(초)")]
     public float attackDelay;
     [Tooltip("이 턴부터 등장")]
     public int fromTurn;
@@ -58,7 +58,7 @@ public class GameBalance : ScriptableObject
     [Header("플레이어 (피 100 / 데미지 10 / 속도 8 / 딜레이 1)")]
     [Tooltip("방어구를 입으면 방어구마다 더 늘어난다 (ItemDatabase의 HealthBonus)")]
     public float playerMaxHealth = 100f;
-    [Tooltip("맨주먹. 무기의 공격력·공격 간격은 ItemDatabase에서 정한다")]
+    [Tooltip("맨주먹. 무기의 공격력·공격속도는 ItemDatabase에서 정한다")]
     public float playerDamage = 10f;
     public float playerSpeed = 8f;
     public float playerAttackDelay = 1f;
@@ -123,6 +123,8 @@ public class GameBalance : ScriptableObject
     public float redNightInterval = 3f;
     [Tooltip("아이템 자리마다 아이템이 놓일 확률 (0.45 = 45%)")]
     [Range(0, 1)] public float itemSpawnChance = 0.45f;
+    [Tooltip("모든 아이템 자리의 놓일 확률에 곱하는 배율 (1 = 그대로, 1.03 = 3% 더 자주). 자리마다 따로 정한 확률(102동의 0.7·0.8 등)에도 곱한다. 꼭 나오는 자리는 그대로")]
+    [Min(0f)] public float itemDropMultiplier = 1.03f; // 2026-12-06 사용자: 전체 아이템 드롭률 3% 상향 (트럭 레시피를 줄이기 전에 먼저 시험)
     public int startZombies = 3;
     public int maxZombies = 10;
     public int dogCount = 2;
@@ -159,19 +161,23 @@ public class GameBalance : ScriptableObject
     [Tooltip("체온이 0이면 coldFreezeInterval초마다 체력이 이만큼 준다")]
     public float coldFreezeDamage = 3f;
     [Min(0.1f)] public float coldFreezeInterval = 3f;
-    [Tooltip("방한 외투를 가지고 있으면 체온이 주는 속도에 곱하는 배율 (0.5 = 절반). 바꾸면 ItemDatabase의 방한 외투 설명('절반 속도')도 고친다")]
+    [Tooltip("방한 외투를 입으면(외투 칸) 체온이 주는 속도에 곱하는 배율 (0.5 = 절반). 바꾸면 ItemDatabase의 방한 외투 설명('절반 속도')도 고친다")]
     [Range(0, 1)] public float coatColdDrainMultiplier = 0.5f;
 
     [Header("적 (피 / 데미지 / 속도 / 딜레이 / 등장 턴)")]
-    public EnemyStats zombie = new EnemyStats("감염자", 100, 12, 8, 1.6f, 1);
+    // 체력 2026-12-06 사용자: 감염자 100→120, 원거리 150→90, 거대 300→230, 약탈자 100→80 (에셋에도 같은 값)
+    // 감염자(일반)는 기본 종류다: fromTurn을 다른 감염자 종류의 fromTurn 중 가장 작은 값보다 늦게 두면, 나올 종류가 없는 날에는
+    // 그래도 일반 감염자가 나온다 (CityDirector.PickKind). 들개·약탈자는 fromTurn 전에는 나오지 않는다 (2026-12-06 점검)
+    public EnemyStats zombie = new EnemyStats("감염자", 120, 12, 8, 1.6f, 1);
     public EnemyStats leatherZombie = new EnemyStats("가죽 감염자", 200, 20, 10, 1.6f, 5);
-    public EnemyStats rangedZombie = new EnemyStats("원거리 감염자", 150, 10, 8, 3f, 8);
-    public EnemyStats heavyZombie = new EnemyStats("거대 감염자", 300, 30, 8, 3f, 15);
+    public EnemyStats rangedZombie = new EnemyStats("원거리 감염자", 90, 10, 8, 3f, 8);
+    public EnemyStats heavyZombie = new EnemyStats("거대 감염자", 230, 30, 8, 3f, 15);
     public EnemyStats dog = new EnemyStats("들개", 80, 8, 13, 2f, 1);
-    public EnemyStats raider = new EnemyStats("약탈자", 100, 15, 10, 1f, 3);
+    public EnemyStats raider = new EnemyStats("약탈자", 80, 15, 10, 1f, 3);
     // 102동 보스 (2026-11-28): 옥탑 기계실에서 통신 중계기함을 지키는 하나. 임시 수치
     // 2026-12-01 보스전 시험 뒤 (사용자 "피해도 낮추기"): 체력 900/1100/800 → 550/650/500 (합금 방망이 25~33번), 피해 30/40/28 → 22/28/20 (4~5번 맞아야 쓰러진다)
     // 2026-12-01부터 보스 셋의 값도 GameBalance.asset에 저장돼 있다 (값 그대로). 바꿀 때는 인스펙터에서 고쳐 저장하고, 아래 기본값도 같은 값으로 맞춘다 (기본값만 고치면 반영되지 않는다)
+    // 보스 셋의 fromTurn(67)은 쓰지 않는다: 보스는 102동이 열리는 날(Destinations.UnlockTurn)부터 나온다. 날짜를 바꾸려면 그쪽을 고친다 (2026-12-06 점검)
     public EnemyStats bossFire = new EnemyStats("불탄 소방관", 550, 22, 9, 2.6f, 67);
     public EnemyStats bossChief = new EnemyStats("관리소장", 650, 28, 7, 3f, 67);
     // 12-03 (사용자 "수리공 손보기"): 70일째 배율로 재니 수리공만 회복 없이 못 버텼다 (끌어당겨 연달아 맞음, 145~358). 피해 20 → 15

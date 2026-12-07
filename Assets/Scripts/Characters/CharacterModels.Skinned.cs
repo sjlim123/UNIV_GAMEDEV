@@ -284,7 +284,6 @@ public static partial class CharacterModels
             skinnedPrefab = Resources.Load<GameObject>(SkinnedDir + "zombie_common");
             skinnedBody = Resources.Load<Material>(SkinnedDir + "M_ZombieCommon_Body");
             skinnedEye = Resources.Load<Material>(SkinnedDir + "M_ZombieCommon_Eye");
-            if (skinnedEye != null) skinnedEye.EnableKeyword("_EMISSION"); // 빌드·다시 들여오기에서 꺼지는 일이 있다
         }
         if (skinnedPrefab == null || skinnedBody == null) return false;
 

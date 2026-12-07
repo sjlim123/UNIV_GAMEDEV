@@ -224,11 +224,10 @@ public partial class UIManager
         else if (any) AccentButton(btn); // 모두 넣기: 밝은 붓 자국 + 장미색 번짐 (UI 개편 6, 전에는 금색)
     }
 
-    // 재료 카드: 아이콘, 이름(등급 색), 얻는 곳, 넣은 개수 / 필요 개수 (다 넣으면 초록), 작은 진행 막대, 소지 개수, 넣기 버튼
+    // 재료 카드: 아이콘, 이름, 얻는 곳, 넣은 개수 / 필요 개수 (다 넣으면 초록), 작은 진행 막대, 소지 개수, 넣기 버튼 (등급 색·등급 이름은 2026-12-06에 뺐다)
     void TruckCard(string id, int need, GameState s)
     {
         var def = ItemDatabase.Get(id);
-        var rc = ItemRarityInfo.Color(def.Rarity);
         int have = Mathf.Min(s.Truck.Count(id), need);
         int carried = s.Carried.Count(id);
         bool done = have >= need;
@@ -247,10 +246,8 @@ public partial class UIManager
         pic.preserveAspect = true;
         pic.raycastTarget = false;
 
-        var name = NewText(card, def.Name, 26, TextAnchor.MiddleLeft, rc, FontSemiBold);
-        Place(name.rectTransform, new Vector2(0, 1), new Vector2(146, -14), new Vector2(200, 36));
-        var tag = NewText(card, ItemRarityInfo.Name(def.Rarity), 16, TextAnchor.MiddleRight, rc, FontSemiBold);
-        Place(tag.rectTransform, new Vector2(1, 1), new Vector2(-18, -20), new Vector2(80, 24));
+        var name = NewText(card, def.Name, 26, TextAnchor.MiddleLeft, Text, FontSemiBold);
+        Place(name.rectTransform, new Vector2(0, 1), new Vector2(146, -14), new Vector2(276, 36));
         var source = NewText(card, TruckPartSource(id), 16, TextAnchor.MiddleLeft, Dim);
         Place(source.rectTransform, new Vector2(0, 1), new Vector2(146, -50), new Vector2(276, 24));
 

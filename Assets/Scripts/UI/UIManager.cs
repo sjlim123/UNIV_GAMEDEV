@@ -194,9 +194,9 @@ public partial class UIManager : MonoBehaviour
         bg.color = new Color(0.012f, 0.012f, 0.014f, 1f);
         var grime = NewRect("Grime", rt).gameObject.AddComponent<Image>();
         Stretch(grime.rectTransform);
-        grime.sprite = UIStyle.Grime;
+        grime.sprite = UIStyle.ScreenGrime; // 2048px 화면용 무늬 (12-06: 256px 무늬를 키워 4K에서 흐리던 것)
         grime.type = Image.Type.Tiled;
-        grime.pixelsPerUnitMultiplier = 0.4f; // 무늬를 키워 화면 전체에서 되풀이가 눈에 띄지 않게
+        grime.pixelsPerUnitMultiplier = UIStyle.ScreenGrimeTile; // 한 장이 기준 화면 960px (가로로 두 번 되풀이)
         grime.color = new Color(1, 1, 1, 0.22f);
         grime.raycastTarget = false;
         var shade = NewRect("Shade", rt).gameObject.AddComponent<Image>();
@@ -287,8 +287,8 @@ public partial class UIManager : MonoBehaviour
         CloseInventory();
         CloseTruck();
         HideCutscene();
-        if (sceneName == GameManager.MenuScene) { ShowMainMenu(); MaybePlayIntro(); } // 게임을 켠 뒤 처음 한 번 'Bunker Lab' 필기 시작 화면 (UIManager.Intro)
-        else { HideMainMenu(); ShowKeyHints(); }
+        if (sceneName == GameManager.MenuScene) { ClearLaterMessages(); ShowMainMenu(); MaybePlayIntro(); } // 게임을 켠 뒤 처음 한 번 'Bunker Lab' 필기 시작 화면 (UIManager.Intro)
+        else HideMainMenu();
         hotbarSelected = int.MinValue;
         RestartHudIntro();
         RequestDayBanner(sceneName); // 화면이 밝아지면 '✦ 장소 / N 일 차' (UIManager.Notice.cs)
@@ -308,7 +308,6 @@ public partial class UIManager : MonoBehaviour
         BuildWeatherPanel(h);
         BuildObjectivePanel(h);
         BuildCompass(h);
-        BuildKeyHints(h);
         BuildEnemyBars(h); // 적 이름·체력바 (UIManager.EnemyBars)
 
         // 오른쪽 아래: 손전등·배터리 — 세로 두 줄([손전등 그림] 100% / [배터리 그림] 1), 뒤에 먹이 번진 자국(50%)
@@ -325,7 +324,7 @@ public partial class UIManager : MonoBehaviour
         flashIcon = HudItemRow(flash, "flashlight", 0, out flashlightText);
         batteryIcon = HudItemRow(flash, "battery", 1, out batteryText);
 
-        // 가운데 아래: 핫바 — 메인 메뉴 '최근 저장' 판과 같은 흙색 더러운 강판 위에 어두운 홈 8개 (2026-11-05 저녁, 유리 알약에서 바꿈)
+        // 가운데 아래: 핫바 — 더러운 강판(바탕은 체력바 뒤와 같은 먹색, 12-06) 위에 어두운 홈 8개 (2026-11-05 저녁, 유리 알약에서 바꿈)
         const float slot = 68, gap = 8;
         float barWidth = SlotCount * slot + (SlotCount - 1) * gap;
         var tray = HudOlivePlate(h, "HotbarTray");
@@ -349,6 +348,7 @@ public partial class UIManager : MonoBehaviour
 
             var key = NewText(s, (i + 1).ToString(), 14, TextAnchor.UpperLeft, PaleDim, FontMono);
             Stretch(key.rectTransform, 6, 3);
+            key.horizontalOverflow = HorizontalWrapMode.Overflow; // 키 이름이 길어도 줄을 꺾지 않는다 (아이콘을 덮지 않게)
             key.gameObject.AddComponent<Outline>().effectColor = new Color(0, 0, 0, 0.6f);
             slotKeys.Add(key);
             var count = NewText(s, "", 17, TextAnchor.LowerRight, Pale, FontSemiBold);
@@ -523,7 +523,9 @@ public partial class UIManager : MonoBehaviour
         return rt;
     }
 
-    // 핫바 판 (2026-11-05 저녁): 메인 메뉴 '최근 저장' 정보 판과 같은 흙색 더러운 강판 — 아래 부드러운 그림자, 흙먼지·긁힘·가장자리 그늘, 칠이 벗겨진 가는 테두리
+    // 핫바 판 (2026-11-05 저녁): 더러운 강판 — 아래 부드러운 그림자, 흙먼지·긁힘·가장자리 그늘, 칠이 벗겨진 가는 테두리.
+    // 바탕색은 2026-12-06 사용자 요청으로 흙색(InfoFill 0.88)에서 왼쪽 아래 체력바 뒤 먹 번짐과 같은 짙은 먹색 반투명으로 바꿨다
+    static readonly Color HotbarPlateFill = new Color(0.08f, 0.08f, 0.09f, 0.62f);
     static RectTransform HudOlivePlate(Transform parent, string name)
     {
         var rt = NewRect(name, parent);
@@ -540,7 +542,7 @@ public partial class UIManager : MonoBehaviour
         var fill = plate.gameObject.AddComponent<Image>();
         fill.sprite = UIStyle.Fill;
         fill.type = Image.Type.Sliced;
-        fill.color = new Color(InfoFill.r, InfoFill.g, InfoFill.b, 0.88f);
+        fill.color = HotbarPlateFill;
         fill.raycastTarget = false;
         var frame = DirtyPlate(plate, 0.8f, 0.7f);
         frame.color = new Color(1, 1, 1, 0.2f);
@@ -679,7 +681,6 @@ public partial class UIManager : MonoBehaviour
         WatchItemDrag(); // 끌던 그림이 남지 않도록 버튼이 떼어졌는지 매 프레임 본다
         UpdateTipKnob();
         bool inField = PlayerController.Instance != null && !gm.IsGameOver && boxTarget < 0.5f; // 죽거나 엔딩이면, 그리고 출입 연출 동안은 HUD를 치운다
-        if (inField && !hud.activeSelf) ShowKeyHints(); // HUD가 켜지는 순간(씬에 들어온 뒤) 조작키 줄의 글을 지금 키 설정으로 채운다
         hud.SetActive(inField);
         if (hud.activeSelf)
         {
@@ -692,6 +693,7 @@ public partial class UIManager : MonoBehaviour
         }
 
         UpdateToast(); // UIManager.Notice.cs
+        UpdateLaterMessages(); // 미뤄 둔 알림 (할 일 완료 등): 띄울 수 있게 되면 하나씩
 
         // 피격 효과 + 체력이 낮을 때 붉은 맥박. 일시정지·메뉴·컷씬처럼 게임을 하고 있지 않을 때는 보이지 않는다
         damageAlpha = Mathf.MoveTowards(damageAlpha, 0, Time.unscaledDeltaTime * 1.2f);
@@ -763,6 +765,7 @@ public partial class UIManager : MonoBehaviour
     readonly List<KeyValuePair<string, int>> hotbarItems = new List<KeyValuePair<string, int>>(SlotCount);
 
     bool hotbarTipsShown = true; // 핫바 위 줄을 그릴 때의 Tip 설정 (바뀌면 줄을 다시 쓴다)
+    int hotbarKeysRev = -1; // 핫바를 그릴 때의 키 설정 판 (KeyBindings.Revision. 바뀌면 칸 번호·사용법을 다시 쓴다)
 
     void UpdateHotbar(GameState s)
     {
@@ -784,7 +787,7 @@ public partial class UIManager : MonoBehaviour
             rt.anchoredPosition = new Vector2(rt.anchoredPosition.x, Mathf.Lerp(rt.anchoredPosition.y, i == selected ? 4f : 0f, Time.unscaledDeltaTime * 14f));
         }
         // 새총을 들고 있으면 남은 발 수가 바뀔 때도 다시 쓴다
-        if (selected == hotbarSelected && s.SlingShots == hotbarSlingShots && hotbarTipsShown == GameSettings.Tips && SameHotbarItems(hotbarItems)) return;
+        if (selected == hotbarSelected && s.SlingShots == hotbarSlingShots && hotbarTipsShown == GameSettings.Tips && hotbarKeysRev == KeyBindings.Revision && SameHotbarItems(hotbarItems)) return;
         // 칸에 아이템이 새로 들어오거나 개수가 늘면 그 칸이 톡 튄다
         for (int i = 0; i < SlotCount && hotbarShown.Count == SlotCount; i++)
             if (hotbarItems[i].Key != null && (hotbarItems[i].Key != hotbarShown[i].Key || hotbarItems[i].Value > hotbarShown[i].Value))
@@ -792,6 +795,7 @@ public partial class UIManager : MonoBehaviour
         hotbarSelected = selected;
         hotbarSlingShots = s.SlingShots;
         hotbarTipsShown = GameSettings.Tips;
+        hotbarKeysRev = KeyBindings.Revision;
         hotbarShown.Clear();
         hotbarShown.AddRange(hotbarItems);
 
@@ -806,6 +810,7 @@ public partial class UIManager : MonoBehaviour
             slotBrackets[i].SetActive(held);
             hotbarSlots[i].Frame.enabled = !held;
             slotKeys[i].color = isSel ? BracketColor : PaleDim;
+            slotKeys[i].text = KeyBindings.ShortLabel(GameAction.Slot1 + i); // 칸 번호 = 그 칸을 고르는 키 (기본 1~8. 키를 바꾸면 따라 바뀐다)
         }
 
         if (selected >= 0 && hotbarItems[selected].Key != null)
@@ -813,7 +818,7 @@ public partial class UIManager : MonoBehaviour
             var def = ItemDatabase.Get(hotbarItems[selected].Key);
             // 쓰는 법(팁)은 Tip 스위치가 켜져 있을 때만 이름 옆에 붙는다
             string action = GameSettings.Tips ? $"   <color=#a8a294>{PlayerHotbar.ActionHint(def.Id)}</color>" : "";
-            itemNameText.text = $"{ColoredName(def.Id)} x{hotbarItems[selected].Value}   <size=17>{RarityTag(def.Rarity)}{action}</size>";
+            itemNameText.text = $"{ColoredName(def.Id)} x{hotbarItems[selected].Value}<size=17>{action}</size>"; // 등급 이름은 뺐다 (2026-12-06)
         }
         else itemNameText.text = ""; // ('핫바에 없는 아이템 n종 · E에서 끌어다 놓기' 안내 줄은 뺐다 — 2026-11-05 저녁)
     }
@@ -1487,7 +1492,7 @@ public partial class UIManager : MonoBehaviour
     }
 
     // 되돌릴 수 없는 동작 버튼: 짙은 장미색 붓 자국
-    static void DangerButton(Button b) =>
+    public static void DangerButton(Button b) =>
         TintButton(b, new Color(0.46f, 0.07f, 0.11f, 0.95f), new Color(0.6f, 0.1f, 0.15f, 1f), Text, Color.white, new Color(0.22f, 0.02f, 0.04f, 0.85f));
 
     // MakeButton으로 만든 버튼의 붓 자국 색·글자 색·밑으로 번지는 색("Frame")을 바꾼다 (누를 수 없는 버튼은 그대로 둔다)
@@ -1547,7 +1552,7 @@ public partial class UIManager : MonoBehaviour
         return t;
     }
 
-    // 줄 맨 앞의 아이템 칸 (등급 배경·테두리 포함)
+    // 줄 맨 앞의 아이템 칸 (어두운 바탕·테두리 포함)
     public void RowIcon(RectTransform row, string itemId)
     {
         var v = NewItemSlot(row, "Icon", 4);
@@ -1565,11 +1570,11 @@ public partial class UIManager : MonoBehaviour
         return t;
     }
 
-    // ---------- 아이템 칸 (등급 배경 + 테두리 + 아이콘) ----------
-    // 핫바·가방·창고·거래·제작대가 함께 쓴다. 등급 색과 배경 그림은 ItemRarityInfo에서 가져오므로
-    // 등급 디자인을 바꿀 때는 ItemRarityInfo(색)와 Resources/SurvivalInventory/Rarity(그림)만 바꾸면 된다
+    // ---------- 아이템 칸 (어두운 바탕 + 테두리 + 아이콘) ----------
+    // 핫바·가방·창고·거래·제작대가 함께 쓴다. 희귀도(등급) 색·배경 그림은 2026-12-06에 사용자 요청으로 화면에서 뺐다
+    // (트럭에 필요한 부품은 왼쪽 위 할 일 판에 보인다). Background·Strip은 꺼 둔 채 남아 있다
 
-    // 칸은 비치지 않는 어두운 주머니 (창 안). 핫바(흙색 강판 위)의 칸은 판보다 어두운 홈 (glass)
+    // 칸은 비치지 않는 어두운 주머니 (창 안). 핫바(먹색 강판 위)의 칸은 판보다 어두운 홈 (glass)
     static readonly Color SlotEmptyFill = new Color(0.05f, 0.048f, 0.045f, 1f);
     static readonly Color SlotItemFill = new Color(0.07f, 0.065f, 0.06f, 1f);
     static readonly Color SlotEmptyGlass = new Color(0, 0, 0, 0.3f);
@@ -1584,7 +1589,7 @@ public partial class UIManager : MonoBehaviour
         public bool Glass; // 비치는 유리 칸 (핫바)
     }
 
-    // 그리는 순서: 바탕 → 등급 배경 그림 → 아래 띠 → 테두리 → 아이콘
+    // 그리는 순서: 바탕 → (쓰지 않는 배경 그림·아래 띠) → 테두리 → 아이콘
     static ItemSlotView NewItemSlot(Transform parent, string name, float iconPad, bool glass = false)
     {
         var v = new ItemSlotView { Rect = NewRect(name, parent), Glass = glass };
@@ -1624,35 +1629,23 @@ public partial class UIManager : MonoBehaviour
         return v;
     }
 
-    // 칸에 아이템을 넣는다 (null이면 빈 칸). 등급 배경 그림이 있으면 깔고, 없으면 어두운 바탕 + 등급 색 테두리·아래 띠
+    // 칸에 아이템을 넣는다 (null이면 빈 칸). 어두운 바탕 + 옅은 테두리 (아이템이 있으면 테두리가 조금 밝다).
+    // 등급 배경 그림·등급 색 테두리·아래 띠는 쓰지 않는다 (2026-12-06: 희귀도 표시를 없애고 트럭 부품 목록을 할 일 판에 둠)
     static void SetItemSlot(ItemSlotView v, string itemId)
     {
         bool has = !string.IsNullOrEmpty(itemId);
-        var rarity = has ? ItemDatabase.Get(itemId).Rarity : ItemRarity.Common;
-        var c = ItemRarityInfo.Color(rarity);
-        var bg = has ? ItemRarityInfo.Background(rarity) : null;
-        bool hasBg = bg != null;
-
         v.Fill.color = v.Glass ? (has ? SlotItemGlass : SlotEmptyGlass) : (has ? SlotItemFill : SlotEmptyFill);
-        v.Background.texture = bg;
-        v.Background.enabled = hasBg;
-        v.Background.color = new Color(1, 1, 1, v.Glass ? 0.85f : 1f);
-        v.Strip.enabled = has && !hasBg;
-        v.Strip.color = c;
-        v.Frame.color = has ? new Color(c.r, c.g, c.b, hasBg ? 0.5f : 0.8f) : v.Glass ? SlotFrameGlass : FrameColor;
+        v.Background.texture = null;
+        v.Background.enabled = false;
+        v.Strip.enabled = false;
+        v.Frame.color = v.Glass ? (has ? WithA(SlotFrameGlass, 0.32f) : SlotFrameGlass) : (has ? WithA(FrameColor, 0.5f) : FrameColor);
         v.Icon.enabled = has;
         v.Icon.sprite = has ? ItemIcons.Get(itemId) : null;
     }
 
-    // 등급 색으로 칠한 아이템 이름 (리치 텍스트)
-    public static string ColoredName(string itemId)
-    {
-        var def = ItemDatabase.Get(itemId);
-        return $"<color={ItemRarityInfo.Hex(def.Rarity)}>{def.Name}</color>";
-    }
-
-    // 등급 이름 (예: <color=#4A8FE6>희귀</color>)
-    public static string RarityTag(ItemRarity r) => $"<color={ItemRarityInfo.Hex(r)}>{ItemRarityInfo.Name(r)}</color>";
+    // 알림·목록에 쓰는 아이템 이름. 예전에는 등급 색으로 칠했지만 희귀도 표시를 없애면서 이름만 쓴다 (2026-12-06).
+    // 부르는 곳이 많아 함수 이름은 그대로 둔다
+    public static string ColoredName(string itemId) => ItemDatabase.Get(itemId).Name;
 
     public static string CategoryName(ItemCategory c)
     {

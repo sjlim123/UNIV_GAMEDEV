@@ -77,7 +77,7 @@ public class CityDirector : MonoBehaviour
     readonly List<Zombie> others = new List<Zombie>();  // 2층 지킴이·약탈자 (최대 수에 포함하지 않음)
     ZombieSpawnPoint[] zombiePoints;
     AudioSource wind, heartbeat;
-    float spawnTimer = 30f, distantSoundTimer = 8f, traderHintTimer = -1f, raiderHintTimer = -1f;
+    float spawnTimer, distantSoundTimer = 8f, traderHintTimer = -1f, raiderHintTimer = -1f;
     bool warned, ended;
 
     void Awake() => Instance = this;
@@ -90,6 +90,9 @@ public class CityDirector : MonoBehaviour
     void Start()
     {
         balance = GameBalance.Data;
+        // 첫 좀비 추가 검사도 설정의 '초반 간격'을 따른다. 전에는 30초로 고정돼 zombieSpawnIntervalStart(50초)를 바꿔도 첫 번째만 안 바뀌었다
+        // (2026-12-06 점검 12번). 그다음부터는 Update가 초반→막바지 간격 사이에서 정한다
+        spawnTimer = balance.zombieSpawnIntervalStart;
         dest = Destinations.Current ?? Destinations.Default;
         // 엔딩 무대 (탈출 실패 연출이 도시를 다시 연다, EndingDirector): 도시 모양만 쓴다.
         // 좀비·들개·약탈자·전리품·날씨·바람 소리·도착 안내를 만들지 않고, 잡상인 노점도 감춘다 (Update는 게임이 끝나 있어 아무것도 안 한다)
@@ -113,7 +116,9 @@ public class CityDirector : MonoBehaviour
 
         foreach (var p in FindObjectsByType<ItemSpawnPoint>(FindObjectsSortMode.None))
         {
-            if (!p.guaranteed && Random.value > (p.chance > 0 ? p.chance : balance.itemSpawnChance)) continue;
+            // 놓일 확률 = 자리마다 정한 확률(없으면 itemSpawnChance) × 전체 드롭 배율 itemDropMultiplier (2026-12-06: 1.03)
+            float chance = (p.chance > 0 ? p.chance : balance.itemSpawnChance) * Mathf.Max(0f, balance.itemDropMultiplier);
+            if (!p.guaranteed && Random.value > chance) continue;
             // 자리가 나올 것을 정해 두었으면 그 가운데 하나 (모르는 id면 예전처럼 뽑는다)
             bool listed = p.items != null && p.items.Length > 0;
             string id = listed ? p.items[Random.Range(0, p.items.Length)] : ItemDatabase.RollLoot(p.outdoor);
@@ -125,7 +130,9 @@ public class CityDirector : MonoBehaviour
         for (int i = 0; i < StartZombies; i++) SpawnZombie();
         SpawnUpstairsZombies(turn);
         SpawnBoss();
-        for (int i = 0; i < DogCount; i++) Spawn(dogPrefab);
+        // 들개도 등장 턴(dog.fromTurn)부터 (2026-12-06 점검: 출발 창은 이 값으로 '나오는 적'을 보여 주는데 생성은 날짜를 보지 않았다)
+        if (turn >= balance.dog.fromTurn)
+            for (int i = 0; i < DogCount; i++) Spawn(dogPrefab);
 
         // 약탈자: raider.fromTurn 턴부터, 탐험마다 raiderChance 확률로 1~2명
         if (turn >= balance.raider.fromTurn && Random.value < balance.raiderChance)
@@ -236,7 +243,13 @@ public class CityDirector : MonoBehaviour
         if (traderHintTimer > 0)
         {
             traderHintTimer -= dt;
-            if (traderHintTimer <= 0) gm.UI.ShowMessage("어딘가에서 잡상인의 목소리가 들린다.", 4f);
+            // 다른 알림(도착 안내 뒤의 할 일 완료 등)을 덮지 않게, 떠 있는 알림이 사라진 뒤에 띄운다 (2026-12-06 검수).
+            // 그새 방공호로 돌아갔으면 버린다 (이 도시가 아직 열려 있을 때만)
+            if (traderHintTimer <= 0)
+            {
+                var here = this;
+                gm.UI.ShowMessageLater("어딘가에서 잡상인의 목소리가 들린다.", 4f, null, () => here != null && Instance == here);
+            }
         }
         if (raiderHintTimer > 0)
         {
@@ -319,7 +332,8 @@ public class CityDirector : MonoBehaviour
     // 지금 턴에 나올 수 있는 종류 중에서 가중치로 고른다
     ZombieKind PickKind(int turn)
     {
-        float wN = normalWeight;
+        // 일반 감염자도 등장 턴(zombie.fromTurn)을 따른다 (2026-12-06 점검). 아무 종류도 나올 날이 아니면 아래에서 일반 감염자로 돌아간다
+        float wN = turn >= balance.zombie.fromTurn ? normalWeight : 0;
         float wL = turn >= balance.leatherZombie.fromTurn ? leatherWeight : 0;
         float wR = turn >= balance.rangedZombie.fromTurn ? rangedWeight : 0;
         float wH = turn >= balance.heavyZombie.fromTurn ? heavyWeight : 0;

@@ -289,9 +289,10 @@ public partial class PlayerHands : MonoBehaviour
         float stepPitch = Mathf.Cos(late * Mathf.PI * 2f) * 0.7f * w, stepRoll = Mathf.Sin(late * Mathf.PI) * 0.8f * w;
         // 숨: 카메라와 같은 박자로, 조금 늦게. 지치면 크게 (전에는 늘 같은 3 mm 사인이었다). 착지하면 손이 머리보다 조금 더 가라앉는다
         float tired = pc.Tired, br = pc.BreathPhase - 0.7f;
-        var breath = new Vector3(Mathf.Sin(br * 0.37f + 1.3f) * 0.0012f, Mathf.Sin(br) * (0.0025f + tired * 0.006f) + pc.LandDip * 0.05f, 0);
-        handsRoot.localPosition = bob + breath;
-        handsRoot.localRotation = Quaternion.Euler(sway.x + stepPitch + Mathf.Sin(br - 0.3f) * (0.35f + tired * 0.9f), sway.y, sway.z + stepRoll);
+        var breath = new Vector3(Mathf.Sin(br * 0.37f + 1.3f) * 0.0012f, Mathf.Sin(br) * (0.0025f + tired * 0.006f) + (PlayerController.RunJumpMotion ? 0f : pc.LandDip * 0.05f), 0);
+        JumpHands(dt, out var jump, out float jumpTilt); // 점프: 오를 때 처지고 내려올 때 뜨며, 착지하면 더 내려앉고 숙는다 (PlayerHands.Run.cs)
+        handsRoot.localPosition = bob + breath + jump;
+        handsRoot.localRotation = Quaternion.Euler(sway.x + stepPitch + Mathf.Sin(br - 0.3f) * (0.35f + tired * 0.9f) + jumpTilt, sway.y, sway.z + stepRoll);
         run = Mathf.MoveTowards(run, running ? 1f : 0f, dt * 4);
         // 팔 젓기: 발을 디디는 순간에 팔이 끝까지 간다 (오른발을 디딜 때 오른팔이 뒤, 왼팔이 앞). 두 걸음에 한 번 왕복 (전에는 네 걸음에 한 번이라 달리는 발소리보다 훨씬 느렸다).
         // 걸을 때도 달릴 때의 5분의 1만큼 젓는다
@@ -690,7 +691,9 @@ public partial class PlayerHands : MonoBehaviour
         }
         CarryBase(ref wrist, ref rot, ref bend); // 두 손 들기: 상자 옆면을 누르는 오른손 자세, 내려다볼 때·벽 앞 (PlayerHands.Carry.cs)
         GrabPose(target); // 손가락이 차례로 감긴다 (PlayerHands.Equip.cs)
-        if (heldSpec == null && run > 0) HandRig.Blend(target, HandRig.Open, 0.85f * run, target); // 빈손으로 달리면 손을 편다
+        float runArm = RunArmRight(); // 빈손으로 달리면 어깨 진자로 젓고 주먹을 쥔다 (PlayerHands.Run.cs)
+        if (heldSpec == null && run > 0) HandRig.Blend(target, HandRig.Open, 0.85f * run * (1f - runArm), target); // 예전: 빈손으로 달리면 손을 편다
+        RunFist(target, runArm, 1);
         var turn = Quaternion.identity;
         if (moveT < 1f) ApplyMove(ref wrist, ref turn);
 
@@ -700,6 +703,7 @@ public partial class PlayerHands : MonoBehaviour
         wrist += new Vector3(-0.02f * pr - 0.025f * run, -0.04f * run + 0.085f * pr, 0.13f * pr - 0.02f * run) + new Vector3(0.03f, -0.2f, -0.08f) * l;
         rot = Quaternion.Euler((Carrying ? CarryRunTilt : 16f) * run + 45 * l - 28f * pr, -5f * pr, 9f * pr) * rot;
         SwapPose(ref wrist, ref rot); // 바꿔 드는 길: 쥐는 자세마다 다르다 (PlayerHands.Equip.cs)
+        BlendRunArm(1, runArm, ref wrist, ref rot, ref bend); // 빈손 달리기: 방공호 출발 연출과 같은 어깨 진자 (PlayerHands.Run.cs)
         float wr = Ease(wallR); // 벽이 가까우면 아래·몸 쪽으로 내리고 앞으로 숙인다
         wrist += WallPull * wr;
         rot = Quaternion.Euler(WallTilt * wr, 0f, 0f) * rot;
@@ -729,7 +733,7 @@ public partial class PlayerHands : MonoBehaviour
             wristBend = Quaternion.Slerp(wristBend, bendRot, lockWeight);
             if (lockFingers != null) HandRig.Blend(target, lockFingers, lockWeight, target);
         }
-        PlaceArm(right, ref springR, wrist, forearm, wristBend, dt, lockWeight); // 완충 + 어깨 기준 팔뚝 (PlayerHands.Arm.cs)
+        PlaceArm(right, ref springR, wrist, forearm, wristBend, dt, Mathf.Max(lockWeight, runArm)); // 완충 + 어깨 기준 팔뚝 (PlayerHands.Arm.cs). 달리는 팔은 발소리 박자에 늦지 않게 완충 없이
 
         float k = 1 - Mathf.Exp(-dt * 28);
         for (int i = 0; i < HandRig.PoseLength; i++) fingers[i] = Mathf.Lerp(fingers[i], target[i], k);
@@ -760,6 +764,10 @@ public partial class PlayerHands : MonoBehaviour
         if (move == Move.Use) { CutUse(); moveT = 1f; }
     }
     public bool ScriptItemReady => scriptItem != null && heldId == scriptItem && heldModel != null && lower <= 0.02f;
+    // 손이 지금 눈에 띄게 움직이는가: 쓸 아이템을 기다리거나, 몸짓(쓰기·라이터 켜기·버리기·휘두르기)을 하거나,
+    // 오른손을 바꿔 들며 내렸다 올리거나, 왼손이 손전등을 꺼내거나 넣는 중. 모두 시간이 지나면 끝난다 (moveT·lower·leftSwap은 0이나 1에 닿는다).
+    // 소지품 창은 이 동안 뒤 배경을 매 프레임 찍는다 (UIManager.TickInventory. 12-06 사용자: 물·붕대를 쓰면 뒤가 끊겨 보인다)
+    public bool IsGesturing => useQueued || moveT < 1f || (lower > 0.001f && lower < 0.999f) || (leftSwap > 0.001f && leftSwap < 0.999f);
     public Transform HeldModel => heldModel != null ? heldModel.transform : null;
 
     // 연출용: 왼손 손목을 월드의 wrist에 두고 손이 rot(월드: +z 손가락, +y 엄지)을 향하게 한다. 든 손전등은 잠시 감춘다. weight 0이면 풀린다
@@ -1068,14 +1076,17 @@ public partial class PlayerHands : MonoBehaviour
             forearm = Quaternion.Slerp(forearm, BandageHand, k);
         }
         var bend = Quaternion.identity;
+        float runArm = RunArmLeft(swap, wrap); // 빈손 달리기: 방공호 출발 연출과 같은 어깨 진자, 오른팔과 엇갈린다 (PlayerHands.Run.cs)
+        BlendRunArm(-1, runArm, ref wrist, ref forearm, ref bend);
         wrist += new Vector3(-WallPull.x, WallPull.y, WallPull.z) * Ease(wallL); // 벽이 가까우면 아래·몸 쪽으로 내린다
         MeleeLeft(ref wrist, ref forearm, false, false);
         SmashLeft(ref wrist, ref forearm, ref bend, false);
         UseLeft(ref wrist, ref forearm, ref bend, false);
         ApplyLeftLock(ref wrist, ref forearm, ref bend);
-        PlaceArm(left, ref springL, wrist, forearm, bend, dt, Mathf.Max(Mathf.Max(lockWeightL, SmashGrip()), UseGrip()));
+        PlaceArm(left, ref springL, wrist, forearm, bend, dt, Mathf.Max(Mathf.Max(Mathf.Max(lockWeightL, SmashGrip()), UseGrip()), runArm));
         LeftFingersKeep();
-        HandRig.Blend(HandRig.Relaxed, HandRig.Open, Mathf.Max(0.85f * run, k), leftFingers);
+        HandRig.Blend(HandRig.Relaxed, HandRig.Open, Mathf.Max(0.85f * run * (1f - runArm), k), leftFingers);
+        RunFist(leftFingers, runArm, -1);
         if (lockWeightL > 0 && lockFingersL != null) HandRig.Blend(leftFingers, lockFingersL, lockWeightL, leftFingers);
         float smashGrip = SmashGrip();
         if (smashGrip > 0f) HandRig.Blend(leftFingers, gripPose, smashGrip, leftFingers);

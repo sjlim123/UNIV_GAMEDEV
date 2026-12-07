@@ -18,7 +18,7 @@ public class ColdExposure : MonoBehaviour
     public const float FrozenStaminaRegenMul = 0.5f;
     public static float StaminaRegenMul => Instance != null && Instance.Heat <= 0f ? FrozenStaminaRegenMul : 1f;
     public bool Indoors { get; private set; }
-    public static float CoatDrainMul => GameBalance.Data.coatColdDrainMultiplier; // 방한 외투를 가지고 있으면 이 배율로 준다 (0.5 = 절반)
+    public static float CoatDrainMul => GameBalance.Data.coatColdDrainMultiplier; // 방한 외투를 입으면(외투 칸) 이 배율로 준다 (0.5 = 절반)
     public bool HasCoat { get; private set; }
 
     // 핫팩 등으로 체온을 올린다
@@ -48,7 +48,7 @@ public class ColdExposure : MonoBehaviour
         if (roofTimer <= 0) { roofTimer = 0.25f; Indoors = HasRoof(pc.transform); }
 
         if (Indoors) Heat = Mathf.Min(100f, Heat + RecoverPerSecond * dt);
-        HasCoat = gm.State.Carried.Count(ItemDatabase.WinterCoatId) > 0;
+        HasCoat = gm.State.WearsCoat; // 외투 칸에 입었을 때만 (2026-12-06. 전에는 소지품에 있기만 해도)
         if (!Indoors) Heat = Mathf.Max(0f, Heat - DrainPerSecond * (HasCoat ? CoatDrainMul : 1f) * dt);
         if (AdminMode.Vitals) Heat = 100f; // 관리자 빌드: 체온이 줄지 않는다 (AdminMode)
 

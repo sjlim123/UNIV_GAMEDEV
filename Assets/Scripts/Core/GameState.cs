@@ -6,7 +6,7 @@ public class GameState
 {
     public static int MaxTurns => GameBalance.Data.maxTurns;
 
-    // 지금 며칠차인가 (화면의 'N일차'와 같은 숫자). 새 게임은 1일차에서 시작하고, 하루가 지날 때마다(나가기·돌아오기·잠자기) 1씩 는다.
+    // 지금 며칠차인가 (화면의 'N일차'와 같은 숫자). 새 게임은 1일차에서 시작하고, 하루가 지날 때마다(탐험 출발·잠자기. 나갔다 돌아오기까지가 하루) 1씩 는다.
     // MaxTurns일차를 넘기면 끝난다 (GameManager.AdvanceTurn)
     public int Turn = 1;
     // 끝까지 넘긴 날 수 (1일차에는 0). 죽었을 때 '버틴 날'로 보여 준다
@@ -30,9 +30,10 @@ public class GameState
     // 도시 트럭 정비소에 넣은 트럭 재료 (ItemDatabase.TruckParts만큼 모이면 탈출할 수 있다)
     public readonly Inventory Truck = new Inventory();
 
-    // 장비 칸에 멘 가방·입은 방어구의 아이템 id (없으면 null). 장비는 무게에 들어가지 않는다
+    // 장비 칸에 멘 가방·입은 방어구·입은 외투의 아이템 id (없으면 null). 장비 칸의 것은 무게에 들어가지 않는다 (소지품에 있으면 무게가 나간다)
     public string EquippedBackpack;
     public string EquippedArmor;
+    public string EquippedCoat; // 방한 외투 (2026-12-06 외투 칸. 전에는 소지품에 있기만 해도 입은 것으로 쳤다)
 
     // 방공호에 화로를 설치했는가 (제작대에서 화로를 만들면 true)
     public bool FurnaceBuilt;
@@ -149,24 +150,51 @@ public class GameState
 
     // ---------- 장비 칸 ----------
 
-    public string Equipped(EquipSlot slot) => slot == EquipSlot.Backpack ? EquippedBackpack : slot == EquipSlot.Armor ? EquippedArmor : null;
+    public string Equipped(EquipSlot slot) =>
+        slot == EquipSlot.Backpack ? EquippedBackpack : slot == EquipSlot.Armor ? EquippedArmor : slot == EquipSlot.Coat ? EquippedCoat : null;
 
     void SetEquipped(EquipSlot slot, string id)
     {
         if (slot == EquipSlot.Backpack) EquippedBackpack = id;
         else if (slot == EquipSlot.Armor) EquippedArmor = id;
+        else if (slot == EquipSlot.Coat) EquippedCoat = id;
     }
 
     public bool HasArmor => EquippedArmor != null;
 
+    // 방한 외투를 입었는가 (외투 칸에 있을 때만. 체온·몸 모습·출발 경고가 함께 쓴다)
+    public bool WearsCoat => EquippedCoat != null;
+
+    // 장비를 바꾼 뒤에도 소지품을 감당할 수 있는가: 넣는 장비는 소지품에서 빠지고(무게 −), 칸에서 나오는 장비는 소지품으로 돌아온다(무게 +).
+    // 가방 칸이면 들 수 있는 무게도 바뀐다. 이미 무게를 넘은 상태라도 넘친 만큼이 늘지 않으면 된다 (외투를 입어 가벼워지는 것은 언제나 된다)
+    bool FitsAfter(float carriedAfter, float capacityAfter)
+    {
+        float over = carriedAfter - capacityAfter;
+        return over <= 0.001f || over <= Carried.Weight - CarryCapacity + 0.001f;
+    }
+
     // 소지품에 있는 장비를 장비 칸으로 옮긴다. 칸에 있던 것은 소지품으로 돌아온다.
-    // 더 작은 가방으로 바꾸면 무게를 감당할 수 있을 때만 바꾼다
+    // 바꾼 뒤 무게를 감당할 수 있을 때만 바꾼다 (더 작은 가방으로 바꾸거나, 무거운 방어구가 소지품으로 돌아올 때)
     public bool CanEquip(string id)
     {
         var def = ItemDatabase.Get(id);
         if (def.Slot == EquipSlot.None || Carried.Count(id) == 0) return false;
-        if (def.Slot != EquipSlot.Backpack) return true;
-        return Carried.Weight <= GameBalance.Data.carryCapacity + def.CarryBonus + 0.001f;
+        string old = Equipped(def.Slot);
+        float after = Carried.Weight - Carried.UnitWeight(id) + (old != null ? Carried.UnitWeight(old) : 0f);
+        float cap = def.Slot == EquipSlot.Backpack ? GameBalance.Data.carryCapacity + def.CarryBonus : CarryCapacity;
+        return FitsAfter(after, cap);
+    }
+
+    // 소지품을 거치지 않고 장비 칸에 바로 넣는다 (제작대 완성품을 소지품에 넣을 자리가 없을 때). 칸에 있던 것을 돌려준다:
+    // 부른 쪽이 소지품이나 창고에 넣는다 (2026-12-06)
+    public string EquipDirect(string id)
+    {
+        var slot = ItemDatabase.Get(id).Slot;
+        if (slot == EquipSlot.None) return null;
+        string old = Equipped(slot);
+        SetEquipped(slot, id);
+        ClampHealth();
+        return old;
     }
 
     public bool Equip(string id)
@@ -181,12 +209,14 @@ public class GameState
         return true;
     }
 
-    // 장비 칸에서 빼서 소지품으로 옮긴다. 가방을 빼면 들 수 있는 무게가 줄어서, 그래도 감당할 수 있을 때만 뺀다
+    // 장비 칸에서 빼서 소지품으로 옮긴다. 뺀 장비의 무게가 소지품에 더해지고 가방을 빼면 들 수 있는 무게도 줄어서, 그래도 감당할 수 있을 때만 뺀다
     public bool CanUnequip(EquipSlot slot)
     {
-        if (Equipped(slot) == null) return false;
-        if (slot == EquipSlot.Backpack) return Carried.Weight <= GameBalance.Data.carryCapacity + 0.001f;
-        return true;
+        string id = Equipped(slot);
+        if (id == null) return false;
+        float after = Carried.Weight + Carried.UnitWeight(id);
+        float cap = slot == EquipSlot.Backpack ? GameBalance.Data.carryCapacity : CarryCapacity;
+        return after <= cap + 0.001f;
     }
 
     public bool Unequip(EquipSlot slot)
@@ -196,6 +226,34 @@ public class GameState
         SetEquipped(slot, null);
         ClampHealth();
         return true;
+    }
+
+    // 장비 칸에서 벗어 바로 버릴 수 있는가. 버린 장비는 소지품에 남지 않으니 장비 자신의 무게는 세지 않는다:
+    // 방어구·외투는 언제나, 가방은 빼면 들 수 있는 무게가 줄어서 그래도 감당할 수 있을 때만 (2026-12-06 검토: 전에는 Unequip 검사를 그대로 써서
+    // 소지품이 거의 차 있으면 버리기까지 막혔다)
+    public bool CanDropEquipped(EquipSlot slot)
+    {
+        if (Equipped(slot) == null) return false;
+        return slot != EquipSlot.Backpack || FitsAfter(Carried.Weight, GameBalance.Data.carryCapacity);
+    }
+
+    // 버리려고 벗는다: 칸에서 빼서 소지품에 잠깐 넣는다 (부른 쪽이 곧바로 PlayerHotbar.Drop으로 던진다)
+    public bool UnequipForDrop(EquipSlot slot)
+    {
+        if (!CanDropEquipped(slot)) return false;
+        Carried.Add(Equipped(slot));
+        SetEquipped(slot, null);
+        ClampHealth();
+        return true;
+    }
+
+    // 몸에 지닌 것 전체: 소지품 + 장비 칸 셋 (탐험 일지가 나갈 때와 돌아올 때를 비교한다. 도시에서 입거나 벗어도 '쓴 것'·'챙겨 온 것'으로 세지 않게)
+    public Dictionary<string, int> OnPersonSnapshot()
+    {
+        var d = Carried.Snapshot();
+        foreach (var id in new[] { EquippedBackpack, EquippedArmor, EquippedCoat })
+            if (id != null) d[id] = (d.TryGetValue(id, out var n) ? n : 0) + 1;
+        return d;
     }
 
     // 방어구를 벗거나 바꿔 최대 체력이 줄면 체력도 그만큼 줄인다
@@ -294,6 +352,7 @@ public class GameState
             shelterInvaders = ShelterInvaders,
             equippedBackpack = EquippedBackpack ?? "",
             equippedArmor = EquippedArmor ?? "",
+            equippedCoat = EquippedCoat ?? "",
             furnaceBuilt = FurnaceBuilt,
             tutorialStep = TutorialStep,
             tutorialCount = TutorialCount,
@@ -340,8 +399,11 @@ public class GameState
         if (d.truck != null) foreach (var c in d.truck) AddLoaded(s.Truck, c, legacy);
         s.EquippedBackpack = ValidEquip(LoadedId(d.equippedBackpack, legacy), EquipSlot.Backpack);
         s.EquippedArmor = ValidEquip(LoadedId(d.equippedArmor, legacy), EquipSlot.Armor);
+        s.EquippedCoat = ValidEquip(d.equippedCoat, EquipSlot.Coat);
         // 예전 저장(장비 칸이 없던 때): 소지품의 가방 하나를 장비 칸으로 옮긴다
         if (d.saveFormat < 2 && s.EquippedBackpack == null && s.Carried.Count("old_backpack") > 0) s.Equip("old_backpack");
+        // 외투 칸이 없던 저장(5 전): 가지고 있던 방한 외투는 입은 것으로 쳤으므로 하나를 외투 칸으로 옮긴다 (입으면 가벼워지니 늘 된다)
+        if (d.saveFormat < 5 && s.EquippedCoat == null && s.Carried.Count(ItemDatabase.WinterCoatId) > 0) s.Equip(ItemDatabase.WinterCoatId);
         // 핫바 칸 (예전 저장에는 없다: 소지품 순서대로 채운다)
         if (d.hotbar != null)
             for (int i = 0; i < d.hotbar.Count && i < HotbarSlots; i++)
@@ -411,7 +473,7 @@ public class DestinationRecord
 [System.Serializable]
 public class SaveData
 {
-    public int saveFormat = 4; // 2: 장비 칸·트럭 추가 / 3: 새 조합법 (아이템 이름 바뀜)·화로 설치·새총 / 4: 날짜(turn)를 1부터 센다
+    public int saveFormat = 5; // 2: 장비 칸·트럭 추가 / 3: 새 조합법 (아이템 이름 바뀜)·화로 설치·새총 / 4: 날짜(turn)를 1부터 센다 / 5: 외투 칸 (2026-12-06)
     public string gameVersion;
     public string savedAt;
     public int turn;
@@ -421,7 +483,7 @@ public class SaveData
     public bool flashlightOut;
     public bool inExpedition;
     public int shelterInvaders;
-    public string equippedBackpack, equippedArmor;
+    public string equippedBackpack, equippedArmor, equippedCoat;
     public bool furnaceBuilt;
     public int tutorialStep, tutorialCount, hintsSeen;
     public int slingShots;

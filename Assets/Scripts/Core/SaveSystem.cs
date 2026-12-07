@@ -116,7 +116,12 @@ public static class SaveSystem
         return d != null ? GameState.FromSaveData(d) : null;
     }
 
-    public static void Delete() => Delete(CurrentSlot);
+    // 지금 하는 게임의 저장을 지운다 (죽음·엔딩). 슬롯을 고르지 않았으면(에디터에서 씬을 바로 Play) 아무것도 지우지 않는다:
+    // 저장(GameManager.SaveGame)은 이때 막혀 있었는데 지우기만 막히지 않아, 테스트하다 죽으면 진짜 1번 슬롯이 지워졌다 (2026-12-06 점검)
+    public static void Delete()
+    {
+        if (SlotChosen) Delete(CurrentSlot);
+    }
 
     public static void Delete(int slot)
     {

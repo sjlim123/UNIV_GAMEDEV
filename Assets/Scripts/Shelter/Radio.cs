@@ -26,6 +26,13 @@ public class Radio : Interactable
 
     public bool IsPlaying => playing;
 
+    static Radio onAir; // 방송 중인 라디오 (TurnOn에서 정하고 TurnOff에서 지운다. 씬이 바뀌어 파괴되면 Unity의 null 비교로 걸러진다)
+
+    // 방송 중인가. UIManager의 미뤄 둔 알림(할 일 완료 등)은 방송이 끝날 때까지(약 20초) 기다린다:
+    // 줄마다 자막이 바로 이어져서, 사이에 띄우면 곧바로 다음 자막에 덮였다 (2026-12-06 검수).
+    // 거리는 따지지 않는다: 자막 거리 밖에 잠깐 나갔다 돌아오면 그 사이 띄운 알림이 다음 자막에 덮였다
+    public static bool SubtitlesOnAir => onAir != null && onAir.playing;
+
     public override string Prompt => playing ? "라디오 끄기" : "라디오 듣기";
     // 조준 설명 줄 (Tip이 켜져 있을 때 [F] 안내 아래에 흐리게)
     public override string Info => "방송에서 할 일과 삼일대피소 소식을 듣는다";
@@ -107,6 +114,7 @@ public class Radio : Interactable
         Tutorial.Notify("radio");
         BuildTransmission();
         playing = true;
+        onAir = this;
         index = -1;
         timer = 0.8f; // 첫 줄 전에 잠깐 잡음만
         tuneTimer = TuneSeconds;
@@ -126,6 +134,7 @@ public class Radio : Interactable
     void TurnOff()
     {
         playing = false;
+        if (onAir == this) onAir = null;
         if (speaker != null) speaker.Stop();
         voice.Stop();
         if (glow != null) glow.enabled = false;

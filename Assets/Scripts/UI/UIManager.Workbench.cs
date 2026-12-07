@@ -5,7 +5,7 @@ using UnityEngine;
 using UnityEngine.UI;
 
 // 제작대·화로 창 (아이콘 카드형): 뒤 화면을 흐리게 깐 유리판 위에
-// 왼쪽은 등급별로 묶은 조합법 카드 목록(휠로 스크롤), 오른쪽은 고른 조합법의 결과물·재료·제작 버튼을 보여 준다.
+// 왼쪽은 쓰임새(소지품 분류)별로 묶은 조합법 카드 목록(휠로 스크롤, 트럭 부품이 맨 위), 오른쪽은 고른 조합법의 결과물·재료·제작 버튼을 보여 준다.
 // 한 창을 두 가지로 쓴다: 제작대(조합, 전력 필요) / 화로(제련, 부싯돌과 라이터로 불을 붙여 Furnace.SmeltSeconds초 동안 녹인다)
 // 조합 규칙(재료 확인·소비·완성품 위치)은 Workbench.cs, 녹이기 진행은 Furnace.cs
 public partial class UIManager
@@ -102,10 +102,34 @@ public partial class UIManager
         if (FurnaceBusy && smeltFill != null) smeltFill.anchorMax = new Vector2(furnace.Progress, 1);
     }
 
-    // 지금 창에서 보여 줄 조합법 (제작대: Recipes / 화로: SmeltRecipes). 완성품 등급 순서로,
-    // 같은 등급 안에서는 ItemDatabase에 넣은 순서대로 둔다 (목록을 등급별로 묶어 보여 준다)
+    // 지금 창에서 보여 줄 조합법 (제작대: Recipes / 화로: SmeltRecipes). 쓰임새 묶음 순서로(트럭 부품 → 재료 → 무기 → 도구 → 장비 → 의료 → 식량),
+    // 트럭 부품끼리는 정비소 창·할 일 판과 같은 순서(TruckParts), 나머지는 ItemDatabase에 넣은 순서대로 둔다
+    // (2026-12-06: 등급 대신 쓰임새로 묶는다. 희귀도 표시를 없앴다)
     List<Recipe> CraftRecipes => (furnaceMode ? ItemDatabase.SmeltRecipes : ItemDatabase.Recipes)
-        .OrderBy(r => (int)ItemDatabase.Get(r.ResultId).Rarity).ToList();
+        .OrderBy(r => PurposeGroup(r.ResultId)).ThenBy(r => TruckOrder(r.ResultId)).ToList();
+
+    // 묶음은 소지품 창의 분류(InvTabOf·InvTabName)와 같다. 이 배열의 차례가 제작대 목록의 차례
+    static readonly int[] GroupTabs = { 7, 6, 3, 4, 5, 2, 1 }; // 트럭 부품, 재료, 무기, 도구, 장비, 의료, 식량
+
+    static int PurposeGroup(string id)
+    {
+        int i = System.Array.IndexOf(GroupTabs, InvTabOf(ItemDatabase.Get(id)));
+        return i < 0 ? GroupTabs.Length : i;
+    }
+
+    static string PurposeName(int group) => group < GroupTabs.Length ? InvTabName(GroupTabs[group]) : "기타";
+
+    // 트럭 부품의 차례 (TruckParts에 적힌 순서). 다른 아이템은 0
+    static int TruckOrder(string id)
+    {
+        int i = 0;
+        foreach (var k in ItemDatabase.TruckParts.Keys)
+        {
+            if (k == id) return i;
+            i++;
+        }
+        return 0;
+    }
 
     // '제작 가능만 보기' (재료가 갖춰진 조합법만 목록에 남긴다). 창을 닫아도 기억한다
     bool craftableOnly;
@@ -259,35 +283,34 @@ public partial class UIManager
         var selected = CraftSelection;
         if (selected == null || !recipes.Contains(selected)) selected = recipes[0];
         CraftSelection = selected;
-        // 조합법은 등급 순서로 들어 있다. 등급이 바뀔 때마다 머리글을 단다
+        // 조합법은 쓰임새 묶음 순서로 들어 있다. 묶음이 바뀔 때마다 머리글을 단다
         for (int i = 0; i < recipes.Count; i++)
         {
             var r = recipes[i];
-            var rarity = ItemDatabase.Get(r.ResultId).Rarity;
-            if (i == 0 || ItemDatabase.Get(recipes[i - 1].ResultId).Rarity != rarity) RecipeGroupHeader(recipes, rarity, s, ready);
+            int group = PurposeGroup(r.ResultId);
+            if (i == 0 || PurposeGroup(recipes[i - 1].ResultId) != group) RecipeGroupHeader(recipes, group, s, ready);
             RecipeCard(r, s, ready, r == selected, () => { CraftSelection = r; RefreshWorkbench(); });
         }
         RecipeDetail(selected, s, ready);
     }
 
-    // 등급 머리글: 등급 이름(등급 색) + 그 등급에서 지금 만들 수 있는 수 / 전체 수
-    void RecipeGroupHeader(List<Recipe> recipes, ItemRarity rarity, GameState s, bool ready)
+    // 묶음 머리글: 묶음 이름(앞에 장미색 막대) + 그 묶음에서 지금 만들 수 있는 수 / 전체 수
+    void RecipeGroupHeader(List<Recipe> recipes, int group, GameState s, bool ready)
     {
         int total = 0, can = 0;
         foreach (var r in recipes)
         {
-            if (ItemDatabase.Get(r.ResultId).Rarity != rarity) continue;
+            if (PurposeGroup(r.ResultId) != group) continue;
             total++;
             if (ready && Workbench.HasIngredients(s, r) && !Workbench.AlreadyInstalled(s, r)) can++;
         }
-        var rc = ItemRarityInfo.Color(rarity);
         var rt = NewRect("Group", workbenchList);
         var le = rt.gameObject.AddComponent<LayoutElement>();
         le.minHeight = le.preferredHeight = 40;
         var bar = NewRect("Bar", rt);
         Place(bar, new Vector2(0, 0), new Vector2(2, 6), new Vector2(4, 22));
-        bar.gameObject.AddComponent<Image>().color = rc;
-        var name = NewText(rt, ItemRarityInfo.Name(rarity), 20, TextAnchor.MiddleLeft, rc, FontBold);
+        bar.gameObject.AddComponent<Image>().color = RosePoint;
+        var name = NewText(rt, PurposeName(group), 20, TextAnchor.MiddleLeft, Text, FontBold);
         Place(name.rectTransform, new Vector2(0, 0), new Vector2(16, 2), new Vector2(160, 30));
         if (CompactItemCards) return;
         string canText = $"<color=#{ColorUtility.ToHtmlStringRGB(AddedColor)}>만들 수 있음 {can}</color>  ·  {total}개";
@@ -296,11 +319,10 @@ public partial class UIManager
     }
 
     // 왼쪽 목록의 조합법 카드 (UI 개편 6: 소지품 칸과 같은 테두리 없는 어두운 칸, 고른 카드는 흰 모서리 꺾쇠 — 스크롤 목록이라 칸 안쪽에):
-    // 그림 + 이름(등급 색) + 제작 가능 여부. 만들 수 없으면 흐리게
+    // 그림 + 이름 + 제작 가능 여부. 만들 수 없으면 흐리게
     void RecipeCard(Recipe recipe, GameState s, bool ready, bool selected, Action onClick)
     {
         var def = ItemDatabase.Get(recipe.ResultId);
-        var rc = ItemRarityInfo.Color(def.Rarity);
         bool enough = Workbench.HasIngredients(s, recipe);
         bool busy = FurnaceBusy;
         bool active = busy && furnace.CurrentRecipe == recipe;
@@ -324,16 +346,14 @@ public partial class UIManager
         pic.raycastTarget = false;
         if (recipe.ResultCount > 1) InvBadge(pic.rectTransform, "x" + recipe.ResultCount, 16, TextAnchor.LowerRight, Pale);
 
-        var name = NewText(body, def.Name, 24, TextAnchor.MiddleLeft, rc, FontSemiBold);
+        var name = NewText(body, def.Name, 24, TextAnchor.MiddleLeft, Text, FontSemiBold);
         if (CompactItemCards)
         {
-            // 그림과 이름만. 만들 수 없는 것은 흐리게 (등급·재료·상태는 오른쪽 상세 칸에)
+            // 그림과 이름만. 만들 수 없는 것은 흐리게 (재료·상태는 오른쪽 상세 칸에)
             Place(name.rectTransform, new Vector2(0, 0.5f), new Vector2(96, 0), new Vector2(330, 40));
             return;
         }
-        Place(name.rectTransform, new Vector2(0, 1), new Vector2(96, -14), new Vector2(210, 34));
-        var tag = NewText(body, ItemRarityInfo.Name(def.Rarity), 16, TextAnchor.MiddleRight, rc, FontSemiBold);
-        Place(tag.rectTransform, new Vector2(1, 1), new Vector2(-16, -18), new Vector2(90, 24));
+        Place(name.rectTransform, new Vector2(0, 1), new Vector2(96, -14), new Vector2(300, 34));
 
         string state;
         Color stateColor;
@@ -347,12 +367,11 @@ public partial class UIManager
         Place(st.rectTransform, new Vector2(0, 1), new Vector2(96, -52), new Vector2(260, 26));
     }
 
-    // 오른쪽 상세: 큰 결과물 카드, 이름·등급·설명, 재료 카드, 무게, 제작(녹이기) 버튼
+    // 오른쪽 상세: 큰 결과물 카드, 이름·분류·설명, 재료 카드, 무게, 제작(녹이기) 버튼
     void RecipeDetail(Recipe recipe, GameState s, bool ready)
     {
         var d = workbenchDetail;
         var def = ItemDatabase.Get(recipe.ResultId);
-        var rc = ItemRarityInfo.Color(def.Rarity);
 
         // 큰 그림 (소지품 상세와 같이 256px로 따로 찍은 그림, 뒤에 옅은 빛. UI 개편 6)
         var glow = NewRect("Glow", d).gameObject.AddComponent<Image>();
@@ -367,19 +386,11 @@ public partial class UIManager
         bigPic.raycastTarget = false;
         if (recipe.ResultCount > 1) InvBadge(bigPic.rectTransform, "x" + recipe.ResultCount, 30, TextAnchor.LowerRight, Pale);
 
-        var name = NewText(d, def.Name, 42, TextAnchor.MiddleLeft, rc, FontTitle);
+        var name = NewText(d, def.Name, 42, TextAnchor.MiddleLeft, Text, FontTitle);
         Place(name.rectTransform, new Vector2(0, 1), new Vector2(226, -2), new Vector2(640, 56));
-        var chip = NewRect("Rarity", d); // 등급 칩: 테두리 없이 옅은 등급 색 바탕
-        var chipImg = chip.gameObject.AddComponent<Image>();
-        chipImg.sprite = UIStyle.Fill;
-        chipImg.type = Image.Type.Sliced;
-        chipImg.color = new Color(rc.r, rc.g, rc.b, 0.2f);
-        chipImg.raycastTarget = false;
-        Place(chip, new Vector2(0, 1), new Vector2(228, -66), new Vector2(84, 32));
-        var chipText = NewText(chip, ItemRarityInfo.Name(def.Rarity), 16, TextAnchor.MiddleCenter, rc, FontSemiBold);
-        Stretch(chipText.rectTransform);
-        var meta = NewText(d, $"{CategoryName(def.Category)}   ·   개당 {def.Weight:0.0} kg", 18, TextAnchor.MiddleLeft, Dim);
-        Place(meta.rectTransform, new Vector2(0, 1), new Vector2(328, -66), new Vector2(520, 32));
+        // 이름 아래: 분류(소지품 창과 같은 이름: 트럭 부품·무기·도구 …) · 무게. 등급 칩은 2026-12-06에 뺐다
+        var meta = NewText(d, $"{InvTabName(InvTabOf(def))}   ·   개당 {def.Weight:0.0} kg", 18, TextAnchor.MiddleLeft, Dim);
+        Place(meta.rectTransform, new Vector2(0, 1), new Vector2(228, -66), new Vector2(620, 32));
         var desc = NewText(d, def.Description, 22, TextAnchor.UpperLeft, Text);
         desc.lineSpacing = 1.2f;
         Place(desc.rectTransform, new Vector2(0, 1), new Vector2(228, -116), new Vector2(640, 60));
@@ -427,6 +438,8 @@ public partial class UIManager
         bool can = enough && ready && !busy && !installed;
         string status;
         Color statusColor;
+        string equipNote = null; // 바로 장착할 때 셋째 줄: 바꿔 벗을 장비의 행방, 재료로 쓰려면 벗어야 한다 (2026-12-06 사용자 "안내만 더하기")
+        bool autoEquip = false;
         if (active) { status = "녹이는 중… 창을 닫아도 계속 녹는다"; statusColor = SmeltColor; }
         else if (busy) { status = "화로에서 다른 재료를 녹이는 중이다"; statusColor = Accent; }
         else if (installed) { status = "이미 방공호에 설치했다"; statusColor = AddedColor; }
@@ -434,11 +447,19 @@ public partial class UIManager
         else if (!enough) { status = "재료 부족"; statusColor = Danger; }
         else if (install) { status = "만들면 방공호에 바로 설치한다"; statusColor = Text; }
         else if (Workbench.ResultFitsInHand(s, recipe)) { status = "완성품은 소지품에 넣는다"; statusColor = Text; }
+        else if (Workbench.WouldAutoEquip(s, recipe.ResultId)) // 칸이 비었거나 더 좋은 장비 (2026-12-06)
+        {
+            autoEquip = true;
+            status = def.Slot == EquipSlot.Backpack ? "무거워서 완성품은 바로 멘다" : "무거워서 완성품은 바로 입는다";
+            statusColor = Text;
+            equipNote = Workbench.AutoEquipNote(s, recipe);
+        }
         else { status = "무거워서 완성품은 창고에 넣는다"; statusColor = Accent; }
-        float resultKg = install ? 0 : s.Carried.UnitWeight(def.Id) * recipe.ResultCount;
-        var st = NewText(d, $"{status}\n<size=18><color=#a8a294>완성품 {resultKg:0.0} kg   ·   소지품 {s.Carried.Weight:0.0} / {s.CarryCapacity:0.0} kg</color></size>", 22, TextAnchor.MiddleLeft, statusColor, FontSemiBold);
+        float resultKg = install || autoEquip ? 0 : s.Carried.UnitWeight(def.Id) * recipe.ResultCount; // 바로 장착하면 장비 칸이라 0 kg
+        string kgLine = $"완성품 {resultKg:0.0} kg{(autoEquip ? " (장착)" : "")}   ·   소지품 {s.Carried.Weight:0.0} / {s.CarryCapacity:0.0} kg";
+        var st = NewText(d, $"{status}\n<size=18><color=#a8a294>{kgLine}" + (equipNote != null ? "\n" + equipNote : "") + "</color></size>", 22, TextAnchor.MiddleLeft, statusColor, FontSemiBold);
         st.lineSpacing = 1.2f;
-        Place(st.rectTransform, new Vector2(0, 0), new Vector2(0, 2), new Vector2(540, 72));
+        Place(st.rectTransform, new Vector2(0, 0), new Vector2(0, 2), new Vector2(540, equipNote != null ? 100 : 72));
 
         if (busy)
         {
@@ -489,7 +510,7 @@ public partial class UIManager
         img.raycastTarget = false;
     }
 
-    // 재료 카드: 아이콘, 이름(등급 색), 보유 / 필요 (모자라면 빨강), 창고·소지 개수. width: 카드 너비
+    // 재료 카드: 아이콘, 이름, 보유 / 필요 (모자라면 빨강), 창고·소지 개수. width: 카드 너비
     void IngredientCard(RectTransform parent, string id, int need, GameState s, float width)
     {
         var def = ItemDatabase.Get(id);
@@ -497,7 +518,7 @@ public partial class UIManager
         bool lack = have < need;
         float textW = width - 14;
         // 장비 칸에 착용한 것은 재료로 세지 않는다 (벗어야 쓸 수 있다)
-        bool worn = lack && (s.EquippedBackpack == id || s.EquippedArmor == id);
+        bool worn = lack && (s.EquippedBackpack == id || s.EquippedArmor == id || s.EquippedCoat == id);
         // 재료 카드 (UI 개편 6): 테두리 없는 어두운 칸 + 그림. 모자라면 아래에 장미색 붓줄 (전에는 빨간 테두리)
         var card = NewRect("Ingredient", parent);
         var cardImg = card.gameObject.AddComponent<Image>();
@@ -522,7 +543,7 @@ public partial class UIManager
         pic.preserveAspect = true;
         pic.raycastTarget = false;
 
-        var name = NewText(card, def.Name, def.Name.Length > 7 ? 17 : 20, TextAnchor.MiddleCenter, ItemRarityInfo.Color(def.Rarity), FontSemiBold);
+        var name = NewText(card, def.Name, def.Name.Length > 7 ? 17 : 20, TextAnchor.MiddleCenter, Text, FontSemiBold);
         Place(name.rectTransform, new Vector2(0.5f, 1), new Vector2(0, -118), new Vector2(textW, 28));
         var count = NewText(card, $"{have} / {need}", 28, TextAnchor.MiddleCenter, lack ? RosePoint : Text, FontBold);
         Place(count.rectTransform, new Vector2(0.5f, 1), new Vector2(0, -148), new Vector2(textW, 36));

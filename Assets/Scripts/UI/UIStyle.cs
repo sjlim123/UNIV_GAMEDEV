@@ -27,6 +27,13 @@ public static class UIStyle
     // 유리 위의 긁힘·먼지·얼룩 (흰색, 알파만 있다 — 타일로 깔고 낮은 알파로 입힌다)
     static Sprite grime;
     public static Sprite Grime => grime != null ? grime : grime = MakeGrime();
+    // 전체 화면 바탕(로딩 화면·잠잘 때 날짜 화면)의 긁힘·먼지 (2026-12-06 사용자: 4K에서 로딩 화면이 흐리다).
+    // 예전에는 Grime(256px)을 2.5배로 깔아 4K에서 약 5배로 늘어나 흐렸고, 같은 무늬가 가로로 세 번 되풀이됐다.
+    // 2048px로 만들어 ScreenGrimeTile 배수로 깔면 한 장이 기준 화면(1920×1080)의 960px이라 4K에서 거의 1:1로 또렷하고, 되풀이도 두 번이다.
+    // 밉맵이 있어 1080p에서 줄여 보여도 자글거리지 않는다. DXT5로 눌러 메모리는 약 5.6MB
+    static Sprite screenGrime;
+    public static Sprite ScreenGrime => screenGrime != null ? screenGrime : screenGrime = MakeScreenGrime();
+    public const float ScreenGrimeTile = 2048f / 960f; // Image.pixelsPerUnitMultiplier (그림 2048px = 기준 화면 960px)
     // 피격 방향 호: 화면 가장자리의 둥근 띠 중 위쪽 ±45도만 보이는 그림 (맞은 방향으로 돌려 쓴다)
     static Sprite hitArc;
     public static Sprite HitArc => hitArc != null ? hitArc : hitArc = MakeHitArc();
@@ -291,6 +298,129 @@ public static class UIStyle
                 px[y * size + x] = new Color32(255, 255, 255, (byte)(Mathf.Clamp01(a) * 255));
             }
         return Finish(tex, px, Vector4.zero);
+    }
+
+    // ScreenGrime: Grime과 같은 꼴(넓은 얼룩 + 모인 먼지 + 긴 긁힘)을 2048px에서 또렷하게. 타일로 이어 붙여도 끊기지 않는다.
+    // 픽셀마다 노이즈를 구하면 느리므로 얼룩은 256px에서 구해 부드럽게 키우고, 먼지 점과 긁힘은 그 자리만 그린다
+    static Sprite MakeScreenGrime()
+    {
+        const int size = 2048, low = 256;
+        var a = new float[size * size];
+        // 넓은 얼룩 (아주 옅게). 고운 알갱이는 넣지 않는다: 어두운 바탕에서는 옅은 알파도 화면이 크게 밝아진다 (12-06 시험에서 평균 밝기 9 → 17).
+        // 대신 ±1단계(1/255)의 흩뿌림(평균 0)을 더해, 옅은 얼룩이 8비트 단계로 층져 보이는 것을 막는다 (평균 밝기는 그대로)
+        var stain = new float[low * low];
+        for (int y = 0; y < low; y++)
+            for (int x = 0; x < low; x++)
+                stain[y * low + x] = 0.07f * TileNoise(x, y, low, 4, 354) * TileNoise(x, y, low, 13, 355);
+        // 키울 때 쓰는 칸 번호와 비율은 x·y가 같으므로 한 번만 구한다 (low는 2의 거듭제곱이라 & (low - 1)로 되돌린다)
+        const float k = low / (float)size;
+        var i0 = new int[size];
+        var i1 = new int[size];
+        var tt = new float[size];
+        for (int x = 0; x < size; x++)
+        {
+            float f = (x + 0.5f) * k - 0.5f;
+            int f0 = Mathf.FloorToInt(f);
+            tt[x] = f - f0;
+            i0[x] = f0 & (low - 1);
+            i1[x] = (f0 + 1) & (low - 1);
+        }
+        uint rng = 2463534242u;
+        for (int y = 0; y < size; y++)
+        {
+            int r0 = i0[y] * low, r1 = i1[y] * low;
+            float ty = tt[y];
+            int row = y * size;
+            for (int x = 0; x < size; x++)
+            {
+                int c0 = i0[x], c1 = i1[x];
+                float tx = tt[x];
+                float top = stain[r0 + c0] + (stain[r0 + c1] - stain[r0 + c0]) * tx;
+                float bot = stain[r1 + c0] + (stain[r1 + c1] - stain[r1 + c0]) * tx;
+                rng ^= rng << 13; rng ^= rng >> 17; rng ^= rng << 5;
+                float dither = (((rng & 0xffff) + (rng >> 16)) * (1f / 65535f) - 1f) * (1f / 255f); // 삼각 분포 -1~+1단계
+                a[row + x] = top + (bot - top) * ty + dither;
+            }
+        }
+        // 먼지: 군데군데 모인 작은 점 (지름 약 3~8px, 드물게 조금 큰 것. 4K에서 1:1이라 1080p에서는 절반으로 보인다)
+        int placed = 0;
+        for (int i = 0; i < 8000 && placed < 420; i++)
+        {
+            float cx = Hash(i, 1, 356) * size, cy = Hash(i, 2, 356) * size;
+            if (TileNoise((int)cx, (int)cy, size, 9, 357) < 0.55f) continue;
+            float rad = 1.4f + 2.0f * Hash(i, 3, 356) * Hash(i, 4, 356);
+            if (Hash(i, 5, 356) > 0.96f) rad += 1.5f;
+            ScreenDot(a, size, cx, cy, rad, 0.18f + 0.22f * Hash(i, 6, 356));
+            placed++;
+        }
+        // 긁힘: 가늘고 긴 선 (끝으로 갈수록 옅어지고 군데군데 절반쯤 옅어진다). 선이 길게 놓인 축을 따라 한 칸씩 가며 그 둘레만 칠한다 (한 픽셀을 두 번 칠하지 않는다)
+        for (int n = 0; n < 11; n++)
+        {
+            float ang = Hash(n, 0, 358) * Mathf.PI;
+            float dx = Mathf.Cos(ang), dy = Mathf.Sin(ang);
+            float cx = Hash(n, 1, 358) * size, cy = Hash(n, 2, 358) * size;
+            float len = 210f + 330f * Hash(n, 3, 358);   // 가운데에서 한쪽 끝까지
+            float half = 0.7f + 0.5f * Hash(n, 4, 358);  // 반 굵기 (가장자리 0.5px는 부드럽게)
+            float peak = 0.24f + 0.08f * Hash(n, 5, 358);
+            bool alongX = Mathf.Abs(dx) >= Mathf.Abs(dy);
+            float major = alongX ? dx : dy, minor = alongX ? dy : dx;
+            float mc0 = alongX ? cx : cy, nc0 = alongX ? cy : cx;
+            int m0 = Mathf.FloorToInt(mc0 - Mathf.Abs(major) * len) - 1, m1 = Mathf.CeilToInt(mc0 + Mathf.Abs(major) * len) + 1;
+            float slope = minor / major;
+            int spread = Mathf.CeilToInt((half + 1.5f) / Mathf.Abs(major)) + 1;
+            for (int m = m0; m <= m1; m++)
+            {
+                float mc = m + 0.5f;
+                int nc = Mathf.FloorToInt(nc0 + (mc - mc0) * slope);
+                for (int q = nc - spread; q <= nc + spread; q++)
+                {
+                    float px = alongX ? mc : q + 0.5f, py = alongX ? q + 0.5f : mc;
+                    float ox = px - cx, oy = py - cy;
+                    float along = ox * dx + oy * dy;
+                    if (Mathf.Abs(along) >= len) continue;
+                    float cov = Mathf.Clamp01(half + 0.5f - Mathf.Abs(-ox * dy + oy * dx));
+                    if (cov <= 0) continue;
+                    int ix = alongX ? m : q, iy = alongX ? q : m;
+                    a[Mod(iy, size) * size + Mod(ix, size)] += peak * cov * (1 - Mathf.Abs(along) / len) * (0.5f + 0.5f * Noise(along * 0.0375f, n, 359));
+                }
+            }
+        }
+        // 밉맵을 만들어 DXT5로 누른다. 눌러 둔 텍스처는 처음 RGBA32 몫의 메모리를 그대로 쥐고 있어서(에디터에서 약 32MB로 잼),
+        // 누른 데이터만 새 DXT5 텍스처에 옮겨 담고 임시 텍스처는 지운다 (약 5.4MB). 압축이 안 되는 환경이면 RGBA32 그대로 쓴다
+        var tmp = new Texture2D(size, size, TextureFormat.RGBA32, true) { name = "UIScreenGrimeTmp" };
+        var px32 = tmp.GetPixelData<Color32>(0); // 텍스처의 맨 위 단계에 바로 쓴다 (따로 16MB 배열을 만들지 않게. 12-06 검토)
+        for (int i = 0; i < a.Length; i++)
+        {
+            float v = a[i];
+            px32[i] = new Color32(255, 255, 255, (byte)(v >= 1f ? 255 : v <= 0f ? 0 : (int)(v * 255f + 0.5f))); // 반올림 (흩뿌림의 평균이 0으로 남게)
+        }
+        tmp.Apply(true);
+        tmp.Compress(false);
+        Texture2D tex = tmp;
+        if (tmp.format == TextureFormat.DXT5)
+        {
+            tex = new Texture2D(size, size, TextureFormat.DXT5, true);
+            tex.LoadRawTextureData(tmp.GetRawTextureData<byte>());
+            if (Application.isPlaying) Object.Destroy(tmp); else Object.DestroyImmediate(tmp);
+        }
+        tex.name = "UIScreenGrime";
+        tex.wrapMode = TextureWrapMode.Repeat;
+        tex.filterMode = FilterMode.Trilinear;
+        tex.Apply(false, true); // 그래픽 메모리로 올리고 CPU 쪽 사본은 버린다
+        return Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100, 0, SpriteMeshType.FullRect, Vector4.zero);
+    }
+
+    // 둥근 점 하나를 더한다 (가장자리 1px 부드럽게, 타일 경계를 넘으면 반대편으로 이어진다)
+    static void ScreenDot(float[] a, int size, float cx, float cy, float rad, float alpha)
+    {
+        int r = Mathf.CeilToInt(rad + 1), ix = Mathf.FloorToInt(cx), iy = Mathf.FloorToInt(cy);
+        for (int dy = -r; dy <= r; dy++)
+            for (int dx = -r; dx <= r; dx++)
+            {
+                float ex = ix + dx + 0.5f - cx, ey = iy + dy + 0.5f - cy;
+                float cov = Mathf.Clamp01(rad + 0.5f - Mathf.Sqrt(ex * ex + ey * ey));
+                if (cov > 0) a[Mod(iy + dy, size) * size + Mod(ix + dx, size)] += alpha * cov;
+            }
     }
 
     // ---------- 유리 HUD · 먹 번짐 · 붓 결 (2026-11-05) ----------
@@ -597,6 +727,64 @@ public static class UIStyle
     }
 
     // ---------- 크레파스 선 · 핏자국 (2026-11-05 저녁) ----------
+    // ---------- 고른 칸의 모서리 꺾쇠 (2026-12-06 사용자: 꺾이는 곳을 둥글게, 흰 선을 서바이벌 게임처럼 조금 해지고 더럽게) ----------
+    // 왼쪽 위 ┌ 모양 하나를 arm×arm(UI 단위) 정사각형 그림으로 만든다. 선 가운데가 가로 → 둥근 모서리 → 세로로 이어지고,
+    // 가장자리가 조금 우둘투둘하며 군데군데 옅게 닳고 밝기가 고르지 않다. 끝은 살짝 가늘어진다. 오른쪽 아래 ┘는 같은 그림을 180도 돌려 쓴다.
+    // 색은 Image.color (흰 바탕 × 밝기). variant마다 닳은 자리가 다르다. 크기·굵기·variant마다 한 번만 만든다
+    static readonly System.Collections.Generic.Dictionary<long, Sprite> wornBrackets = new System.Collections.Generic.Dictionary<long, Sprite>();
+
+    public static Sprite WornBracket(float arm, float thick, int variant)
+    {
+        long key = ((long)Mathf.RoundToInt(arm * 10f) << 32) | ((long)Mathf.RoundToInt(thick * 10f) << 8) | (long)(variant & 0xff);
+        if (wornBrackets.TryGetValue(key, out var cached) && cached != null) return cached;
+        var sprite = MakeWornBracket(arm, thick, variant);
+        wornBrackets[key] = sprite;
+        return sprite;
+    }
+
+    static Sprite MakeWornBracket(float arm, float thick, int variant)
+    {
+        const int S = 3;                                   // UI 1단위당 3픽셀 (1440p에서도 또렷하다)
+        int n = Mathf.Max(8, Mathf.RoundToInt(arm * S));
+        var tex = NewTex("UIWornBracket", n, n, TextureWrapMode.Clamp);
+        var px = new Color32[n * n];
+        float c = thick / 2f;                              // 선 가운데가 바깥 가장자리에서 떨어진 거리
+        float r = Mathf.Max(thick * 1.2f, arm * 0.3f);     // 꺾이는 곳의 둥근 반지름 (선 가운데 기준)
+        int seed = 7301 + variant * 97;
+        for (int py = 0; py < n; py++)
+            for (int pxi = 0; pxi < n; pxi++)
+            {
+                float x = (pxi + 0.5f) / S;
+                float y = (n - 1 - py + 0.5f) / S;          // 텍스처는 아래가 0이라 뒤집어 위에서부터 잰다
+                // 선 가운데 경로까지 거리
+                float d;
+                if (x >= c + r && y <= c + r) d = Mathf.Abs(y - c);
+                else if (y >= c + r && x <= c + r) d = Mathf.Abs(x - c);
+                else if (x < c + r && y < c + r) d = Mathf.Abs(Mathf.Sqrt((x - c - r) * (x - c - r) + (y - c - r) * (y - c - r)) - r);
+                else d = Mathf.Min(x >= c + r ? Mathf.Abs(y - c) : 1e9f, y >= c + r ? Mathf.Abs(x - c) : 1e9f);
+                // 끝이 닳은 듯 가늘어진다 (마지막 18%)
+                float along = Mathf.Max(x, y);
+                float taper = Mathf.Min(1f, (arm - along) / (arm * 0.18f));
+                float half = c * (0.55f + 0.45f * Mathf.Max(0f, taper));
+                // 가장자리 요철
+                float dd = d + (Noise(x * 2f, y * 2f, seed) - 0.5f) * 0.32f + (Hash(pxi, py, seed + 1) - 0.5f) * 0.12f;
+                float a = Mathf.Clamp01((half - dd) * S + 0.5f);
+                if (along > arm - 0.15f) a = 0f;
+                // 닳은 자리: 경로를 따라 군데군데 옅어지고, 잔 얼룩이 빠진다
+                float wear = Noise(x * 0.9f + y * 0.9f, 0.37f, seed + 2);
+                if (wear > 0.76f) a *= 0.6f + 0.4f * (1f - (wear - 0.76f) / 0.24f);
+                if (Hash(pxi / 2, py / 2, seed + 3) > 0.965f) a *= 0.45f;
+                // 밝기 얼룩 (흰 선이 조금 바랜 느낌)
+                float b = 0.84f + 0.16f * Noise(x * 3.1f, y * 3.1f, seed + 4);
+                if (Hash(pxi, py, seed + 5) > 0.93f) b *= 0.8f;
+                // 선 바깥으로 아주 옅은 번짐 (때 탄 자국)
+                if (dd > half) a = Mathf.Max(a, Mathf.Max(0f, 1f - (dd - half) / 0.9f) * 0.07f * (0.5f + Noise(x * 1.7f, y * 1.7f, seed + 6)));
+                byte v = (byte)(Mathf.Clamp01(b) * 255);
+                px[py * n + pxi] = new Color32(v, v, v, (byte)(Mathf.Clamp01(a) * 255));
+            }
+        return Finish(tex, px, Vector4.zero);
+    }
+
     static Sprite crayon, bloodWash;
 
     // 크레파스로 한 번 그은 선 (512×28, 선 굵기 7~11px, 가로 9-slice 12px). Tiled로 쓰면 가운데 결이 늘어나지 않고 양 끝은 뭉툭한 크레파스 끝으로 남는다. 색은 Image.color

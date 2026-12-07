@@ -91,8 +91,6 @@ public partial class Generator : Interactable
             if (lowPass == null) lowPass = hum.gameObject.AddComponent<AudioLowPassFilter>();
             lowPass.cutoffFrequency = 22000f;
         }
-        // 발광 키워드가 꺼진 채 불러와진 재질(에디터 재임포트 뒤 가끔)을 켠다. 없으면 철창 안이 그냥 어두운 붉은 판으로 보인다
-        EmissionFix.Ensure(transform);
         glowBase = BaseEmission(glow, new Color(2.4f, 0.55f, 0.1f));
         lampBase = BaseEmission(lamp, new Color(0.3f, 2.2f, 0.5f));
         manifoldBase = manifold != null && manifold.Length > 0 ? BaseEmission(manifold[0], new Color(1.5f, 0.22f, 0.04f)) : Color.black;

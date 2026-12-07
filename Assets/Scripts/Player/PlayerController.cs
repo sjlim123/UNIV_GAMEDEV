@@ -57,6 +57,29 @@ public class PlayerController : MonoBehaviour
     // 맞았을 때 고개가 한 프레임에 꺾이던 것은 CameraMotion이, 제자리에서 돌 때 발이 바닥 위에서 돌던 것은 PlayerShadowBody가 고친다
     public static bool BodySolve = true;
     float heightVel;
+    // 모션 다듬기 7 (2026-12-06, 사용자 "지금 뛰는거 방공호 나갈때 처럼", "점프하면 몸이 들렸다 내려오는 식으로 좀더 모션 강화"). 끄면 예전 (전후 비교용).
+    // 달리기: 방공호 출발 연출(ShelterDeparture.CameraAt)의 달리는 머리를 같은 걸음 박자(StepPhase)로 얹는다 — 디딘 발 쪽으로 갸웃 ±1.8°·고개 돌림 ±0.8°,
+    //   발이 닿은 직후 끄덕임 0.9°, 그리고 출발 연출과 같은 헐떡이는 숨소리. 팔(빈손일 때 어깨 진자)은 PlayerHands, 다리(더 높이 들고 앞으로 기울기)는 PlayerShadowBody가 이 값을 본다.
+    // 점프: 뛰는 순간 무릎을 굽혔다 펴듯 눈이 가라앉았다 올라오며 고개가 살짝 숙여지고, 내려오는 동안 조금 내려다보며,
+    //   착지하면 더 깊이(빨리 달릴수록 더) 가라앉고 고개가 숙여지며 덜컹한다. 손은 PlayerHands가 AirVelocity로 오를 때 처지고 내려올 때 떠오르게 한다.
+    //   점프 높이·중력은 그대로다 (사용자가 '덜 뜨게'는 고르지 않았다)
+    public static bool RunJumpMotion = true;
+    // 갸웃·고개 돌림·끄덕임 (도): ShelterDeparture.CameraAt의 달리기 값(1.8·0.8·0.9)의 절반 (12-06 시험 빌드 피드백 "화면흔들림 좀 줄여야할듯")
+    const float RunRoll = 0.9f, RunYaw = 0.4f, RunNod = 0.45f;
+    const float LandKick = 0.5f;         // 착지 덜컹(고개가 한쪽으로 튀는 각)의 배율 (같은 피드백으로 절반)
+    const float TakeoffKick = 1.0f;      // 뛰는 순간 착지 스프링에 넣는 충격 (예전 0.25: 눈 0.4 cm라 보이지 않았다 → 눈 1.6 cm, 고개 0.5°)
+    const float LandBoost = 2f, LandRunBoost = 0.3f; // 착지 충격 배율 (제자리 점프 눈 2.3 → 4.5 cm), 달리다 착지하면 30% 더
+    const float LandNod = 12f;           // 착지 스프링 1당 고개 숙임 (도, 예전 4: 제자리 점프 착지 0.25° → 1.5°)
+    const float FallLook = 0.25f;        // 내려오는 빠르기 1 m/s당 내려다보는 각 (도, 4 m/s면 1°)
+    const float BreathVolume = 0.35f;    // 헐떡이는 숨 크기 (ShelterDeparture와 같다)
+    // 헐떡이는 숨은 스테미너가 BreathFrom 아래로 내려가면 들리기 시작해 BreathFull에서 다 커진다 (12-06 시험 빌드 피드백 "스테미너가 30 이하부터 들리게, 서서히").
+    // 달리면 초당 10씩 닳으니 30 → 10이 2초. 방공호 안은 스테미너가 닳지 않으니 들리지 않는다
+    const float BreathFrom = 30f, BreathFull = 10f;
+    float runSway, airLook, breathLevel;
+    bool jumping;
+    AudioSource breathSource;
+    // 점프·낙하 중 위아래 빠르기 (m/s, 위가 +). 땅에 있거나 계단·턱에서 잠깐 뜬 것은 0 (손이 덜컥이지 않게)
+    public float AirVelocity { get; private set; }
     public float EyeBaseHeight => cc != null ? cc.height - 0.15f : standHeight - 0.15f; // 흔들림 없는 눈높이 (플레이어 발밑 기준)
     public float StepProgress => stepPhase; // 다음 발소리까지 (0 ~ 1)
     public float StepPhase => stepCount + stepPhase;      // 발소리 박자: 정수가 되는 순간 발소리가 난다 (짝수 오른발, 홀수 왼발)
@@ -66,6 +89,7 @@ public class PlayerController : MonoBehaviour
     public Vector3 EyeLocal { get; private set; }         // 흔들림(shake)을 뺀 눈 자리 (플레이어 기준)
 #if UNITY_EDITOR
     public static Vector2 TestMove;                       // 에디터 시험 도구가 넣는 이동 입력 (빌드에는 없다)
+    public static bool TestRun, TestJump;                 // 에디터 시험 도구가 넣는 달리기 키(누르고 있음)·점프 키(한 번 누르면 다음 Update에서 쓰고 지운다). 게임 뷰에 포커스가 없으면 키 입력이 무시되므로
 #endif
 
     // 짐이 무거운가 (들 수 있는 무게의 heavyLoadRatio 이상)
@@ -136,6 +160,13 @@ public class PlayerController : MonoBehaviour
         stepSource = gameObject.AddComponent<AudioSource>();
         AudioCategory.Tag(stepSource, SoundCategory.Effects);
         stepSource.spatialBlend = 0;
+        // 달리며 헐떡이는 숨 (모션 다듬기 7). 음량은 Update가 정하고, 종류 음량(효과음)은 AudioCategory가 곱한다
+        breathSource = gameObject.AddComponent<AudioSource>();
+        AudioCategory.Tag(breathSource, SoundCategory.Effects);
+        breathSource.spatialBlend = 0;
+        breathSource.loop = true;
+        breathSource.playOnAwake = false;
+        breathSource.volume = 0f;
         Stamina = GameBalance.Data.staminaMax;
     }
 
@@ -228,6 +259,10 @@ public class PlayerController : MonoBehaviour
                     IsCrouching = false;
             }
             jump = KeyBindings.Pressed(GameAction.Jump);
+#if UNITY_EDITOR
+            jump |= TestJump;
+            TestJump = false;
+#endif
         }
 
         if (!blocked && mouse != null)
@@ -239,6 +274,9 @@ public class PlayerController : MonoBehaviour
         }
 
         bool runHeld = !blocked && KeyBindings.Held(GameAction.Run);
+#if UNITY_EDITOR
+        runHeld |= !blocked && TestRun;
+#endif
         IsRunning = runHeld && !IsCrouching && move.y > 0 && !exhausted && Stamina > 0;
         UpdateStamina(runHeld, dt, balance);
         UpdateLoadSpeed(dt);
@@ -260,7 +298,8 @@ public class PlayerController : MonoBehaviour
                 verticalVelocity = Mathf.Sqrt(2f * 9.81f * Mathf.Max(0.05f, height));
                 // 뛰는 순간의 '훅' 소리는 어색하다는 피드백(11-27)으로 뺐다: 점프는 착지할 때만 소리가 난다 (적이 듣는 소음은 그대로)
                 MakeNoise(0.8f);
-                landVelocity -= 0.25f; // 몸을 웅크렸다 뛰는 느낌
+                landVelocity -= RunJumpMotion ? TakeoffKick : 0.25f; // 몸을 웅크렸다 뛰는 느낌 (눈이 가라앉았다 올라오고 고개가 살짝 숙여진다)
+                jumping = true;
             }
             else GameManager.Instance.UI.ShowMessage("숨이 차서 뛸 수 없다.", 1.2f);
         }
@@ -280,15 +319,27 @@ public class PlayerController : MonoBehaviour
             if (airTime > 0.18f)
             {
                 float impact = Mathf.Clamp01(fallSpeed / 8f);
-                landVelocity -= 0.6f + impact * 1.6f;
+                if (RunJumpMotion)
+                {
+                    // 더 깊이 가라앉고(무릎이 굽는다), 빨리 달리다 내려설수록 더. 고개는 한쪽으로 짧게 덜컹 (CameraMotion이 0.1초쯤에 되돌린다)
+                    // HorizontalSpeed는 아직 지난 프레임 값 = 내려서기 직전의 빠르기
+                    float runK = Mathf.Clamp01(HorizontalSpeed / Mathf.Max(0.1f, balance.RunSpeed));
+                    landVelocity -= (0.6f + impact * 1.6f) * LandBoost * (1f + LandRunBoost * runK);
+                    CameraMotion.Roll((Random.value < 0.5f ? -1f : 1f) * LandKick * (0.5f + 0.8f * impact) * (1f + 0.5f * runK));
+                }
+                else landVelocity -= 0.6f + impact * 1.6f;
                 stepSource.pitch = Random.Range(0.85f, 1.05f);
                 stepSource.PlayOneShot(ProceduralAudio.PlayerLand(), 0.35f + impact * 0.5f);
                 MakeNoise(0.8f + impact);
             }
             airTime = 0;
             fallSpeed = 0;
+            jumping = false;
         }
         wasGrounded = grounded;
+        // 공중: 점프했거나 0.15초 넘게 떠 있으면 위아래 빠르기를 손(PlayerHands)에 알리고, 내려오는 동안 조금 내려다본다
+        AirVelocity = RunJumpMotion && !grounded && (jumping || airTime > 0.15f) ? verticalVelocity : 0f;
+        airLook = Mathf.Lerp(airLook, Mathf.Clamp(-AirVelocity, 0f, 6f) * FallLook, 1f - Mathf.Exp(-dt * 6f));
 
         float targetHeight = IsCrouching ? crouchHeight : standHeight;
         if (BodySolve) cc.height = Mathf.SmoothDamp(cc.height, targetHeight, ref heightVel, 0.09f, Mathf.Infinity, dt); // 약 0.3초, 천천히 시작해 부드럽게 멈춘다
@@ -319,6 +370,29 @@ public class PlayerController : MonoBehaviour
         // 멈추면 박자는 그 자리에 두고 흔들림 크기만 0으로 줄인다 (다시 걸으면 이어진다). 걷기·달리기·앉기 사이의 크기도 부드럽게 바뀐다
         bobWeight = Mathf.Lerp(bobWeight, moving ? 1f : 0f, 1f - Mathf.Exp(-dt * 9f));
         bobAmp = Mathf.Lerp(bobAmp, bobAmount, 1f - Mathf.Exp(-dt * 8f));
+        // 달리는 정도 (갸웃·고개 돌림·끄덕임의 크기): 걷기·달리기 사이를 부드럽게
+        runSway = Mathf.Lerp(runSway, RunJumpMotion && IsRunning ? 1f : 0f, 1f - Mathf.Exp(-dt * 6f));
+        // 헐떡이는 숨: 숨이 찬 만큼 (스테미너 30에서 들리기 시작해 10에서 다 커진다). 달리기를 멈춰도 스테미너가 30 위로 찰 때까지 이어지다 잦아든다
+        // (다 써서 달릴 수 없을 때가 가장 헐떡인다). 방공호 안(스테미너가 닳지 않는다)·죽음·잠·연출 중에는 내지 않는다. 갑자기 바뀌지 않게 0.5초에 오르고 1초에 내린다
+        bool breathOk = RunJumpMotion && !GameManager.Instance.InShelter && !IsDead && sleepBlend <= 0f && cineBlend <= 0f;
+        float wantBreath = breathOk ? Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(BreathFrom, BreathFull, Stamina)) : 0f;
+        breathLevel = Mathf.MoveTowards(breathLevel, wantBreath, dt / (wantBreath > breathLevel ? 0.5f : 1f));
+        float breathVol = BreathVolume * breathLevel;
+        if (breathVol > 0.001f)
+        {
+            if (!breathSource.isPlaying)
+            {
+                if (breathSource.clip == null) breathSource.clip = ProceduralAudio.RunBreath();
+                breathSource.time = Random.Range(0f, Mathf.Max(0f, breathSource.clip.length - 0.05f)); // 늘 같은 숨에서 시작하지 않게
+                breathSource.Play();
+            }
+            breathSource.volume = breathVol;
+        }
+        else if (breathSource.isPlaying)
+        {
+            breathSource.Stop();
+            breathSource.volume = 0f;
+        }
 
         // 착지 출렁임 스프링
         landVelocity += (-landDip * 120f - landVelocity * 14f) * dt;
@@ -342,7 +416,12 @@ public class PlayerController : MonoBehaviour
         EyeLocal = new Vector3(bobX, cc.height - 0.15f + bobY + landDip * (BodySolve ? 0.36f : 0.12f) + breath, 0)
                    + BodyFrame.PivotTravel(pitch);
         cameraRoot.localPosition = EyeLocal + shakeOffset;
-        cameraRoot.localRotation = Quaternion.Euler(pitch + shakeOffset.y * 20 - landDip * 4f, 0, shakeOffset.x * 15 + strafeTilt);
+        // 달리는 머리 (ShelterDeparture.CameraAt과 같은 식, 정수 StepPhase = 발소리 = 머리가 가장 낮다): 디딘 발 쪽으로 갸웃·고개 돌림, 발이 닿은 직후 끄덕임.
+        // 착지 스프링은 고개도 숙이고(LandNod), 내려오는 동안은 조금 내려다본다(airLook)
+        float sw = runSway * bobWeight, sideStep = Mathf.Sin(Mathf.PI * StepPhase) * sw;
+        float nod = RunNod * sw * Mathf.Pow(Mathf.Max(0f, Mathf.Cos(2f * Mathf.PI * (StepPhase - 0.06f))), 2f);
+        float landNod = -landDip * (RunJumpMotion ? LandNod : 4f);
+        cameraRoot.localRotation = Quaternion.Euler(pitch + shakeOffset.y * 20 + landNod + nod + airLook, RunYaw * sideStep, shakeOffset.x * 15 + strafeTilt + RunRoll * sideStep);
 
         // 잠자기: 침대에 누운 시점으로 옮긴다
         if (sleepBlend > 0 && sleepAnchor != null)

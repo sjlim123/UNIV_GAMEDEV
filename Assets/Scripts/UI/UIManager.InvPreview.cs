@@ -8,7 +8,8 @@ using UnityEngine.UI;
 // 세상 아래 먼 곳(InvStagePos)에 무대를 두고 탐험 차림 플레이어 몸(CutsceneActor variant 1 = Tripo player_survivor_02)을
 // 서서 숨 쉬는 자세로 세운 뒤, 전용 카메라가 그 레이어(InvPreviewLayer)만 투명 바탕의 렌더 텍스처로 찍어 RawImage로 보여 준다.
 // 무대에는 따뜻한 정면 빛·옅은 보조 빛·장미색 뒷빛을 따로 둔다 (세상 빛은 1500 m 위라 닿지 않는다). 창이 열려 있을 때만 켠다.
-// 가방을 메면 등에 가방, 방한 외투를 가지면 외투 무늬(PlayerCoatLook이 있으면). 그림을 끌면 돌려 볼 수 있다
+// 가방을 메면 등에 가방, 방한 외투를 외투 칸에 입으면 외투 무늬(PlayerCoatLook이 있으면). 그림을 끌면 돌려 볼 수 있다.
+// 선 자세에 생기를 준다 (숨쉬기·몸무게 옮기기·천천히 둘러보기: CutsceneActor.Life, 12-06)
 public partial class UIManager
 {
     const int InvPreviewLayer = 30;                                      // 이 게임에서 쓰지 않는 레이어 (TagManager 30번 비어 있음)
@@ -36,6 +37,7 @@ public partial class UIManager
         invActor = a.AddComponent<CutsceneActor>();
         invActor.Build(null, 1);                       // 1 = 방독면 탐험 차림 (1인칭 팔·그림자 몸과 같은 모델)
         invActor.Set(CutsceneActor.Mode.Stand, 0.01f);
+        invActor.Life = 1f; // 살아 있는 선 자세: 숨쉬기·몸무게 옮기기·천천히 둘러보기 (12-06, CutsceneActor.Alive)
         invActor.Tick(0.05f); // 처음 찍히는 프레임부터 선 자세 (Build는 앉은 자세로 시작한다)
 
         invRT = new RenderTexture(580, 1068, 24, RenderTextureFormat.ARGB32) { name = "InventoryPreview", antiAliasing = 4 };
@@ -118,7 +120,7 @@ public partial class UIManager
     {
         if (invActor == null || s == null) return;
         bool pack = s.EquippedBackpack != null;
-        bool coat = s.Carried.Count(ItemDatabase.WinterCoatId) > 0;
+        bool coat = s.WearsCoat; // 외투 칸에 입었는가 (2026-12-06 외투 칸. 전에는 소지품 개수라 2벌 이상이면 입고 벗어도 다시 입히지 않았다). 무늬는 PlayerCoatLook.Dress가 같은 값으로 정한다
         string key = pack + "|" + coat;
         if (key == invDressKey) return;
         invDressKey = key;

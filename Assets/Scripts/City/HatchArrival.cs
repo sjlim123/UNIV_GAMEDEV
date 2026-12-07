@@ -205,7 +205,7 @@ public class HatchArrival : MonoBehaviour
         actor = actorGo.AddComponent<CutsceneActor>();
         actor.Build(null, 1); // 탐험 차림: 1인칭 팔과 같은 야상·반장갑, 작업 바지·군화
         actor.SetBackpack(true);
-        PlayerCoatLook.Dress(actorGo.transform); // 방한 외투를 가지고 있으면 배우도 입는다 (2026-12-04)
+        PlayerCoatLook.Dress(actorGo.transform); // 방한 외투를 입었으면 배우도 입는다 (2026-12-04. 12-06부터 외투 칸에 입었을 때)
         actorGo.transform.position = start;
         actor.OnFootstep = null; // 발소리는 이 연출이 발이 닿는 프레임에 낸다
         Plan(start);

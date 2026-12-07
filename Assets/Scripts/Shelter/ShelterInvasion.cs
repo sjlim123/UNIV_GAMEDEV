@@ -183,10 +183,23 @@ public class ShelterInvasion : MonoBehaviour
     // 전력이 돌아온 뒤: 문간·문 바깥에 좀비나 플레이어가 없을 때 문을 닫는다
     void UpdateClosing(float dt, PlayerController player)
     {
-        if (door == null || door.IsClosed)
+        if (door == null)
         {
             lockoutTimer = 0;
             return;
+        }
+        if (door.IsClosed)
+        {
+            // 저장 당시 안에 있던 좀비는 불러오면 문 바깥 통로(spawnPoints)에 다시 생긴다. 전력이 있어 문이 닫혀 있으면 들어올 길도, 아래의
+            // 20초 정리도 돌지 않아 출발·잠자기가 영영 막혔다 (2026-12-06 점검). 문 바깥에 침입 좀비가 있으면 문을 다시 열어 아래 처리를 탄다:
+            // 들어오면 처치하면 되고, 끝내 들어오지 않으면 20초 뒤 사라진 것으로 친 다음 문이 다시 닫힌다
+            if (!InvaderOutside())
+            {
+                lockoutTimer = 0;
+                return;
+            }
+            door.Open();
+            GameManager.Instance.UI.ShowMessage("방폭문 너머에서 감염자가 문을 긁는다… 문이 잠시 열린다.", 4f);
         }
 
         bool zombieInDoorway = false, zombieBeyond = false;
@@ -224,5 +237,17 @@ public class ShelterInvasion : MonoBehaviour
             }
         }
         else lockoutTimer = 0;
+    }
+
+    // 문 바깥 통로에(문간은 빼고) 살아 있는 침입 좀비가 있는가
+    bool InvaderOutside()
+    {
+        foreach (var z in invaders)
+        {
+            if (z == null || z.IsDead) continue;
+            var p = z.transform.position;
+            if (door.IsBeyond(p) && !door.InDoorway(p)) return true;
+        }
+        return false;
     }
 }

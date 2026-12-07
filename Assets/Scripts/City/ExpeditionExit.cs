@@ -6,7 +6,7 @@ public class ExpeditionExit : Interactable
 {
     public string label = "대피소 골목";
 
-    public override string Prompt => $"{label} - 방공호로 돌아가기 (하루)";
+    public override string Prompt => $"{label} - 방공호로 돌아가기";
 
     public override void Interact(PlayerInteractor player)
     {

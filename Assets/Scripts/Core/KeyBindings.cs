@@ -55,6 +55,9 @@ public static class KeyBindings
         }
     }
 
+    // 키 설정이 바뀔 때마다 1씩 는다. 키 이름을 적어 둔 글(핫바 칸 번호·사용법)이 다시 그릴 때를 안다 (2026-12-06 점검: 키를 바꿔도 예전 글이 남았다)
+    public static int Revision { get; private set; }
+
     public static int Get(GameAction a)
     {
         Load();
@@ -74,6 +77,7 @@ public static class KeyBindings
         current[a] = code;
         PlayerPrefs.SetInt("key_" + a, code);
         PlayerPrefs.Save();
+        Revision++;
     }
 
     public static void ResetAll()
@@ -81,6 +85,7 @@ public static class KeyBindings
         current.Clear();
         foreach (var a in All) PlayerPrefs.DeleteKey("key_" + a);
         PlayerPrefs.Save();
+        Revision++;
     }
 
     static void Load()
@@ -96,6 +101,7 @@ public static class KeyBindings
     {
         loaded = false;
         current.Clear();
+        Revision++;
     }
 
     public static bool Held(GameAction a) => Control(Get(a))?.isPressed ?? false;
@@ -123,6 +129,54 @@ public static class KeyBindings
 
     // 화면에 보여 줄 키 이름 (예: "E", "Shift", "좌클릭")
     public static string Label(GameAction a) => Label(Get(a));
+
+    // 좁은 자리(핫바 칸 모서리·소지품 카드 배지)에 쓸 짧은 키 이름 (5글자 이하). 기본 키(1~8)와 마우스 버튼(좌클릭 등)은 Label과 같다.
+    // 이름이 긴 키는 아래 표의 짧은 이름을 쓰고(서로 겹치지 않게), 표에 없는 키만 앞 4글자로 자른다
+    // (2026-12-06 검수: 긴 이름이 칸 안에서 두 줄로 꺾여 아이콘을 덮었고, 그냥 자르면 Backspace·Backquote가 둘 다 'Back'이 됐다)
+    public static string ShortLabel(GameAction a)
+    {
+        int code = Get(a);
+        if (code < MouseLeft)
+            switch ((Key)code)
+            {
+                case Key.RightShift: return "RShft";
+                case Key.RightCtrl: return "RCtrl";
+                case Key.RightAlt: return "RAlt";
+                case Key.LeftMeta: return "LWin";
+                case Key.RightMeta: return "RWin";
+                case Key.CapsLock: return "Caps";
+                case Key.Backspace: return "BkSp";
+                case Key.Backquote: return "`";
+                case Key.Backslash: return "\\";
+                case Key.LeftBracket: return "[";
+                case Key.RightBracket: return "]";
+                case Key.Semicolon: return ";";
+                case Key.Quote: return "'";
+                case Key.Comma: return ",";
+                case Key.Period: return ".";
+                case Key.Slash: return "/";
+                case Key.Minus: return "-";
+                case Key.Equals: return "=";
+                case Key.PageUp: return "PgUp";
+                case Key.PageDown: return "PgDn";
+                case Key.Delete: return "Del";
+                case Key.Insert: return "Ins";
+                case Key.ContextMenu: return "Menu";
+                case Key.PrintScreen: return "PrtSc";
+                case Key.ScrollLock: return "ScrLk";
+                case Key.NumLock: return "NumLk";
+                case Key.NumpadEnter: return "NEnt";
+                case Key.NumpadPlus: return "N+";
+                case Key.NumpadMinus: return "N-";
+                case Key.NumpadMultiply: return "N*";
+                case Key.NumpadDivide: return "N/";
+                case Key.NumpadPeriod: return "N.";
+                case Key.NumpadEquals: return "N=";
+            }
+        string s = Label(code);
+        if (s.StartsWith("숫자패드 ", System.StringComparison.Ordinal)) s = "N" + s.Substring(5); // 숫자패드 1 → N1
+        return s.Length > 5 ? s.Substring(0, 4) : s;
+    }
 
     public static string Label(int code)
     {

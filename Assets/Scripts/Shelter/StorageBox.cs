@@ -125,7 +125,7 @@ public class StorageBox : Interactable
                 var def = ItemDatabase.Get(id);
                 var row = ui.Row(c);
                 ui.RowIcon(row, id);
-                ui.RowLabel(row, $"{UIManager.ColoredName(id)} x{kv.Value}   <size=18>{UIManager.RarityTag(def.Rarity)}  <color=#bdb8a8>{def.Description}  ·  개당 {def.Weight:0.0} kg</color></size>");
+                ui.RowLabel(row, $"{UIManager.ColoredName(id)} x{kv.Value}   <size=18><color=#bdb8a8>{def.Description}  ·  개당 {def.Weight:0.0} kg</color></size>");
                 if (def.IsConsumable)
                     ui.RowButton(row, "사용", () => { gm.UseItem(id, s.Storage); ui.RefreshPanel(); }, true, 80);
                 ui.RowButton(row, "꺼내기", () =>

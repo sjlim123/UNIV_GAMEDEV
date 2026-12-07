@@ -519,9 +519,9 @@ public partial class UIManager
         bg.raycastTarget = false;
         var grime = NewRect("Grime", dayCard).gameObject.AddComponent<Image>();
         Stretch(grime.rectTransform);
-        grime.sprite = UIStyle.Grime;
+        grime.sprite = UIStyle.ScreenGrime;
         grime.type = Image.Type.Tiled;
-        grime.pixelsPerUnitMultiplier = 0.4f; // 로딩 화면과 같은 크기의 무늬
+        grime.pixelsPerUnitMultiplier = UIStyle.ScreenGrimeTile; // 로딩 화면과 같은 무늬·크기
         grime.color = new Color(1, 1, 1, 0.22f);
         grime.raycastTarget = false;
         var shade = NewRect("Shade", dayCard).gameObject.AddComponent<Image>();

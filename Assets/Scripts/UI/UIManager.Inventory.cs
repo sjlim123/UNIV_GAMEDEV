@@ -15,6 +15,9 @@ using UnityEngine.UI;
 public partial class UIManager
 {
     const float InventoryBlurInterval = 0.1f;
+    // 손 몸짓이 끝난 뒤에도 뒤 배경을 매 프레임 찍는 시간 (초). TickInventory
+    const float InventoryLiveTail = 0.5f;
+    float invLiveUntil;
     // 간단히 보기: 목록 카드에는 그림·개수·이름·무게만, 나머지는 오른쪽 상세 칸에 (제작대 목록도 이 값을 본다)
     static readonly bool CompactItemCards = true;
 
@@ -60,7 +63,7 @@ public partial class UIManager
 
     public void OpenInventory()
     {
-        Tutorial.Hint(Tutorial.HintInventory, "아이템을 끌어 아래 핫바 칸에 놓으면 숫자 키로 바로 꺼낸다. 가방·방어구는 장비 칸을 두 번 눌러 입는다.");
+        Tutorial.Hint(Tutorial.HintInventory, "아이템을 끌어 아래 핫바 칸에 놓으면 그 칸의 키(기본 1~8)로 바로 꺼낸다. 가방·방어구·외투는 왼쪽 장비 칸에 끌어 놓거나 두 번 눌러 메고 입는다.");
         if (invRoot == null) BuildInventory();
         ClosePanel();
         // 열 때는 '전체' 분류에서 손에 든 아이템을 고른다 (없으면 첫 아이템)
@@ -109,12 +112,17 @@ public partial class UIManager
             invBlur.enabled = blurResult != null && Camera.main != null;
         }
         // 뒤 배경은 0.1초마다 다시 찍는다 (일시정지 중에는 화면이 멈춰 있으니 찍지 않는다).
-        // 창 밖에서 소지품이 바뀌었으면 (배터리 교체 등) 다시 그린다
+        // 다만 창에서 아이템을 써서 손이 몸짓을 하는 동안은 매 프레임 찍는다: 0.1초마다면 몸짓이 1초에 10장으로 끊겨 보였다 (12-06 사용자).
+        // 창 밖에서 소지품이 바뀌었으면 (배터리 교체 등) 다시 그린다 (이것은 늘 0.1초마다)
         invBlurTimer -= Time.unscaledDeltaTime;
-        if (invBlurTimer <= 0)
+        bool tick = invBlurTimer <= 0;
+        if (tick) invBlurTimer = InventoryBlurInterval;
+        // 몸짓이 끝난 뒤에도 0.5초는 매 프레임 찍는다 (매다는 물건은 다시 든 뒤 1초쯤 흔들리고, 손가락도 조금 늦게 오므린다)
+        var hands = PlayerHands.Instance;
+        if (hands != null && hands.IsGesturing) invLiveUntil = Time.unscaledTime + InventoryLiveTail;
+        if (!IsPaused && (tick || Time.unscaledTime < invLiveUntil)) CaptureInventoryBlur();
+        if (tick)
         {
-            invBlurTimer = InventoryBlurInterval;
-            if (!IsPaused) CaptureInventoryBlur();
             var s = gm.State;
             if (InventorySignature(s, s.Carried.Sorted()) != invSignature) RefreshInventory();
             DressInvActor(s);
@@ -226,6 +234,7 @@ public partial class UIManager
     {
         if (!IsInventoryOpen) return;
         var s = GameManager.Instance.State;
+        s.SyncHotbar(); // 장착·해제·버리기로 소지품이 바뀌었으면 핫바 줄을 바로 맞춘다 (다음 프레임 PlayerHotbar를 기다리면 0.1초 늦게 바뀌었다, 2026-12-06 검토)
         invSignature = InventorySignature(s, s.Carried.Sorted()); // 창 밖 변화 비교는 전체 목록으로 (TickInventory와 같게)
         var items = InvVisible(s);
         FixInventorySelection(items);
@@ -277,7 +286,7 @@ public partial class UIManager
     {
         var hb = PlayerHotbar.Instance;
         var sb = new StringBuilder();
-        sb.Append(s.EquippedBackpack).Append('|').Append(s.EquippedArmor).Append('|').Append(hb != null ? hb.SelectedId : null).Append('|');
+        sb.Append(s.EquippedBackpack).Append('|').Append(s.EquippedArmor).Append('|').Append(s.EquippedCoat).Append('|').Append(hb != null ? hb.SelectedId : null).Append('|');
         foreach (var id in s.Hotbar) sb.Append(id).Append(';');
         foreach (var kv in items) sb.Append(kv.Key).Append(':').Append(kv.Value).Append(',');
         return sb.ToString();
@@ -333,7 +342,7 @@ public partial class UIManager
     {
         if (ItemDatabase.TruckParts.ContainsKey(def.Id)) return 7;
         if (def.IsWeapon || def.IsMod) return 3;
-        if (def.Slot != EquipSlot.None || def.Id == ItemDatabase.WinterCoatId) return 5;
+        if (def.Slot != EquipSlot.None) return 5; // 가방·방어구·외투 (외투도 장비 칸이 생겨 따로 세지 않는다)
         switch (def.Category)
         {
             case ItemCategory.Food: return 1;
@@ -380,7 +389,7 @@ public partial class UIManager
         // 캐릭터 오른쪽 세로: 장비 칸 셋 (가방·방어구·외투)
         EquipColumnCard(p, s, EquipSlot.Backpack, 0);
         EquipColumnCard(p, s, EquipSlot.Armor, 1);
-        CoatColumnCard(p, s, 2);
+        EquipColumnCard(p, s, EquipSlot.Coat, 2); // 외투도 진짜 장비 칸 (2026-12-06 사용자. 전에는 가지고 있으면 입은 것으로 치는 보여 주기 칸)
 
         // 아래: 소지 무게 아이콘 + '0.9 / 5.0 kg' + 가는 막대 (90% 넘으면 장미색, 80%부터 걸음이 느려진다) + 최대 체력
         float w = s.Carried.Weight, cap = s.CarryCapacity;
@@ -468,7 +477,8 @@ public partial class UIManager
         Place(t.rectTransform, new Vector2(0, 0.5f), new Vector2(30, 0), new Vector2(w - 32, 40));
     }
 
-    // 장비 칸 (가방·방어구): 위에 칸 이름, 그림 칸, 아래 장비 이름. 비어 있으면 흐린 그림. 누르면 오른쪽에 자세히, 두 번 누르면 해제·장착
+    // 장비 칸 (가방·방어구·외투): 위에 칸 이름, 그림 칸, 아래 장비 이름. 비어 있으면 흐린 그림. 누르면 오른쪽에 자세히, 두 번 누르면 해제·장착.
+    // 소지품·핫바의 장비를 끌어다 놓아도 장착한다 (맞는 칸 위에 오면 금색 테두리. 2026-12-06 사용자)
     void EquipColumnCard(RectTransform parent, GameState s, EquipSlot slot, int row)
     {
         string id = s.Equipped(slot);
@@ -484,32 +494,7 @@ public partial class UIManager
         pic.color = has ? Color.white : new Color(1, 1, 1, 0.13f);
         pic.raycastTarget = false;
         EquipColumnName(parent, has ? ItemDatabase.Name(id) : "비어 있음", has, y);
-    }
-
-    // 외투 칸: 방한 외투는 장비 칸이 아니라 가지고 있으면 입은 것으로 친다 (PlayerCoatLook과 같은 규칙). 누르면 소지품의 외투를 고른다
-    void CoatColumnCard(RectTransform parent, GameState s, int row)
-    {
-        string id = ItemDatabase.WinterCoatId;
-        bool has = s.Carried.Count(id) > 0;
-        float y = -row * InvEquipStep;
-        EquipColumnLabel(parent, "외투", y);
-        bool sel = invSlot == EquipSlot.None && invItem == id;
-        var rt = InvCard(parent, "CoatCard", sel, () =>
-        {
-            if (!has) return;
-            if (InvTabOf(ItemDatabase.Get(id)) != invTab && invTab != 0) invTab = 0;
-            int i = InvVisible(GameManager.Instance.State).FindIndex(kv => kv.Key == id);
-            ClickInventoryItem(id, Mathf.Max(0, i));
-            ScrollInventoryTo(Mathf.Max(0, i)); // 긴 목록에서도 고른 외투가 보이게
-        });
-        Place(rt, new Vector2(0, 1), new Vector2(InvEquipX, y - 24), new Vector2(InvEquipCard, InvEquipCard));
-        var pic = NewRect("Icon", rt).gameObject.AddComponent<Image>();
-        Stretch(pic.rectTransform, 10, 10);
-        pic.sprite = ItemIcons.Get(id);
-        pic.preserveAspect = true;
-        pic.color = has ? Color.white : new Color(1, 1, 1, 0.13f);
-        pic.raycastTarget = false;
-        EquipColumnName(parent, has ? ItemDatabase.Name(id) : "비어 있음", has, y);
+        EquipDropTarget(rt, slot);
     }
 
     void EquipColumnLabel(RectTransform parent, string label, float y)
@@ -529,12 +514,11 @@ public partial class UIManager
 
     // ---------- 가운데: 아이템 칸 ----------
 
-    // 아이템 칸 (롱 다크 예시처럼): 그림, 왼쪽 위 개수, 오른쪽 위 등급 점·핫바 번호, 이름(등급 색), 아래 무게 아이콘 + 무게
+    // 아이템 칸 (롱 다크 예시처럼): 그림, 왼쪽 위 개수, 오른쪽 위 핫바 번호, 이름, 아래 무게 아이콘 + 무게 (등급 점·등급 색 이름은 2026-12-06에 뺐다)
     void ItemCard(string id, int count, int index, bool selected, bool held)
     {
         var s = GameManager.Instance.State;
         var def = ItemDatabase.Get(id);
-        var rc = ItemRarityInfo.Color(def.Rarity);
         int k = index;
         var rt = InvCard(invGrid, "Item", selected, () => ClickInventoryItem(id, k));
         // 끌어서 핫바 칸에 놓을 수 있다
@@ -549,21 +533,17 @@ public partial class UIManager
         pic.raycastTarget = false;
 
         if (count > 1) InvBadge(rt, "x" + count, 16, TextAnchor.UpperLeft, Pale);
-        // 등급 점 (일반은 흐리게)
-        var dot = NewRect("Rarity", rt).gameObject.AddComponent<Image>();
-        Place(dot.rectTransform, new Vector2(1, 1), new Vector2(-8, -8), new Vector2(8, 8));
-        dot.sprite = UIStyle.Dot;
-        dot.color = def.Rarity == ItemRarity.Common ? new Color(1, 1, 1, 0.2f) : WithA(rc, 0.95f);
-        dot.raycastTarget = false;
         // 핫바에 놓인 아이템은 그 칸 번호 (손에 든 것은 밝게)
         int bar = s.HotbarIndex(id);
         if (bar >= 0)
         {
-            var hb = NewText(rt, (bar + 1).ToString(), 14, TextAnchor.MiddleRight, held ? BracketColor : PaleDim, FontMono);
+            // 핫바 줄의 칸 글자와 같이 그 칸을 고르는 키 (기본 1~8. 2026-12-06 검수)
+            var hb = NewText(rt, KeyBindings.ShortLabel(GameAction.Slot1 + bar), 14, TextAnchor.MiddleRight, held ? BracketColor : PaleDim, FontMono);
+            hb.horizontalOverflow = HorizontalWrapMode.Overflow;
             Place(hb.rectTransform, new Vector2(1, 1), new Vector2(-20, -2), new Vector2(30, 20));
         }
 
-        var name = NewText(rt, def.Name, 14, TextAnchor.MiddleCenter, rc, FontSemiBold);
+        var name = NewText(rt, def.Name, 14, TextAnchor.MiddleCenter, Pale, FontSemiBold);
         // 긴 이름(부싯돌과 라이터 등)은 한 줄에 들어가게 글자를 줄인다
         name.verticalOverflow = VerticalWrapMode.Truncate;
         name.resizeTextForBestFit = true;
@@ -646,14 +626,13 @@ public partial class UIManager
         le.minWidth = le.preferredWidth = width;
     }
 
-    // 소지품 아이템 상세: 큰 그림, 이름·등급·분류·무게, 설명, 개수·무게 줄, 쓰는 법·핫바, 사용/장착 + 버리기
+    // 소지품 아이템 상세: 큰 그림, 이름·분류·무게, 설명, 개수·무게 줄, 쓰는 법·핫바, 사용/장착 + 버리기
     void ItemDetail(GameState s, string id, int count, int index, bool held)
     {
         var def = ItemDatabase.Get(id);
-        var rc = ItemRarityInfo.Color(def.Rarity);
 
         DetailPicture(id, count);
-        DetailHeader(def.Name, rc, def.Rarity, $"{InvTabName(InvTabOf(def))}   ·   개당 {def.Weight:0.0} kg");
+        DetailHeader(def.Name, Text, $"{InvTabName(InvTabOf(def))}   ·   개당 {def.Weight:0.0} kg");
         DetailDescription(def.Description);
         DetailStats(count, s.Carried.UnitWeight(def.Id) * count, id == "flashlight" ? $"배터리 {s.FlashlightCharge:0}%" : null);
 
@@ -662,7 +641,7 @@ public partial class UIManager
         int bar = s.HotbarIndex(id);
         // 넣고 빼는 법은 Tip 스위치가 켜져 있을 때만 덧붙인다
         DetailRow(ref y, "핫바", bar >= 0
-            ? $"{bar + 1}번 칸" + (held ? "   ·   손에 들고 있다" : "") + (GameSettings.Tips ? "   ·   칸 Shift+클릭 = 빼기" : "")
+            ? $"{bar + 1}번 칸" + SlotKeyNote(bar) + (held ? "   ·   손에 들고 있다" : "") + (GameSettings.Tips ? "   ·   칸 Shift+클릭 = 빼기" : "")
             : GameSettings.Tips ? "없음 · 끌어다 놓기 / Shift+클릭" : "없음", bar >= 0 ? Text : Dim);
 
         // 무기: 부착물 칸 (칸마다 끼운 것, 빼기 단추). 부착물: 끼울 수 있는 무기와 끼우기 단추 (2026-11-30)
@@ -698,9 +677,11 @@ public partial class UIManager
         if (id == null)
         {
             DetailPicture(InvSlotIcon(slot), 1, true);
-            DetailHeader(InvSlotName(slot) + " 칸", Text, null, "비어 있음");
+            DetailHeader(InvSlotName(slot) + " 칸", Text, "비어 있음");
             DetailDescription(slot == EquipSlot.Backpack
                 ? $"가방을 메면 들 수 있는 무게가 늘어난다 ({InvSlotItems(slot)}). 멘 가방은 무게에 들지 않는다."
+                : slot == EquipSlot.Coat
+                ? "방한 외투를 입으면 한파 날 체온이 절반 속도로 준다. 소지품에 넣어 두기만 하면 효과가 없다. 입은 외투는 무게에 들지 않는다."
                 : $"방어구를 입으면 최대 체력이 늘어난다 ({InvSlotItems(slot)}). 입은 방어구는 무게에 들지 않는다.");
             float ey = -352;
             DetailRow(ref ey, "얻는 법", InvObtainHint(slot));
@@ -713,29 +694,30 @@ public partial class UIManager
         }
 
         var def = ItemDatabase.Get(id);
-        var rc = ItemRarityInfo.Color(def.Rarity);
         DetailPicture(id, 1);
-        DetailHeader(def.Name, rc, def.Rarity, $"{InvTabName(InvTabOf(def))}   ·   {InvSlotName(slot)} 칸");
+        DetailHeader(def.Name, Text, $"{InvTabName(InvTabOf(def))}   ·   {InvSlotName(slot)} 칸");
         DetailDescription(def.Description);
 
         float y = -352;
         DetailRow(ref y, "상태", slot == EquipSlot.Backpack ? "메고 있다 (무게 0 kg)" : "입고 있다 (무게 0 kg)", AddedColor);
         DetailRow(ref y, "효과", InvEquipEffect(slot, id), AddedColor);
 
-        // 가방은 빼도 소지품을 감당할 수 있을 때만 뺀다
+        // 빼도 소지품을 감당할 수 있을 때만 뺀다 (뺀 장비의 무게가 소지품에 더해지고, 가방을 빼면 들 수 있는 무게가 준다)
         string reason = PlayerHotbar.UnequipBlockReason(slot);
         bool can = reason == null;
         if (!can)
         {
-            DetailRow(ref y, "해제", $"소지품을 {b.carryCapacity:0.#} kg 이하로 (지금 {s.Carried.Weight:0.0} kg)", Danger);
+            float limit = (slot == EquipSlot.Backpack ? b.carryCapacity : s.CarryCapacity) - s.Carried.UnitWeight(id);
+            DetailRow(ref y, "해제", $"소지품을 {Mathf.Max(0f, limit):0.0#} kg 이하로 (지금 {s.Carried.Weight:0.0#} kg)", Danger); // 둘째 자리까지 (나사 0.02 kg처럼 반올림하면 같아 보이는 경우, 2026-12-06 검토)
             DetailNote(reason, Danger);
         }
         DetailButton("해제", () => UnequipInventorySlot(slot), can, true, new Vector2(0, 0), new Vector2(0, 62), new Vector2(InvDetailW, 58));
-        DetailButton("벗어서 버리기", () => DropEquipped(slot), can && PlayerHotbar.Instance != null, false, new Vector2(0, 0), Vector2.zero, new Vector2(InvDetailW, 50));
+        // 버리기는 장비가 소지품에 남지 않으니 따로 검사한다 (해제가 막혀도 버릴 수는 있다. 가방만 빼면 들 수 있는 무게가 준다)
+        DetailButton("벗어서 버리기", () => DropEquipped(slot), s.CanDropEquipped(slot) && PlayerHotbar.Instance != null, false, new Vector2(0, 0), Vector2.zero, new Vector2(InvDetailW, 50));
     }
 
-    // 상세 위쪽: 이름(큰 글씨) + 등급 칩·분류 한 줄 + 구분선 (큰 그림 170 아래)
-    void DetailHeader(string name, Color nameColor, ItemRarity? rarity, string meta)
+    // 상세 위쪽: 이름(큰 글씨) + 분류 한 줄 + 구분선 (큰 그림 170 아래). 등급 칩은 2026-12-06에 뺐다
+    void DetailHeader(string name, Color nameColor, string meta)
     {
         var d = invDetail;
         var n = NewText(d, name, 32, TextAnchor.MiddleCenter, nameColor, FontTitle); // 상세 이름은 제목 글꼴 (F1)
@@ -750,21 +732,6 @@ public partial class UIManager
         hl.childControlHeight = true;
         hl.childForceExpandWidth = false;
         hl.childForceExpandHeight = true;
-        if (rarity.HasValue)
-        {
-            // 등급 칩: 테두리 없이 옅은 등급 색 바탕 (UI 개편 4)
-            var rc = ItemRarityInfo.Color(rarity.Value);
-            var chip = NewRect("Rarity", row);
-            var ci = chip.gameObject.AddComponent<Image>();
-            ci.sprite = UIStyle.Fill;
-            ci.type = Image.Type.Sliced;
-            ci.color = new Color(rc.r, rc.g, rc.b, 0.2f);
-            ci.raycastTarget = false;
-            var cle = chip.gameObject.AddComponent<LayoutElement>();
-            cle.minWidth = cle.preferredWidth = 72;
-            var ct = NewText(chip, ItemRarityInfo.Name(rarity.Value), 16, TextAnchor.MiddleCenter, rc, FontSemiBold);
-            Stretch(ct.rectTransform);
-        }
         NewText(row, meta, 17, TextAnchor.MiddleLeft, Dim);
 
         InvLine(d, -254);
@@ -806,7 +773,7 @@ public partial class UIManager
         return btn;
     }
 
-    // 무기 상세의 부착물 칸: '손잡이  천 감개 (간격 -10%)  [빼기]' / '머리  비어 있음'
+    // 무기 상세의 부착물 칸: '손잡이  천 감개 (공격속도 +10%)  [빼기]' / '머리  비어 있음'
     void ModRows(GameState s, ItemDef weapon, ref float y)
     {
         foreach (var slot in ItemDatabase.ModSlotsFor(weapon))
@@ -855,10 +822,17 @@ public partial class UIManager
         }
     }
 
+    // 핫바 칸을 고르는 키가 기본(칸 번호와 같은 숫자 키)이 아니면 ' (키 이름)'을 붙인다
+    static string SlotKeyNote(int bar)
+    {
+        string key = KeyBindings.Label(GameAction.Slot1 + bar);
+        return key == (bar + 1).ToString() ? "" : $" ({key})";
+    }
+
     static string ModEffect(ItemDef mod)
     {
         if (mod.ModDamage > 0) return $"공격력 +{mod.ModDamage:0}";
-        if (mod.ModDelayCut > 0) return $"공격 간격 -{mod.ModDelayCut * 100:0}%";
+        if (mod.ModDelayCut > 0) return $"공격속도 +{mod.ModDelayCut * 100:0}%"; // 공격 사이 시간을 그만큼 줄인다
         if (mod.ModShots > 0) return $"돌 1개 = +{mod.ModShots}발";
         return "";
     }
@@ -919,7 +893,7 @@ public partial class UIManager
     void EquipInventoryItem(string id)
     {
         var slot = ItemDatabase.Get(id).Slot;
-        if (PlayerHotbar.Equip(id)) invSlot = slot;
+        if (PlayerHotbar.Equip(id)) invSlot = slot; // 장비 칸으로 간 것은 RefreshInventory가 핫바에서 바로 뺀다
         RefreshInventory();
     }
 
@@ -942,7 +916,7 @@ public partial class UIManager
         RefreshInventory();
     }
 
-    // 장비 칸에서 벗어 바로 발 앞에 버린다 (해제할 수 없으면 버릴 수도 없다)
+    // 장비 칸에서 벗어 바로 발 앞에 버린다. 버린 장비는 소지품에 남지 않으니 장비 자신의 무게로는 막지 않는다 (가방만 빼면 들 수 있는 무게가 줄어 검사한다)
     void DropEquipped(EquipSlot slot)
     {
         var gm = GameManager.Instance;
@@ -950,7 +924,7 @@ public partial class UIManager
         var hb = PlayerHotbar.Instance;
         string id = s.Equipped(slot);
         if (id == null || hb == null) return;
-        if (!s.Unequip(slot)) ShowMessage(PlayerHotbar.UnequipBlockReason(slot));
+        if (!s.UnequipForDrop(slot)) ShowMessage(PlayerHotbar.UnequipBlockReason(slot));
         else
         {
             hb.Drop(id);
@@ -1008,13 +982,14 @@ public partial class UIManager
         img.raycastTarget = false;
     }
 
-    static string InvSlotName(EquipSlot slot) => slot == EquipSlot.Backpack ? "가방" : slot == EquipSlot.Armor ? "방어구" : "";
+    static string InvSlotName(EquipSlot slot) => slot == EquipSlot.Backpack ? "가방" : slot == EquipSlot.Armor ? "방어구" : slot == EquipSlot.Coat ? "외투" : "";
 
     // 장비의 효과 한 줄 (예: "들 수 있는 무게 +4 kg", "최대 체력 +40"). id가 없으면 그 칸 장비들의 범위
     static string InvEquipEffect(EquipSlot slot, string id)
     {
         var def = id != null ? ItemDatabase.Get(id) : null;
         if (slot == EquipSlot.Backpack) return def != null ? $"들 수 있는 무게 +{def.CarryBonus:0.#} kg" : $"들 수 있는 무게 {InvBonusRange(slot)} kg";
+        if (slot == EquipSlot.Coat) return "한파 날 체온이 절반 속도로 준다";
         return def != null ? $"최대 체력 +{def.HealthBonus}" : $"최대 체력 {InvBonusRange(slot)}";
     }
 

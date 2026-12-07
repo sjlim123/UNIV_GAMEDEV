@@ -85,7 +85,12 @@ public class GameManager : MonoBehaviour
     {
         Time.timeScale = 1f;
         AudioListener.pause = false;
-        if (scene.name == MenuScene && IsEnding) { IsEnding = false; IsGameOver = false; EndingRun.Clear(); }
+        // 엔딩·죽음 끝 화면에서 나왔으면 메뉴 씬이 열린 이때 푼다 (나가는 동안 풀면 어두워지기 전에 게임 HUD가 잠깐 보였다)
+        if (scene.name == MenuScene)
+        {
+            if (IsEnding) { IsEnding = false; EndingRun.Clear(); }
+            IsGameOver = false;
+        }
         UI.OnSceneLoaded(scene.name);
         GameSettings.CaptureScene();
         GameSettings.ApplyScene();
@@ -111,7 +116,9 @@ public class GameManager : MonoBehaviour
         if (starveTimer < b.starveInterval) return;
         starveTimer -= b.starveInterval;
         bool hungry = State.Hunger <= 0;
-        UI.ShowMessage(hungry ? "굶주림으로 몸이 점점 약해진다... 무언가 먹어야 한다." : "목이 타들어 간다... 물을 마셔야 한다.", 2.5f);
+        // 다른 알림(할 일 완료·획득 등)이 떠 있으면 덮지 않는다: 3초마다 덮어써서 그 알림이 거의 보이지 않았다 (2026-12-06 검수). 피해는 그대로 준다
+        string starve = hungry ? "굶주림으로 몸이 점점 약해진다... 무언가 먹어야 한다." : "목이 타들어 간다... 물을 마셔야 한다.";
+        if (!UI.IsShowingMessage || UI.CurrentMessage == starve) UI.ShowMessage(starve, 2.5f);
         Damage(b.starveDamage, hungry ? "끝내 굶주림을 견디지 못했다." : "끝내 갈증을 견디지 못했다.");
     }
 
@@ -243,6 +250,7 @@ public class GameManager : MonoBehaviour
     {
         if (IsTransitioning) return;
         IsGameOver = false;
+        UI.ClearLaterMessages(); // 앞 판에서 미뤄 둔 알림을 버린다
         SaveSystem.CurrentSlot = slot;
         SaveSystem.SlotChosen = true;
         State = new GameState();
@@ -306,6 +314,7 @@ public class GameManager : MonoBehaviour
             notice = "탐험 도중 정신을 잃었다가 간신히 방공호로 돌아왔다. 가져간 물건을 모두 잃었다.";
         }
         IsGameOver = false;
+        UI.ClearLaterMessages(); // 앞 판에서 미뤄 둔 알림을 버린다
         SaveSystem.CurrentSlot = slot;
         SaveSystem.SlotChosen = true;
         State = loaded;
@@ -321,13 +330,15 @@ public class GameManager : MonoBehaviour
     public void GoToMainMenu()
     {
         if (IsTransitioning) return; // 버튼을 연달아 누르거나 씬을 옮기는 중에 또 부르면 메뉴 씬이 두 번 열린다
+        if (IsDying) return; // 죽음 끝 화면이 밝아지는 동안은 받지 않는다 (엔딩처럼: 밝아지는 페이드와 메뉴로 가는 페이드가 다투지 않게. 2026-12-06 검수)
         if (InShelter) SaveGame();
-        // 엔딩 뒤에는 메뉴 씬이 열릴 때 푼다 (OnSceneLoaded): 여기서 풀면 어두워지는 동안 멈춘 엔딩 화면 위에 게임 HUD가 잠깐 보였다
-        if (!IsEnding) IsGameOver = false;
-        StartCoroutine(IsEnding ? EndingToMenu() : LoadRoutine(MenuScene, false));
+        // 엔딩·죽음 끝 화면에서 나갈 때는 먼저 어둡게 한 뒤 씬을 옮기고, 끝(IsGameOver)은 메뉴 씬이 열릴 때 푼다 (OnSceneLoaded).
+        // 여기서 풀면 어두워지는 0.7초 동안 끝 화면이 닫히고 그 아래 게임 HUD·체력 0의 붉은 맥박이 보이며 커서가 잠겼다
+        // (엔딩은 예전부터 이렇게 했고, 죽음 끝 화면도 같은 길을 타게 했다: 2026-12-06 점검)
+        StartCoroutine(IsEnding || IsGameOver ? EndingToMenu() : LoadRoutine(MenuScene, false));
     }
 
-    // 엔딩 끝 화면에서 메뉴로: 먼저 어둡게 한 뒤 끝 화면을 닫는다 (바로 닫으면 어두워지는 동안 멈춘 엔딩 장면이 비쳤다)
+    // 엔딩·죽음 끝 화면에서 메뉴로: 먼저 어둡게 한 뒤 끝 화면을 닫는다 (바로 닫으면 어두워지는 동안 멈춘 장면과 게임 HUD가 비쳤다)
     IEnumerator EndingToMenu()
     {
         IsTransitioning = true;
@@ -349,7 +360,7 @@ public class GameManager : MonoBehaviour
             UI.ShowMessage("그쪽 길은 지금 막혀 있다.", 3f);
             return;
         }
-        expeditionStartItems = State.Carried.Snapshot();
+        expeditionStartItems = State.OnPersonSnapshot(); // 소지품 + 장비 칸 (도시에서 장비를 입고 벗어도 일지에 '쓴 것'으로 잡히지 않게, 2026-12-06)
         expeditionStartTurn = State.Turn;
         expeditionStartHealth = State.Health;
         expeditionZombieKills = expeditionDogKills = 0;
@@ -386,7 +397,7 @@ public class GameManager : MonoBehaviour
         expeditionRedNight = city != null && city.IsRedNight;
         expeditionTimeLeft = city != null ? Mathf.Max(0, city.TimeLeft) : 0;
         expeditionRedNightSeconds = city != null ? city.RedNightElapsed : 0;
-        if (!AdvanceTurn()) return;
+        // 나갔다 돌아오기까지가 하루다: 날은 출발할 때(StartExpedition) 넘어가고, 돌아올 때는 넘기지 않는다 (2026-12-05 사용자 결정)
         Tutorial.Notify("return");
         StartCoroutine(ArriveRoutine());
     }
@@ -471,7 +482,7 @@ public class GameManager : MonoBehaviour
         float gained = State.Health - healthBefore;
         string feel = !starved ? "잘 잤다." : State.Hunger <= 0 ? "굶주림으로 몸이 점점 약해진다..." : "목이 타들어 간다. 몸이 버티지 못한다...";
         string change = Mathf.Abs(gained) < 0.05f ? "체력 그대로" : gained > 0 ? $"체력 +{gained:0.#}" : $"체력 {gained:0.#}";
-        // 굶주린 밤 뒤에도 3초: 깨고 3초 뒤 굶주림 틱(Update, starveInterval)이 제 알림으로 덮으므로 더 길게 잡아도 보이지 않는다
+        // 굶주린 밤 뒤에도 3초 (굶주림 틱(Update, starveInterval)은 이제 다른 알림이 떠 있으면 덮지 않는다: 2026-12-06 검수)
         UI.ShowMessage($"{feel} {change}  ({State.Turn}일차 / {GameState.MaxTurns}일)", 3f);
         IsTransitioning = false;
     }
@@ -735,18 +746,24 @@ public class GameManager : MonoBehaviour
             TimeLeft = expeditionTimeLeft,
             RedNightSeconds = expeditionRedNightSeconds,
         };
-        var now = State.Carried.Snapshot();
-        foreach (var kv in State.Carried.Sorted())
+        var now = State.OnPersonSnapshot(); // 나갈 때와 같이 소지품 + 장비 칸으로 비교한다 (2026-12-06)
+        var nowSorted = new Inventory();
+        foreach (var kv in now) nowSorted.Add(kv.Key, kv.Value);
+        foreach (var kv in nowSorted.Sorted()) // 일지 줄 차례는 전과 같이 분류 순
         {
             int before = expeditionStartItems != null && expeditionStartItems.TryGetValue(kv.Key, out var b) ? b : 0;
             if (kv.Value > before) r.Gained.Add(new KeyValuePair<string, int>(kv.Key, kv.Value - before));
         }
         if (expeditionStartItems != null)
-            foreach (var kv in expeditionStartItems)
+        {
+            var startSorted = new Inventory();
+            foreach (var kv in expeditionStartItems) startSorted.Add(kv.Key, kv.Value);
+            foreach (var kv in startSorted.Sorted()) // '챙겨 온 것'과 같이 분류 순 (2026-12-06)
             {
                 int left = now.TryGetValue(kv.Key, out var n) ? n : 0;
                 if (left < kv.Value) r.Spent.Add(new KeyValuePair<string, int>(kv.Key, kv.Value - left));
             }
+        }
         UI.ShowExpeditionJournal(r);
     }
 }

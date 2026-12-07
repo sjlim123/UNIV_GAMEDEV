@@ -209,13 +209,79 @@ public class Workbench : Interactable
     // 재료를 쓰고 난 뒤 완성품을 몸에 지닐 수 있는지 미리 본다 (Craft와 같은 규칙: 재료는 창고에서 먼저 쓴다)
     public static bool ResultFitsInHand(GameState s, Recipe recipe)
     {
+        return CarriedAfterIngredients(s, recipe) + s.Carried.UnitWeight(recipe.ResultId) * recipe.ResultCount <= s.CarryCapacity + 0.001f;
+    }
+
+    // 재료를 쓰고 난 뒤의 소지 무게 (재료는 창고에서 먼저 쓰므로 소지품에서 빠지는 만큼만 뺀다)
+    public static float CarriedAfterIngredients(GameState s, Recipe recipe)
+    {
         float weight = s.Carried.Weight;
         foreach (var kv in recipe.Ingredients)
         {
             int fromCarried = Mathf.Clamp(kv.Value - s.Storage.Count(kv.Key), 0, s.Carried.Count(kv.Key));
             weight -= s.Carried.UnitWeight(kv.Key) * fromCarried;
         }
-        return weight + s.Carried.UnitWeight(recipe.ResultId) * recipe.ResultCount <= s.CarryCapacity + 0.001f;
+        return weight;
+    }
+
+    // 다른 조합법의 재료인가 (낡은 가방 → 일반 가방처럼 다음 단계 장비의 재료. 입고 있으면 재료로 세지 않는다)
+    public static bool IsIngredientOfAny(string id)
+    {
+        foreach (var r in ItemDatabase.Recipes)
+            if (r.Ingredients.ContainsKey(id)) return true;
+        return false;
+    }
+
+    // 바로 장착할 때 제작대 안내 줄 아래에 붙이는 말: 바꿔 벗을 장비가 어디로 가는지, 재료로 쓰려면 벗어야 한다는 것 (없으면 null. 2026-12-06 사용자 "안내만 더하기")
+    public static string AutoEquipNote(GameState s, Recipe recipe)
+    {
+        var def = ItemDatabase.Get(recipe.ResultId);
+        var parts = new System.Collections.Generic.List<string>();
+        string old = s.Equipped(def.Slot);
+        if (old != null)
+        {
+            // 만든 뒤의 소지 무게와 한도로 본다 (가방이면 새 가방의 한도)
+            float cap = def.Slot == EquipSlot.Backpack ? GameBalance.Data.carryCapacity + def.CarryBonus : s.CarryCapacity;
+            bool fits = CarriedAfterIngredients(s, recipe) + s.Carried.UnitWeight(old) <= cap + 0.001f;
+            parts.Add($"{(def.Slot == EquipSlot.Backpack ? "멘" : "입은")} {ItemDatabase.Name(old)}{PlayerHotbar.Eun(ItemDatabase.Name(old))} {(fits ? "소지품으로" : "창고로")}");
+        }
+        if (IsIngredientOfAny(recipe.ResultId)) parts.Add("다음 장비 재료로 쓰려면 벗어야 한다");
+        return parts.Count > 0 ? string.Join("   ·   ", parts) : null;
+    }
+
+    // 무거워서 소지품에 넣을 수 없는 장비 완성품을 바로 장착하는가: 그 장비 칸이 비었거나, 칸의 것보다 좋을 때
+    // (가방은 들 수 있는 무게, 방어구는 최대 체력이 더 크면. 외투는 한 가지라 칸이 빌 때만. 2026-12-06 사용자 "꽉 찼을 때 만든 가방도 바로 장착되게")
+    public static bool WouldAutoEquip(GameState s, string id)
+    {
+        var def = ItemDatabase.Get(id);
+        if (def.Slot == EquipSlot.None) return false;
+        string old = s.Equipped(def.Slot);
+        if (old == null) return true;
+        var o = ItemDatabase.Get(old);
+        return def.Slot == EquipSlot.Backpack ? def.CarryBonus > o.CarryBonus
+            : def.Slot == EquipSlot.Armor ? def.HealthBonus > o.HealthBonus
+            : false;
+    }
+
+    public enum ResultPlace { Hand, Equipped, Storage }
+
+    // 제작대 완성품을 둔다: 들 수 있으면 소지품, 무거우면 장비는 바로 장착(WouldAutoEquip), 그 밖에는 창고.
+    // 바꿔 장착하면 벗은 옛 장비(oldId)는 소지품에 들어가면 소지품, 아니면 창고(oldToStorage)에 넣는다
+    public static ResultPlace StoreOrEquipResult(GameState s, Recipe recipe, out string oldId, out bool oldToStorage)
+    {
+        oldId = null;
+        oldToStorage = false;
+        string id = recipe.ResultId;
+        if (s.CanCarry(id, recipe.ResultCount)) { s.Carried.Add(id, recipe.ResultCount); return ResultPlace.Hand; }
+        if (!WouldAutoEquip(s, id)) { s.Storage.Add(id, recipe.ResultCount); return ResultPlace.Storage; }
+        oldId = s.EquipDirect(id); // 장비 칸의 것은 무게가 없다: 소지품은 그대로이고, 가방이면 들 수 있는 무게가 는다
+        if (oldId != null)
+        {
+            oldToStorage = !s.CanCarry(oldId);
+            (oldToStorage ? s.Storage : s.Carried).Add(oldId);
+        }
+        if (recipe.ResultCount > 1) StoreResult(s, new Recipe { ResultId = id, ResultCount = recipe.ResultCount - 1, Ingredients = recipe.Ingredients }); // (장비는 하나씩 만들지만) 나머지는 전처럼
+        return ResultPlace.Equipped;
     }
 
     // 완성품을 들 수 있으면 소지품에, 무거우면(또는 toStorage면) 창고에 넣는다. 소지품에 넣었으면 true
@@ -259,10 +325,37 @@ public class Workbench : Interactable
             }
             return true;
         }
-        bool toHand = StoreResult(s, recipe);
-        gm.UI.ShowMessage($"{UIManager.ColoredName(recipe.ResultId)} x{recipe.ResultCount} 제작 완료" + (toHand ? "" : " (무거워서 창고에 넣었다)") + "  <size=18><color=#a8a294>" + used + "</color></size>", 3f);
+        var place = StoreOrEquipResult(s, recipe, out string oldId, out bool oldToStorage);
+        string where = place == ResultPlace.Hand ? "" : place == ResultPlace.Storage ? " (무거워서 창고에 넣었다)" : EquippedNote(recipe.ResultId, oldId, oldToStorage);
+        gm.UI.ShowMessage($"{UIManager.ColoredName(recipe.ResultId)} x{recipe.ResultCount} 제작 완료" + where + "  <size=18><color=#a8a294>" + used + "</color></size>", place == ResultPlace.Equipped ? 4f : 3f);
         PlayHammer(soundAt);
+        if (place == ResultPlace.Equipped)
+        {
+            // 망치질이 끝날 때 장착 소리 (손으로 장착할 때와 같은 소리. 제작대가 없으면 바로)
+            if (Instance != null) Instance.StartCoroutine(GearSoundAfter(CraftSeconds));
+            else PlayerHotbar.GearSound(Random.Range(0.98f, 1.04f));
+        }
         return true;
+    }
+
+    // 바로 장착했을 때 알림 뒤에 붙이는 말 (예: " — 무거워서 바로 멨다. 낡은 가방은 소지품에 넣었다")
+    static IEnumerator GearSoundAfter(float delay)
+    {
+        yield return new WaitForSeconds(delay);
+        PlayerHotbar.GearSound(Random.Range(0.98f, 1.04f));
+    }
+
+    static string EquippedNote(string id, string oldId, bool oldToStorage)
+    {
+        var def = ItemDatabase.Get(id);
+        string verb = def.Slot == EquipSlot.Backpack ? "멨다" : "입었다";
+        // 손으로 장착할 때(PlayerHotbar.Equip)처럼 효과를 함께 알린다
+        string effect = def.Slot == EquipSlot.Backpack ? $"들 수 있는 무게 +{def.CarryBonus:0.#} kg"
+            : def.Slot == EquipSlot.Armor ? $"최대 체력 +{def.HealthBonus}"
+            : "한파 날 체온이 절반 속도로 준다";
+        string note = $" — 무거워서 바로 {verb} ({effect})";
+        if (oldId != null) note += $". {UIManager.ColoredName(oldId)}{PlayerHotbar.Eun(ItemDatabase.Name(oldId))} {(oldToStorage ? "창고에" : "소지품에")} 넣었다";
+        return note;
     }
 
     static IEnumerator InstallFurnaceAfter(float delay)

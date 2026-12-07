@@ -27,7 +27,7 @@ public class Trader : Interactable
             int shown = 0;
             foreach (var offer in ItemDatabase.TradeOffers)
             {
-                // 내는 물건: 이름(등급 색) 개수 (가진 개수, 모자라면 빨강)
+                // 내는 물건: 이름 개수 (가진 개수, 모자라면 빨강)
                 var parts = new System.Collections.Generic.List<string>();
                 foreach (var kv in offer.Give)
                 {
@@ -37,10 +37,9 @@ public class Trader : Interactable
                 bool can = s.Carried.Has(offer.Give) && FitsAfterTrade(s, offer);
                 if (tradableOnly && !can) continue;
                 shown++;
-                var get = ItemDatabase.Get(offer.GetId);
                 var row = ui.Row(c);
                 ui.RowIcon(row, offer.GetId);
-                ui.RowLabel(row, $"{UIManager.ColoredName(offer.GetId)} x{offer.GetCount}  <size=16>{UIManager.RarityTag(get.Rarity)}</size>   <size=18>←  {string.Join(", ", parts)}</size>");
+                ui.RowLabel(row, $"{UIManager.ColoredName(offer.GetId)} x{offer.GetCount}   <size=18>←  {string.Join(", ", parts)}</size>");
                 ui.RowButton(row, "거래", () => Trade(offer), can);
             }
             if (shown == 0) ui.Line(c, "지금 가진 물건으로 할 수 있는 거래가 없다.", 20, UIManager.Dim);

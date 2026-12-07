@@ -676,9 +676,13 @@ public partial class UIManager
                 Selector(c, "렌더 해상도", $"{GameSettings.RenderScale * 100:0}%", d => GameSettings.RenderScale = Step(GameSettings.RenderScale, d * 0.1f, 0.5f, 1f));
                 Selector(c, "밝기", $"{GameSettings.Brightness * 100:0}%", d => GameSettings.Brightness = Step(GameSettings.Brightness, d * 0.1f, 0.5f, 2f));
                 Selector(c, "시야각 (FOV)", $"{GameSettings.Fov:0}", d => GameSettings.Fov = Mathf.Clamp(GameSettings.Fov + d * 5, 60, 100));
-                int fps = GameSettings.FpsOptions[GameSettings.FpsIndex];
-                // 수직 동기화가 켜져 있으면 FPS 제한은 무시되고 모니터 주사율을 따른다 → 그동안 줄을 잠근다 (12-04 점검)
-                Selector(c, "최대 FPS", GameSettings.VSync ? "수직 동기화 켜짐" : fps == 0 ? "무제한" : fps.ToString(), d => GameSettings.FpsIndex = (GameSettings.FpsIndex + d + GameSettings.FpsOptions.Length) % GameSettings.FpsOptions.Length, !GameSettings.VSync);
+                // 최대 FPS: 30 · 60 · 144 · 240 · 무제한 (2026-12-06). 수직 동기화가 켜져 있으면 모니터 주사율을 따르므로 '수직 동기화 (N Hz)'로 보이고,
+                // 그때 < > 를 누르면 수직 동기화를 끄고 고른 최대 FPS를 바로 쓴다 (전에는 수직 동기화가 기본으로 켜져 있어 이 줄이 늘 잠겨 고를 수 없었다)
+                Selector(c, "최대 FPS", GameSettings.VSync ? $"수직 동기화 ({GameSettings.MonitorHz()}Hz)" : GameSettings.FpsName(GameSettings.FpsLimit), d =>
+                {
+                    if (GameSettings.VSync) GameSettings.VSync = false;
+                    else GameSettings.FpsIndex = Cycle(GameSettings.FpsIndex, d, GameSettings.FpsOptions.Length);
+                });
                 Selector(c, "화면 모드", GameSettings.Fullscreen ? "전체 화면" : "창 모드", d => GameSettings.Fullscreen = !GameSettings.Fullscreen);
                 OnOff(c, "FPS 표시", GameSettings.ShowFps, v => GameSettings.ShowFps = v);
 
@@ -698,6 +702,7 @@ public partial class UIManager
                 OnOff(c, "그림자 활성화", GameSettings.Shadows, v => { GameSettings.Shadows = v; GameSettings.MarkCustom(); });
                 Line(c, "물질: 주변 그림자(중간부터)·전구 그림자(높음)·그림자 부드러움 / 텍스처: 낮음 1/4, 중간 1/2, 매우 높음은 고해상도", 16, Dim);
                 Line(c, "세부 묘사: 그림자 거리·단계·해상도, 파티클 양, 먼 아파트 창틀(낮음은 판) / 왜곡: 색수차", 16, Dim);
+                Line(c, "수직 동기화를 켜면 모니터 주사율에 맞춰 화면 찢어짐을 막습니다. 최대 FPS를 고르면 수직 동기화가 꺼집니다.", 16, Dim);
                 Line(c, "저사양 PC: 그래픽 품질 '낮음' + 렌더 해상도 70%를 권장합니다. (그림자·블룸·필름 효과를 끕니다)", 17, Dim);
             }
             else if (settingsTab == 3)
@@ -778,6 +783,10 @@ public partial class UIManager
     public void OpenControls()
     {
         // 설정 → 컨트롤과 같은 키 가이드를 보기만 한다 (12-04). 키는 설정에서 바꾼다
+        // 게임 중에 키 가이드를 열었으면 '키 가이드에서 살펴볼 수 있다' 힌트는 본 것으로 친다 (힌트를 읽자마자 따라 열면 일시정지 동안
+        // 보인 시간이 쌓이지 않아 돌아온 뒤 같은 힌트가 또 떴다: 2026-12-06 검수. 대기 중인 힌트는 wanted가 이 비트를 보고 버린다)
+        var gm = GameManager.Instance;
+        if (gm != null && gm.State != null && PlayerController.Instance != null) gm.State.HintsSeen |= Tutorial.HintKeyGuide;
         OpenPanel("조작법", c =>
         {
             KeyGuide(c, false);

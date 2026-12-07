@@ -23,6 +23,12 @@ public class CharacterRig
     public System.Func<float, float, bool, float> TorsoSurface;      // 몸통 겉면 z (몸통 관절 기준 높이 y, 가로 x, 앞이면 true). null이면 관 몸통
     public float PalmDepth = 0.065f;                                 // 손목에서 손바닥 가운데까지 (손을 바깥 점·입에 붙일 때)
     public float CurlL = 1f, CurlR = 1f;                             // 손가락 굽힘 (모델 몸: 1 느슨한 주먹, 0.3 입을 감싸는 손, 0 편 손)
+    // 컷씬 배우(CutsceneActor)가 모델 몸(SkinnedPlayerDriver)에 넘기는 걸음 세부 (2026-12-07 도입 컷씬 달리기). 기본값이면 예전과 같다 (적·메뉴·엔딩 몸은 쓰지 않는다)
+    public float FootPitchL, FootPitchR;                             // 발 앞뒤 기울기 (도): +면 발끝이 들리고(뒤꿈치로 닿기) -면 뒤꿈치가 들린다(앞꿈치로 밀기)
+    public float ToeL, ToeR;                                         // 발가락 젖힘 (도): 뒤꿈치를 들고 앞꿈치로 딛을 때 발가락이 땅에 남아 위로 꺾인다
+    public float ClavL, ClavR;                                       // 쇄골 흔들림 (-1 뒤 ~ 1 앞): 팔을 저을 때 어깨도 함께 앞뒤로
+    public float TwistSplit;                                         // 몸통 비틀림을 척추 세 마디에 나누는 정도 (0 = 첫 마디가 다 받음, 1 = 척추·가슴·윗가슴 3:3:4)
+    public float FingerStyle;                                        // 손가락 모양 (0 = 네 손가락이 같은 굽힘, 1 = 검지→새끼로 갈수록 더 굽고 살짝 벌어진 손)
     public Vector3 GripL = new Vector3(0f, -(CharacterModels.HandReach - 0.30f), 0f); // 왼 주먹 가운데 (아래팔 관절 기준: 새총을 쥐는 곳)
     public float GripReach = 0.7f;                                   // 어깨 관절에서 주먹 가운데까지 (곧은 팔: 새총 주머니를 당기는 오른손)
     public Vector3 GripR = new Vector3(0f, -(CharacterModels.HandReach - 0.30f) - 0.01f, 0.03f); // 오른 주먹 가운데 (아래팔 관절 기준: 약탈자 방망이를 쥐는 곳)

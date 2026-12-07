@@ -24,7 +24,6 @@ public class ShelterLights : MonoBehaviour
 
     void Start()
     {
-        EmissionFix.Ensure(transform); // 방공호 전체(전구·라디오·비상등·발전기·화로)의 발광 키워드 보강
         baseIntensity = new float[lights.Length];
         glass = new Renderer[lights.Length];
         glassOn = new bool[lights.Length];
@@ -50,6 +49,8 @@ public class ShelterLights : MonoBehaviour
         GameManager.Instance.UI.ShowMessage(s.Turn <= 1 // 첫날(새 게임)에는 목표를, 그 뒤로는 며칠차인지를 알린다
             ? $"핵폭발 이후, 방공호. 북쪽 복도 끝 출입구로 나가 물자를 모아 {GameState.MaxTurns}일을 버텨라."
             : $"방공호로 돌아왔다. ({s.Turn}일차 / {GameState.MaxTurns}일)" + EnemyPace.ArrivalNote(s.Turn), 5f);
+        // 게임을 시작하면 한 번(저장마다): 조작키는 키 가이드에서 본다. 위 첫 안내가 사라진 뒤에 뜬다 (2026-12-06 사용자: 화면 아래 조작키 줄을 빼고 이 안내로)
+        Tutorial.HintLater(Tutorial.HintKeyGuide, "조작키와 기능은 Esc → '조작법'의 키 가이드에서 살펴볼 수 있다.");
     }
 
     void Update()

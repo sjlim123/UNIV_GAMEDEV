@@ -81,6 +81,10 @@ public partial class CutsceneDirector : MonoBehaviour
         actor = actorGo.AddComponent<CutsceneActor>();
         actor.Build(glowTemplate);
         actor.OnFootstep = OnActorFootstep;
+        // 2026-12-07 (사용자 "손가락도 딱딱하고 뛰는 폼이 마치 레고"): 손가락마다 다른 굽힘·살짝 벌린 손, 달릴 때 팔에 맞춰 쥐었다 푸는 손, 계단을 딛는 발
+        actor.NaturalHands = true;
+        actor.FootProbe = true;
+        TempLampShade(); // 거실 천장 등: 주황 원통 대신 크림색 천 등갓 (임시, 12-07)
         // 버섯구름 (2·3번 장면)
         cloud = MushroomCloud.Create(transform, glowTemplate, smokeParticle, 170f);
         cloud.gameObject.SetActive(false);
@@ -354,7 +358,9 @@ public partial class CutsceneDirector : MonoBehaviour
             if (heart != null) { heart.volume = 0; heart.Play(); }
         }
         if (frozen) actor.Tremble = Mathf.Min(0.7f, actor.Tremble + dt * 0.25f);
-        if (heart != null && heart.isPlaying) heart.volume = Mathf.Min(0.35f, heart.volume + dt * 0.08f);
+        // 음량은 종류 음량을 곱하기 전 값(AudioCategory.BaseVolume)을 읽어 키운다. source.volume을 읽으면 효과음 음량이 매 프레임 겹쳐 곱해져
+        // 100% 아래에서는 심장 소리가 거의 들리지 않았다 (2026-12-06 점검)
+        if (heart != null && heart.isPlaying) heart.volume = Mathf.Min(0.35f, AudioCategory.BaseVolume(heart) + dt * 0.08f);
         SetLightsForShot(1, t, false);
         Dark = 0;
         if (t < 3.0f)
@@ -729,7 +735,8 @@ public partial class CutsceneDirector : MonoBehaviour
         float fade = Finished ? Mathf.Max(0, 1 - (Time.time - finishedAt) * 1.5f) : 1f;
         float amb = Shot == 0 ? 0.06f : Shot == 1 ? 0.07f : Shot == 2 ? (shocked ? 0.3f : 0.08f) : 0.38f;
         float pitch = Shot == 3 ? 0.78f : Shot == 2 && shocked ? 0.62f : 1f;
-        ambience.volume = Mathf.MoveTowards(ambience.volume, amb * fade, dt * 0.3f);
+        // 바람·숨소리·심장도 종류 음량을 곱하기 전 값에서 계산한다 (위 심장 소리와 같은 까닭. 100%일 때는 예전과 똑같다)
+        ambience.volume = Mathf.MoveTowards(AudioCategory.BaseVolume(ambience), amb * fade, dt * 0.3f);
         ambience.pitch = Mathf.MoveTowards(ambience.pitch, pitch, dt * 0.4f);
         if (tv != null) tv.volume = 0.4f * fade;
         audioFade = fade;
@@ -739,8 +746,8 @@ public partial class CutsceneDirector : MonoBehaviour
             siren2.volume = 0.5f * fade;
             if (siren3 != null) siren3.volume = 0.4f * fade;
         }
-        if (breath != null && Finished) breath.volume *= fade;
-        if (heart != null && Finished) heart.volume *= fade;
+        if (breath != null && Finished) breath.volume = AudioCategory.BaseVolume(breath) * fade;
+        if (heart != null && Finished) heart.volume = AudioCategory.BaseVolume(heart) * fade;
         // 거실의 벽시계
         if (Shot <= 1 && !Finished)
         {
@@ -761,6 +768,75 @@ public partial class CutsceneDirector : MonoBehaviour
     {
         if (Shot != 3 || Finished || Time.time - lastStepTime < 0.12f) return;
         lastStepTime = Time.time;
-        ProceduralAudio.PlayAt(ProceduralAudio.Footstep(), pos, 0.7f, UnityEngine.Random.Range(0.9f, 1.05f), 1f, 20f);
+        // 바닥마다 다른 실제 녹음 발소리 (2026-12-07): 로비 바닥 → 건물 바닥, 문 밖 착지대·계단·인도·광장 → 돌, 차도 → 아스팔트(군화), 터널 → 방공호 콘크리트.
+        // 닿은 발 아래 물체 이름으로 고른다 (이 씬에는 CityDirector가 없어 Footsteps.SurfaceUnder는 늘 방공호 바닥을 준다). 소리는 닿은 발 자리에서 (CutsceneActor)
+        var surf = Footsteps.Surface.Stone;
+        if (runLeg >= 3) surf = Footsteps.Surface.Bunker;
+        else if (GroundBelow(pos + Vector3.up * 0.4f, 1.2f, out _, out var under))
+        {
+            string n = under.name;
+            if (n == "LobbyFloor" || n == "Floor") surf = Footsteps.Surface.Interior;
+            else if (n == "Ground") surf = Footsteps.Surface.Asphalt;
+        }
+        ProceduralAudio.PlayAt(Footsteps.Clip(surf), pos, 0.75f, UnityEngine.Random.Range(0.94f, 1.06f), 1f, 20f);
+    }
+
+    // 거실 천장 등의 임시 등갓 (2026-12-07, 사용자 "천장에 주황 원통 원래 천장 등으로 … 임시 등갓으로"): 씬 빌더(GameSceneBuilder.CutsceneScene)가 지은
+    // 원통 갓(베개 재질이라 주황 원통으로 보였다)을 감추고, 그 자리에 위가 좁고 아래가 넓은 크림색 천 등갓(위 지름 14 cm·아래 42 cm·높이 24 cm)과 전구 소켓을 붙인다.
+    // 씬 파일·재질 에셋은 건드리지 않는다 (실행 중에만 만든다). 등은 ceilingLamp 아래에 있어 충격파에 예전처럼 흔들린다. 전구(Bulb)는 갓 안에 그대로 둔다
+    void TempLampShade()
+    {
+        if (ceilingLamp == null) return;
+        var old = ceilingLamp.Find("Shade");
+        if (old == null || old.Find("TempShade") != null || ceilingLamp.Find("TempShade") != null) return;
+        var oldR = old.GetComponent<Renderer>();
+        if (oldR != null) oldR.enabled = false;
+        var shade = new GameObject("TempShade");
+        shade.transform.SetParent(ceilingLamp, false);
+        shade.AddComponent<MeshFilter>().sharedMesh = LampShadeMesh(0.07f, 0.21f, -0.46f, -0.70f, 40);
+        var mat = new Material(Shader.Find("Universal Render Pipeline/Lit")) { name = "TempLampShade (runtime)" };
+        mat.SetColor("_BaseColor", new Color(0.86f, 0.82f, 0.74f));
+        mat.SetFloat("_Smoothness", 0.08f);
+        mat.SetFloat("_Cull", (float)CullMode.Off); // 천 한 겹: 안쪽도 보이게
+        var r = shade.AddComponent<MeshRenderer>();
+        r.sharedMaterial = mat;
+        // 갓을 매다는 소켓 (짙은 놋쇠빛 작은 원통)
+        var socket = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+        socket.name = "TempSocket";
+        Destroy(socket.GetComponent<Collider>());
+        socket.transform.SetParent(ceilingLamp, false);
+        socket.transform.localPosition = new Vector3(0f, -0.47f, 0f);
+        socket.transform.localScale = new Vector3(0.05f, 0.025f, 0.05f);
+        socket.GetComponent<Renderer>().sharedMaterial = RuntimeVisuals.Mat(new Color(0.32f, 0.26f, 0.16f), 0.5f, 0.6f);
+        if (oldR != null) { r.shadowCastingMode = oldR.shadowCastingMode; r.gameObject.layer = old.gameObject.layer; socket.layer = old.gameObject.layer; }
+    }
+
+    // 위가 좁고 아래가 넓은 원뿔대 한 겹 (뚜껑 없음). 앞뒤 면을 함께 그리도록 재질의 _Cull을 끈다
+    static Mesh LampShadeMesh(float rTop, float rBot, float yTop, float yBot, int seg)
+    {
+        var verts = new Vector3[(seg + 1) * 2];
+        var norms = new Vector3[verts.Length];
+        var uvs = new Vector2[verts.Length];
+        var tris = new int[seg * 6];
+        float slope = (rBot - rTop) / (yTop - yBot);
+        for (int i = 0; i <= seg; i++)
+        {
+            float a = i / (float)seg * Mathf.PI * 2f, c = Mathf.Cos(a), s = Mathf.Sin(a);
+            var n = new Vector3(c, slope, s).normalized;
+            verts[i * 2] = new Vector3(c * rTop, yTop, s * rTop);
+            verts[i * 2 + 1] = new Vector3(c * rBot, yBot, s * rBot);
+            norms[i * 2] = n; norms[i * 2 + 1] = n;
+            uvs[i * 2] = new Vector2(i / (float)seg, 1f); uvs[i * 2 + 1] = new Vector2(i / (float)seg, 0f);
+        }
+        for (int i = 0; i < seg; i++)
+        {
+            int a0 = i * 2, b0 = a0 + 1, a1 = a0 + 2, b1 = a0 + 3, t = i * 6;
+            tris[t] = a0; tris[t + 1] = a1; tris[t + 2] = b0;
+            tris[t + 3] = a1; tris[t + 4] = b1; tris[t + 5] = b0;
+        }
+        var m = new Mesh { name = "TempLampShade" };
+        m.vertices = verts; m.normals = norms; m.uv = uvs; m.triangles = tris;
+        m.RecalculateBounds();
+        return m;
     }
 }

@@ -1,3 +1,5 @@
+using System;
+using System.Collections.Generic;
 using System.Text.RegularExpressions;
 using UnityEngine;
 using UnityEngine.UI;
@@ -167,6 +169,73 @@ public partial class UIManager
         toastRect.sizeDelta = new Vector2(w, h + hh);
         toastBody.rectTransform.offsetMax = new Vector2(-24, -4 - hh);
         if (head) toastStar.rectTransform.anchoredPosition = new Vector2(-(toastHead.preferredWidth * 0.5f + 16f), 0);
+    }
+
+    // ---------- 나중에 띄우는 알림 ----------
+    // 화면에 보일 수 있을 때 띄울 알림. 바로 띄우면 출발·복귀 연출(HUD가 꺼짐)과 로딩에 가려지거나, 같은 순간 뜨는 다른 알림에 덮여 보이지 않는 것
+    // (할 일 완료, 잡상인 힌트, 키 가이드 힌트)을 미뤄 둔다 (2026-12-06 점검). 떠 있는 알림이 없고, 화면이 밝고, 알림을 가리는 창(탐험 일지·패치 노트)·
+    // 컷씬이 없고, 라디오 자막이 나오는 중이 아닐 때 하나씩 띄운다. wanted가 있으면 띄울 때 다시 물어 false면 버린다 (예: 그새 Tip을 껐다).
+    // 띄운 뒤에도 지켜본다: 실제로 LaterSeenSeconds만큼 보이기 전에 다른 알림에 덮이거나 가려진 채 끝나면 맨 앞에 다시 넣어 다음 빈틈에 또 띄운다
+    // (검수: 키 가이드 힌트가 0.8초 뒤 라디오 자막에, 줍기 완료가 다음 '획득'에 덮여 그 저장에서 다시 볼 수 없었다). 충분히 보였으면 onSeen을 부른다.
+    // 메인 메뉴로 나가거나 새 게임·이어하기를 하면 버린다 (다른 판에 묵은 알림이 뜨지 않게)
+    readonly List<(string text, float duration, Action onShow, Func<bool> wanted, Action onSeen)> laterMessages = new List<(string, float, Action, Func<bool>, Action)>();
+    (string text, float duration, Action onShow, Func<bool> wanted, Action onSeen)? laterShown; // 띄우고 지켜보는 중인 것
+    float laterVisible; // 그 알림이 실제로 보인 시간 (초)
+    const float LaterSeenSeconds = 2f; // 이만큼 보였으면 본 것으로 친다 (글이 다 드러나는 데 약 1.1초)
+
+    public void ShowMessageLater(string text, float duration = 2.5f, Action onShow = null, Func<bool> wanted = null, Action onSeen = null) =>
+        laterMessages.Add((text, duration, onShow, wanted, onSeen));
+
+    // 지금 떠 있는(또는 마지막으로 띄운) 알림 글
+    public string CurrentMessage => toastText != null ? toastText.text : "";
+
+    public void ClearLaterMessages()
+    {
+        laterMessages.Clear();
+        laterShown = null;
+    }
+
+    // 지금 알림이 화면에 보일 수 있는가: HUD가 켜져 있고, 화면이 밝고, 알림을 가리는 창(탐험 일지·패치 노트)·컷씬·일시정지가 없다.
+    // 소지품·제작대·트럭·일반 창은 제 알림 띠(SyncNoticeBand)로 같은 글을 보여 주므로 보이는 것으로 친다
+    bool ToastCanBeSeen(GameManager gm) =>
+        gm != null && !gm.IsTransitioning && !gm.IsGameOver && !IsPaused && hud != null && hud.activeSelf
+        && FadeAlpha < 0.25f && (loadingRoot == null || !loadingRoot.activeSelf) && !IsCutscenePlaying && !IsJournalOpen && !IsPatchNotesOpen;
+
+    void UpdateLaterMessages()
+    {
+        var gm = GameManager.Instance;
+        // 1) 띄운 것을 지켜본다
+        if (laterShown.HasValue)
+        {
+            var cur = laterShown.Value;
+            if (toastText != null && toastText.text == cur.text && toastTimer > 0)
+            {
+                if (ToastCanBeSeen(gm)) laterVisible += Time.unscaledDeltaTime;
+                if (laterVisible >= LaterSeenSeconds)
+                {
+                    laterShown = null;
+                    cur.onSeen?.Invoke();
+                }
+            }
+            else
+            {
+                // 충분히 보이기 전에 다른 글로 바뀌었거나, 가려진 채 시간이 다 됐다: 다음 빈틈에 다시
+                laterShown = null;
+                laterMessages.Insert(0, cur);
+            }
+        }
+        // 2) 다음 것을 띄운다
+        if (laterShown.HasValue || laterMessages.Count == 0 || toastTimer > 0) return;
+        // 화면이 아직 어둡거나(로딩·검은 막), 알림을 가리는 창·컷씬이 떠 있거나, 라디오 자막이 이어지는 동안은 기다린다
+        // (검수: 복귀 완료는 탐험 일지 밑에 깔렸고, 라디오 완료는 0.8초 뒤 첫 자막에 덮였다)
+        if (!ToastCanBeSeen(gm) || Radio.SubtitlesOnAir) return;
+        var m = laterMessages[0];
+        laterMessages.RemoveAt(0);
+        if (m.wanted != null && !m.wanted()) return; // 이제는 띄우지 않는다 (다음 것은 다음 프레임에)
+        ShowMessage(m.text, m.duration);
+        laterShown = m;
+        laterVisible = 0f;
+        m.onShow?.Invoke();
     }
 
     void UpdateToast()

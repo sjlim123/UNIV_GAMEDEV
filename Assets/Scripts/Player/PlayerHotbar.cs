@@ -4,7 +4,7 @@ using UnityEngine.InputSystem;
 
 // 핫바: 1~8 / 마우스 휠로 칸 선택, 사용 키(기본 우클릭) 사용, 버리기 키(기본 G). 선택한 칸의 아이템은 오른손에 든다.
 // 칸마다 무엇을 놓을지는 GameState.Hotbar (소지품 창에서 끌어다 놓아 바꾼다)
-// 가방·방어구는 우클릭하면 장비 칸에 착용한다 (장비 칸으로 가면 소지품·핫바에서 빠진다)
+// 가방·방어구·외투는 우클릭하면 장비 칸에 착용한다 (장비 칸으로 가면 소지품·핫바에서 빠진다)
 public class PlayerHotbar : MonoBehaviour
 {
     public static PlayerHotbar Instance { get; private set; }
@@ -43,7 +43,7 @@ public class PlayerHotbar : MonoBehaviour
                 else if (scroll < -0.1f) SelectedIndex = (SelectedIndex + 1) % Slots;
             }
             if (KeyBindings.Pressed(GameAction.UseItem) && SelectedId != null) { UseSelected(); changed = true; }
-            // 사용·장착·버리기로 소지품이 바뀌었으면 핫바를 다시 맞춘다 (장착한 가방·방어구는 소지품에서 빠진다)
+            // 사용·장착·버리기로 소지품이 바뀌었으면 핫바를 다시 맞춘다 (장착한 가방·방어구·외투는 소지품에서 빠진다)
             if (changed) s.SyncHotbar();
         }
 
@@ -69,8 +69,8 @@ public class PlayerHotbar : MonoBehaviour
         else ProceduralAudio.Play2D(c, 0.4f, pitch);
     }
 
-    // 가방·방어구를 메거나 입고 벗는 소리 (Interact/equip_gear, 2026-12-03). 없으면 예전 바스락
-    static void GearSound(float pitch)
+    // 가방·방어구·외투를 메거나 입고 벗는 소리 (Interact/equip_gear, 2026-12-03). 없으면 예전 바스락. 제작대가 완성품을 바로 장착할 때도 쓴다
+    public static void GearSound(float pitch)
     {
         var c = EffectAudio.Interact("equip_gear");
         if (c != null) ProceduralAudio.Play2D(c, 0.5f, pitch);
@@ -86,8 +86,8 @@ public class PlayerHotbar : MonoBehaviour
         else if (def.Id == "raw_meat") gm.UI.ShowMessage("생고기는 그냥 먹을 수 없다. 방공호 화로에서 구워야 한다.", 3f);
         else if (def.Id == ItemDatabase.LighterId) gm.UI.ShowMessage($"라이터를 들고 {KeyBindings.Label(GameAction.Attack)}하면 적에게 불을 붙인다. 방공호에서는 화로에 불을 붙인다.");
         else if (def.Weapon == WeaponKind.Swing) { if (PlayerCombat.Instance != null) PlayerCombat.Instance.Smash(def); } // 방망이: 두 손으로 내리찍기 (12-03)
-        else if (def.IsWeapon) gm.UI.ShowMessage($"{def.Name}{Eun(def.Name)} 좌클릭으로 " + (def.Weapon == WeaponKind.Sling ? $"돌을 쏜다. 돌 1개로 {gm.State.ShotsPerStone(def)}발." : "공격한다."));
-        else if (def.Slot != EquipSlot.None) Equip(def.Id); // 가방·방어구는 우클릭하면 장비 칸에 착용한다
+        else if (def.IsWeapon) gm.UI.ShowMessage($"{def.Name}{Eun(def.Name)} 공격 키({KeyBindings.Label(GameAction.Attack)})로 " + (def.Weapon == WeaponKind.Sling ? $"돌을 쏜다. 돌 1개로 {gm.State.ShotsPerStone(def)}발." : "공격한다."));
+        else if (def.Slot != EquipSlot.None) Equip(def.Id); // 가방·방어구·외투는 우클릭하면 장비 칸에 착용한다
         else if (def.Id == "fuel") gm.UI.ShowMessage($"연료통은 방공호 발전기에 넣는다 ({KeyBindings.Label(GameAction.Interact)}). 트럭 재료로도 쓴다.");
         else if (def.Id == "battery") gm.UI.ShowMessage($"배터리는 손전등이 다 닳았을 때 {KeyBindings.Label(GameAction.Reload)} 키를 눌러 갈아 끼운다.");
         else gm.UI.ShowMessage($"{def.Name}: {MaterialUse(def.Id)}다.");
@@ -133,19 +133,23 @@ public class PlayerHotbar : MonoBehaviour
 
     // ---------- 장비 칸 (핫바 우클릭과 가방 창이 함께 쓴다) ----------
 
-    // 소지품의 가방·방어구를 장비 칸에 착용한다. 칸에 있던 것은 소지품으로 돌아온다
+    // 소지품의 가방·방어구·외투를 장비 칸에 착용한다. 칸에 있던 것은 소지품으로 돌아온다
     public static bool Equip(string id)
     {
         var gm = GameManager.Instance;
         var def = ItemDatabase.Get(id);
         if (!gm.State.Equip(id))
         {
-            if (def.Slot == EquipSlot.Backpack) gm.UI.ShowMessage("이 가방으로 바꾸면 너무 무겁다.");
+            // 소지품에 있는데 못 바꾸면 무게 때문이다 (작은 가방으로 바꾸거나, 칸에서 나온 장비가 소지품에 들어갈 자리가 없다)
+            if (def.Slot != EquipSlot.None && gm.State.Carried.Count(id) > 0)
+                gm.UI.ShowMessage(def.Slot == EquipSlot.Backpack ? "이 가방으로 바꾸면 너무 무겁다." : "바꾸면 벗은 것이 소지품에 들어가지 않는다. 너무 무겁다.");
             return false;
         }
         GearSound(Random.Range(0.98f, 1.04f));
         gm.UI.ShowMessage(def.Slot == EquipSlot.Backpack
             ? $"{UIManager.ColoredName(id)}{Eul(def.Name)} 멨다. 들 수 있는 무게 +{def.CarryBonus:0.#} kg"
+            : def.Slot == EquipSlot.Coat
+            ? $"{UIManager.ColoredName(id)}{Eul(def.Name)} 입었다. 한파 날 체온이 절반 속도로 준다"
             : $"{UIManager.ColoredName(id)}{Eul(def.Name)} 입었다. 최대 체력 +{def.HealthBonus}");
         return true;
     }
@@ -172,24 +176,27 @@ public class PlayerHotbar : MonoBehaviour
         var s = GameManager.Instance.State;
         if (s.Equipped(slot) == null) return "장착한 것이 없다.";
         if (s.CanUnequip(slot)) return null;
-        return "가방을 빼면 너무 무겁다";
+        return slot == EquipSlot.Backpack ? "가방을 빼면 너무 무겁다" : "벗으면 소지품이 너무 무겁다";
     }
 
     // 핫바 아래·가방 창에 보여 줄 짧은 사용법
     public static string ActionHint(string id)
     {
         var def = ItemDatabase.Get(id);
-        if (def.IsConsumable) return "우클릭: 사용";
+        // 키 이름은 지금 키 설정에서 읽는다 (기본값이면 예전 글과 같다: 공격 = 좌클릭, 사용 = 우클릭). 전에는 '좌클릭/우클릭'이 글에 박혀 있어
+        // 키를 바꿔도 안내가 그대로였다 (2026-12-06 점검)
+        string atk = KeyBindings.Label(GameAction.Attack), useKey = KeyBindings.Label(GameAction.UseItem);
+        if (def.IsConsumable) return $"{useKey}: 사용";
         var st = GameManager.Instance != null ? GameManager.Instance.State : null;
         float dmg = def.IsWeapon && st != null ? st.WeaponDamage(def) : def.Damage; // 부착물을 더한 공격력
-        if (def.Weapon == WeaponKind.Sling) return $"좌클릭: 쏘기 · 공격력 {dmg:0} · {SlingAmmoText()}";
-        if (def.Weapon == WeaponKind.Stab) return $"좌클릭: 찌르기 · 공격력 {dmg:0}";
-        if (def.Weapon == WeaponKind.Swing) return $"{KeyBindings.Label(GameAction.Attack)}: 휘두르기 · {KeyBindings.Label(GameAction.UseItem)}: 두 손 내리찍기 · 공격력 {dmg:0}";
-        if (def.IsWeapon) return $"좌클릭: 휘두르기 · 공격력 {dmg:0}";
-        if (def.Id == "flashlight") return $"{KeyBindings.Label(GameAction.Flashlight)}·우클릭: 켜기/끄기 · {KeyBindings.Label(GameAction.Reload)}: 배터리 교체";
+        if (def.Weapon == WeaponKind.Sling) return $"{atk}: 쏘기 · 공격력 {dmg:0.#} · {SlingAmmoText()}";
+        if (def.Weapon == WeaponKind.Stab) return $"{atk}: 찌르기 · 공격력 {dmg:0.#}";
+        if (def.Weapon == WeaponKind.Swing) return $"{atk}: 휘두르기 · {useKey}: 두 손 내리찍기 · 공격력 {dmg:0.#}";
+        if (def.IsWeapon) return $"{atk}: 휘두르기 · 공격력 {dmg:0.#}";
+        if (def.Id == "flashlight") return $"{KeyBindings.Label(GameAction.Flashlight)}·{useKey}: 켜기/끄기 · {KeyBindings.Label(GameAction.Reload)}: 배터리 교체";
         if (def.Id == "raw_meat") return "날로는 못 먹는다 · 방공호 화로에서 굽기";
-        if (def.Slot == EquipSlot.Backpack) return "우클릭: 장비 칸에 메기";
-        if (def.Slot == EquipSlot.Armor) return "우클릭: 장비 칸에 입기";
+        if (def.Slot == EquipSlot.Backpack) return $"{useKey}: 장비 칸에 메기";
+        if (def.Slot == EquipSlot.Armor || def.Slot == EquipSlot.Coat) return $"{useKey}: 장비 칸에 입기";
         if (def.Id == "fuel") return "방공호 발전기 연료 · 트럭 재료";
         if (def.Id == ItemDatabase.StonePouchId) return "가지고 있으면 돌 무게 0";
         if (def.Id == ItemDatabase.LighterId) return $"{KeyBindings.Label(GameAction.Attack)}: 불붙이기 ({GameBalance.Data.burnSeconds:0}초 화상) · 화로 불";

@@ -35,7 +35,7 @@ public static partial class GameSceneBuilder
                 if (glow != null)
                 {
                     coal.SetTexture("_EmissionMap", glow);
-                    coal.SetColor("_EmissionColor", new Color(2.6f, 2.1f, 1.7f)); // 색은 그림에 들어 있다
+                    coal.SetColor("_EmissionColor", new Color(2.73f, 2.205f, 1.785f)); // 색은 그림에 들어 있다. 2026-12-06 사용자: 화로 5% 더 밝게 (예전 2.6, 2.1, 1.7)
                 }
                 coal.SetFloat("_Smoothness", 0.2f);
                 EditorUtility.SetDirty(coal);

@@ -52,10 +52,10 @@ public static partial class GameSceneBuilder
     // 켜 둔 간판(M_SignLit_*) 가운데 글자가 실제로 빛나는 상호 번호: 사용자가 고른 26.0.2.1 배포판 모습 (11-06 결정, 11-16 재확인, 커밋 231df5b).
     // 1 삼일약국 · 3 삼일커피 · 4 삼일학원 · 10 삼일미용실 · 13 31은행. KShops 순서를 바꾸면 이 번호도 함께 옮긴다. 난수와 무관한 상수다
     static readonly int[] KGlowingSigns = { 1, 3, 4, 10, 13 };
-    // 빛나는 간판 재질의 전역 조명 표시(m_LightmapFlags). None(0)이면 커밋 231df5b와 바이트까지 같다. URP는 재질을 불러오거나 들여올 때
-    // 이 표시가 0이면 _EMISSION을 끈다 (BaseShaderGUI.SetMaterialKeywords). RealtimeEmissive(1)로 바꾸면 그 다섯 재질이 어디서 불려도
-    // 켜진 채로 남는다 — 재질 파일 다섯 개가 한 번 바뀌므로 사용자가 정한 뒤에만 바꾼다 (도시 씬만 생성이 어긋난 파일을 되돌려 저장한다)
-    const MaterialGlobalIlluminationFlags KGlowingSignGi = MaterialGlobalIlluminationFlags.None;
+    // 빛나는 간판 재질의 전역 조명 표시(m_LightmapFlags). URP 재질 검증(에디터가 재질을 처음 그릴 때·인스펙터에 띄울 때 돈다)은
+    // 이 표시가 0이면 _EMISSION을 끈다 (BaseShaderGUI.SetMaterialKeywords) — 예전 None(0)일 때 에디터를 닫으면 간판이 꺼진 채 저장되곤 했다.
+    // 2026-12-06 사용자 결정(A안)으로 RealtimeEmissive(1)로 바꿨다. 실시간 GI·라이트맵을 쓰지 않아 화면은 같고, 다섯 재질이 어디서 불려도 켜진 채로 남는다
+    const MaterialGlobalIlluminationFlags KGlowingSignGi = MaterialGlobalIlluminationFlags.RealtimeEmissive;
 
     // 돌출 간판 (세로): 글자와 층
     static readonly string[] KSideSigns = { "학원", "노래방", "PC방", "치과", "당구장", "헬스" };

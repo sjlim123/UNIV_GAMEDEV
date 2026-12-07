@@ -1,7 +1,7 @@
 using System.Collections;
 using UnityEngine;
 
-// 공격 키(기본 좌클릭). 핫바에서 무기를 고르면 그 무기로(공격력·공격 간격은 ItemDatabase), 아니면 주먹으로 친다.
+// 공격 키(기본 좌클릭). 핫바에서 무기를 고르면 그 무기로(공격력·공격속도는 ItemDatabase), 아니면 주먹으로 친다.
 // 부싯돌과 라이터를 들고 때리면 불이 붙어 5초 동안 모두 10만큼 탄다 (GameBalance.burnSeconds·burnDamage).
 // 새총은 돌을 쏜다: 메겨 둔 발이 없으면 소지품의 돌 1개를 메겨 ShotsPerStone발을 쏠 수 있다.
 // 맞히면 적이 빨갛게 번쩍이고 피가 튀며, 조준점에 X가 뜨고 화면이 아주 잠깐 멈칫한다 (HitEffects)
@@ -53,7 +53,7 @@ public class PlayerCombat : MonoBehaviour
     void Melee(ItemDef weapon, bool lighter, bool smash = false)
     {
         var b = GameBalance.Data;
-        cooldown = weapon != null ? GameManager.Instance.State.WeaponDelay(weapon) : b.playerAttackDelay; // 부착물(손잡이)이 간격을 줄인다
+        cooldown = weapon != null ? GameManager.Instance.State.WeaponDelay(weapon) : b.playerAttackDelay; // 부착물(손잡이)이 공격속도를 올린다 (공격 사이 시간을 줄인다)
         if (smash && weapon != null) cooldown *= SmashInterval / Mathf.Max(0.01f, weapon.AttackDelay);
         // 손 몸짓이 무기가 닿는 순간과 휘두르는 소리 때를 알려 준다 (손이 없으면 예전 값)
         var timing = new PlayerHands.MeleeTiming { Contact = ContactDelay(weapon, smash), Whoosh = 0f };

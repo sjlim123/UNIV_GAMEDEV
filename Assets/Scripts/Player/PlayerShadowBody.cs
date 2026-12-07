@@ -102,6 +102,7 @@ public class PlayerShadowBody : MonoBehaviour
     Vector3 torsoBindDir;
 
     float phase, legYaw, moveAmount, air, crouch, hipBob;
+    float runBig; // 평소 달리기를 연출만큼 크게 하는 정도 (0~1, PlayerController.RunJumpMotion)
     bool backward;
     // 제자리에서 돌기 (모션 다듬기 6): 전에는 발까지 몸과 함께 돌아 발이 바닥 위에서 턴테이블처럼 돌았다.
     // 이제 서 있는 동안 발은 바닥의 그 자리·방향에 남고(다리·엉덩이가 비틀린다), 몸이 TurnStart도 넘게 돌면 돈 쪽 발부터 한 발씩 TurnStep초에 들어 옮겨 딛는다.
@@ -489,6 +490,9 @@ public class PlayerShadowBody : MonoBehaviour
         float stanceFrac = Mathf.Clamp(2f * reach / cycle, 0.05f, 0.5f); // 한 다리 주기에서 발이 땅에 있는 몫: 걷기 0.29, 달리기 0.22, 앉아 걷기 0.47
         float runK = pc.IsRunning ? 1f : 0f, bigRun = 0f; // 달리는 정도와 연출이 더 키운 몫 (CineRunAmount)
         if (!modeA) { bigRun = Mathf.Clamp01(CineRunAmount); runK = Mathf.Max(runK, bigRun); }
+        // 모션 다듬기 7 (2026-12-06, 사용자 "지금 뛰는거 방공호 나갈때 처럼"): 평소 달리기도 출발 연출처럼 발을 더 높이 들고 엉덩이가 뒤에 남아 몸이 앞으로 기운다 (0.25초에 걸쳐)
+        runBig = Mathf.MoveTowards(runBig, modeA && PlayerController.RunJumpMotion && pc.IsRunning ? 1f : 0f, dt * 4f);
+        if (modeA) bigRun = runBig;
         float lift = (0.13f + 0.11f * runK + 0.06f * bigRun) * moveAmount;
 
         // 몸은 카메라(눈) 아래 바닥에 선다: 머리 흔들림·출발 연출로 카메라가 옆으로 가면 몸도 같이 간다.

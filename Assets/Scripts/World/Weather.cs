@@ -88,6 +88,7 @@ public class Weather : MonoBehaviour
     // Apply가 바꾼 안개·빛·하늘을 되돌린다 (날씨를 바꿔 끼울 때)
     float baseDensity;
     Color baseFogColor, baseAmbient, baseSky;
+    float baseBrightness = 1f; // baseAmbient를 잡을 때의 밝기 설정 (그 값이 곱해져 있다)
     readonly System.Collections.Generic.List<Light> suns = new System.Collections.Generic.List<Light>();
     readonly System.Collections.Generic.List<(float intensity, Color color)> sunBase = new System.Collections.Generic.List<(float, Color)>();
 
@@ -95,7 +96,9 @@ public class Weather : MonoBehaviour
     {
         RenderSettings.fogDensity = baseDensity;
         RenderSettings.fogColor = baseFogColor;
-        RenderSettings.ambientLight = baseAmbient;
+        // 잡을 때와 지금 밝기 설정이 다르면 지금 밝기로 맞춰 되돌린다. 그대로 되돌리면 탐험 중 밝기를 바꾼 뒤 날씨를 바꿔 끼울 때(관리자 창)
+        // 새 Apply가 낡은 밝기의 값을 설정 기준으로 알려(RecaptureAmbient) 그 탐험 내내 주변광이 어긋났다 (2026-12-06 검수)
+        RenderSettings.ambientLight = baseBrightness > 0f ? baseAmbient / baseBrightness * GameSettings.Brightness : baseAmbient;
         var cam = Camera.main;
         if (cam != null) cam.backgroundColor = baseSky;
         for (int i = 0; i < suns.Count; i++)
@@ -112,6 +115,7 @@ public class Weather : MonoBehaviour
         baseDensity = RenderSettings.fogDensity;
         baseFogColor = RenderSettings.fogColor;
         baseAmbient = RenderSettings.ambientLight;
+        baseBrightness = GameSettings.Brightness;
         var mainCam = Camera.main;
         if (mainCam != null) baseSky = mainCam.backgroundColor;
         suns.Clear();
@@ -169,6 +173,8 @@ public class Weather : MonoBehaviour
         foreach (var l in suns)
             if (l != null) { l.intensity *= sun; l.color *= sunTint; }
         if (mainCam != null && Current != WeatherKind.Clear) mainCam.backgroundColor = Color.Lerp(mainCam.backgroundColor, RenderSettings.fogColor, 0.6f);
+        // 날씨가 바꾼 주변광을 설정의 기준으로 알린다: 탐험 중 설정을 바꿔도(ApplyScene) 날씨의 빛이 그대로 남고 밝기 설정만 곱해진다
+        GameSettings.RecaptureAmbient(RenderSettings.ambientLight);
     }
 
     // 반복 환경음 (녹음이 없으면 예전처럼 없음). 음량은 Update가 0에서부터 올린다
@@ -216,6 +222,9 @@ public class Weather : MonoBehaviour
         main.prewarm = true;
         var emission = ps.emission;
         emission.rateOverTime = 2400f;
+        // 세부 묘사 품질(파티클 양)을 따르게 원래 양을 등록한다. 날씨는 씬을 연 뒤(CityDirector.Start)에 생겨 GameSettings.CaptureScene이 모르므로
+        // 낮음에서도 다 나왔다 (2026-12-06 점검). Play 전에 등록해야 미리 채우기(prewarm)도 줄인 양으로 한다
+        GameSettings.RegisterParticles(ps, 2400f);
         var shape = ps.shape;
         shape.shapeType = ParticleSystemShapeType.Box;
         shape.scale = new Vector3(34f, 34f, 0.1f);
@@ -253,6 +262,9 @@ public class Weather : MonoBehaviour
         main.prewarm = true;
         var emission = ps.emission;
         emission.rateOverTime = 1100f;
+        // 세부 묘사 품질(파티클 양)을 따르게 원래 양을 등록한다. 날씨는 씬을 연 뒤(CityDirector.Start)에 생겨 GameSettings.CaptureScene이 모르므로
+        // 낮음에서도 다 나왔다 (2026-12-06 점검). Play 전에 등록해야 미리 채우기(prewarm)도 줄인 양으로 한다
+        GameSettings.RegisterParticles(ps, 1100f);
         var shape = ps.shape;
         shape.shapeType = ParticleSystemShapeType.Box;
         shape.scale = new Vector3(34f, 34f, 0.1f);
@@ -292,6 +304,9 @@ public class Weather : MonoBehaviour
         main.prewarm = true;
         var emission = ps.emission;
         emission.rateOverTime = 5.5f;
+        // 세부 묘사 품질(파티클 양)을 따르게 원래 양을 등록한다. 날씨는 씬을 연 뒤(CityDirector.Start)에 생겨 GameSettings.CaptureScene이 모르므로
+        // 낮음에서도 다 나왔다 (2026-12-06 점검). Play 전에 등록해야 미리 채우기(prewarm)도 줄인 양으로 한다
+        GameSettings.RegisterParticles(ps, 5.5f);
         var shape = ps.shape;
         shape.shapeType = ParticleSystemShapeType.Box;
         shape.scale = new Vector3(46f, 2.4f, 46f);

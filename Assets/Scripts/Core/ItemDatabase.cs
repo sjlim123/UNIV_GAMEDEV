@@ -3,8 +3,8 @@ using UnityEngine;
 
 public enum ItemCategory { Health, Food, Equipment, Material }
 
-// 장비 칸: 가방·방어구는 소지품이 아니라 이 칸에 메거나 입는다
-public enum EquipSlot { None, Backpack, Armor }
+// 장비 칸: 가방·방어구·외투는 소지품이 아니라 이 칸에 메거나 입는다 (외투 칸은 2026-12-06 추가. 전에는 가지고 있으면 입은 것으로 쳤다)
+public enum EquipSlot { None, Backpack, Armor, Coat }
 
 // 아이템 등급: 일반 < 희귀 < 고급 < 영웅 < 전설 < 신화
 public enum ItemRarity { Common, Rare, Advanced, Heroic, Legendary, Mythic }
@@ -76,7 +76,7 @@ public class ItemDef
     // 무기 부착물 (2026-11-30): 무기의 부착물 칸 하나에 끼운다. 끼우면 소지품에서 빠져 무기에 붙는다 (GameState.Mods)
     public string ModSlot;      // "grip" 손잡이 · "head" 머리 (근접 무기) · "band" 고무줄 · "pouch" 주머니 (새총)
     public float ModDamage;     // 공격력 +
-    public float ModDelayCut;   // 공격 간격 -비율 (0.1 = 10% 빨라짐)
+    public float ModDelayCut;   // 공격속도: 공격 사이 시간을 이 비율만큼 줄인다 (0.1 = 10% 짧게. 화면에는 '공격속도 +10%')
     public int ModShots;        // 새총: 돌 1개로 쏘는 발 수 +
     public bool IsMod => !string.IsNullOrEmpty(ModSlot);
 
@@ -103,7 +103,7 @@ public class TradeOffer
 public static class ItemDatabase
 {
     public static readonly Dictionary<string, ItemDef> Items = new Dictionary<string, ItemDef>();
-    // 제작대 조합법 (제작대 창은 완성품 등급별로 묶어 보여 준다. 같은 등급 안에서는 넣은 순서대로)
+    // 제작대 조합법 (제작대 창은 완성품의 쓰임새(소지품 분류)별로 묶어 보여 준다. 같은 묶음 안에서는 넣은 순서대로)
     public static readonly List<Recipe> Recipes = new List<Recipe>();
     // 화로에서 굽거나 녹여 만드는 것 (부싯돌과 라이터가 있어야 불을 붙인다)
     public static readonly List<Recipe> SmeltRecipes = new List<Recipe>();
@@ -163,34 +163,34 @@ public static class ItemDatabase
 
         // 희귀 (파랑)
         Add("battery", "배터리", ItemCategory.Material, ItemRarity.Rare, 0.1f, "손전등 배터리 · 전자 부품 재료", icon: "battery");
-        AddBackpack("old_backpack", "낡은 가방", ItemRarity.Rare, 2);
+        AddBackpack("old_backpack", "낡은 가방", ItemRarity.Rare, 2, 0.5f);
         Add(LighterId, "부싯돌과 라이터", ItemCategory.Equipment, ItemRarity.Rare, 0.2f, "들고 치면 적이 5초 동안 불탄다. 창고·소지품에 있으면 화로에 불을 붙인다 (닳지 않음)");
         Add("iron_ingot", "철주괴", ItemCategory.Material, ItemRarity.Rare, 0.6f, "화로에서 고철을 녹여 만든 쇳덩이. 무기·방어구·전자 부품·트럭 부품 재료");
-        AddWeapon("baseball_bat", "야구 배트", ItemRarity.Rare, 1.0f, WeaponKind.Swing, 12, 1f, "공격력 12. 핫바에서 고르고 좌클릭으로 휘두른다");
+        AddWeapon("baseball_bat", "야구 배트", ItemRarity.Rare, 1.0f, WeaponKind.Swing, 12.84f, 1f, "공격력 12.8. 핫바에서 고르고 공격 키로 휘두른다");
         Add(FurnaceId, "화로", ItemCategory.Equipment, ItemRarity.Rare, 0f, "방공호 거실에 설치한다. 고철을 녹이고 고기를 굽는다");
         Add("screw", "나사", ItemCategory.Material, ItemRarity.Rare, 0.02f, "고철을 깎아 만든 나사. 무기·부품 재료");
-        AddWeapon("slingshot", "새총", ItemRarity.Rare, 0.3f, WeaponKind.Sling, 10, 1f, "공격력 10. 좌클릭으로 돌을 쏜다 (돌 1개 = 5발)");
-        AddArmor("leather_armor", "가죽 방어구", ItemRarity.Rare, 20);
-        Add("circuit_board", "전자기판", ItemCategory.Material, ItemRarity.Rare, 0.2f, "철주괴·구리선·배터리로 만드는 회로판. 거대 감염자도 떨어뜨린다. 반도체·모터·엔진 재료");
+        AddWeapon("slingshot", "새총", ItemRarity.Rare, 0.3f, WeaponKind.Sling, 15f, 1f, "공격력 15. 공격 키로 돌을 쏜다 (돌 1개 = 5발)");
+        AddArmor("leather_armor", "가죽 방어구", ItemRarity.Rare, 20, 1.0f);
+        Add("circuit_board", "전자기판", ItemCategory.Material, ItemRarity.Rare, 0.2f, "철주괴·구리선·배터리로 만드는 회로판. 거대 감염자도 떨어뜨린다. 반도체·모터 재료"); // 엔진 재료에서 빠짐 (2026-12-07)
         Add("cooked_meat", "구운 고기", ItemCategory.Food, ItemRarity.Rare, 0.2f, "배고픔 +40", hunger: 40);
         Add("medkit", "구급상자", ItemCategory.Health, ItemRarity.Rare, 0.1f, "체력 +20", heal: 20);
         Add(StonePouchId, "돌주머니", ItemCategory.Equipment, ItemRarity.Rare, 0.3f, "가지고 있으면 돌을 얼마든지 담고, 돌 무게가 0이 된다");
 
         // 고급 (초록)
-        AddWeapon("spiked_bat", "나사 두른 야구 배트", ItemRarity.Advanced, 1.3f, WeaponKind.Swing, 18, 1f, "공격력 18. 나사를 박아 넣은 야구 배트");
-        AddWeapon("dagger", "단검", ItemRarity.Advanced, 0.4f, WeaponKind.Stab, 13, 0.8f, "공격력 13 · 0.8초마다 벤다 (방망이보다 조금 빠르다)");
-        AddBackpack("backpack", "일반 가방", ItemRarity.Advanced, 4);
-        AddArmor("iron_armor", "철 방어구", ItemRarity.Advanced, 40);
+        AddWeapon("spiked_bat", "나사 두른 야구 배트", ItemRarity.Advanced, 1.3f, WeaponKind.Swing, 19.26f, 1f, "공격력 19.3. 나사를 박아 넣은 야구 배트");
+        AddWeapon("dagger", "단검", ItemRarity.Advanced, 0.4f, WeaponKind.Stab, 13.91f, 0.85f, "공격력 13.9 · 공격속도 0.85초 (방망이보다 빠르다)");
+        AddBackpack("backpack", "일반 가방", ItemRarity.Advanced, 4, 0.8f);
+        AddArmor("iron_armor", "철 방어구", ItemRarity.Advanced, 40, 2.0f);
         Add("hammer", "망치", ItemCategory.Material, ItemRarity.Advanced, 1.0f, "단단한 쇠망치. 합금 갑옷 재료");
         Add("semiconductor", "반도체", ItemCategory.Material, ItemRarity.Advanced, 0.1f, "전자기판으로 만드는 작은 칩. 네비게이션 재료");
 
         // 영웅 (보라)
         Add("wheel", "바퀴", ItemCategory.Material, ItemRarity.Heroic, 2.5f, "고무와 철주괴로 만드는 트럭 바퀴. 도시 트럭 정비소에 넣는다");
         Add("alloy_plate", "합금판", ItemCategory.Material, ItemRarity.Heroic, 0.8f, "단단한 합금판. 합금 갑옷·합금 방망이 재료");
-        AddBackpack("large_backpack", "고급 가방", ItemRarity.Heroic, 8);
-        AddArmor("alloy_armor", "합금 갑옷", ItemRarity.Heroic, 60);
+        AddBackpack("large_backpack", "고급 가방", ItemRarity.Heroic, 8, 1.0f);
+        AddArmor("alloy_armor", "합금 갑옷", ItemRarity.Heroic, 60, 2.5f);
         Add("motor", "모터", ItemCategory.Material, ItemRarity.Heroic, 2.0f, "트럭 시동 모터. 전자기판·구리선·나사로 만든다. 도시 트럭 정비소에 넣는다");
-        AddWeapon("alloy_bat", "합금 방망이", ItemRarity.Heroic, 1.6f, WeaponKind.Swing, 20, 1f, "공격력 20. 합금판을 덧댄 방망이");
+        AddWeapon("alloy_bat", "합금 방망이", ItemRarity.Heroic, 1.6f, WeaponKind.Swing, 21.4f, 1f, "공격력 21.4. 합금판을 덧댄 방망이");
 
         // 전설 (빨강)
         Add("engine", "엔진", ItemCategory.Material, ItemRarity.Legendary, 3.5f, "트럭 엔진. 철주괴·나사·구리선으로 만든다. 도시 트럭 정비소에 넣는다");
@@ -198,19 +198,24 @@ public static class ItemDatabase
         // 신화 (노랑)
         Add("navigation", "네비게이션", ItemCategory.Material, ItemRarity.Mythic, 0.5f, "도시를 빠져나갈 길을 찾아 준다. 반도체로 만든다. 도시 트럭 정비소에 넣는다");
 
+        // 무기 공격력은 2026-12-06 사용자 결정으로 모두 7% 올렸다 (배트 12→12.84, 나사 배트 18→19.26, 단검 13→13.91, 합금 방망이 20→21.4).
+        // 새총은 맨주먹보다 5 세게 15 (2026-12-06 사용자). 단검 공격속도 0.8 → 0.85초 (2026-12-06 사용자. 잠깐 0.6초였다).
+        // 게임 화면에서는 공격 사이 시간(AttackDelay, 초)을 '공격속도'라고 부른다 (2026-12-06 사용자: '공격 간격' → '공격속도')
+        // 맨주먹(GameBalance.playerDamage 10)과 부착물이 더하는 공격력(+3·+5)은 그대로다
+
         // 무기 부착물 (2026-11-30, 임시 수치: 서동건 테스트 뒤 밸런싱 세션이 조정)
-        AddMod("grip_cloth", "천 감개", ItemRarity.Rare, 0.1f, "grip", "근접 무기 손잡이에 감는 천. 휘두르는 간격 -10%", delayCut: 0.1f);
-        AddMod("grip_leather", "가죽 손잡이", ItemRarity.Advanced, 0.2f, "grip", "근접 무기 손잡이에 씌우는 가죽. 휘두르는 간격 -15%", delayCut: 0.15f);
+        AddMod("grip_cloth", "천 감개", ItemRarity.Rare, 0.1f, "grip", "근접 무기 손잡이에 감는 천. 공격속도 +10%", delayCut: 0.1f);
+        AddMod("grip_leather", "가죽 손잡이", ItemRarity.Advanced, 0.2f, "grip", "근접 무기 손잡이에 씌우는 가죽. 공격속도 +15%", delayCut: 0.15f);
         AddMod("head_nails", "못", ItemRarity.Rare, 0.3f, "head", "근접 무기 머리에 박는 못 묶음. 공격력 +3", damage: 3); // 이름 '못 박기' → '못' (2026-12-05 사용자)
         AddMod("head_plate", "철판 덧대기", ItemRarity.Advanced, 0.5f, "head", "근접 무기 머리에 덧대는 쇠판. 공격력 +5", damage: 5);
         AddMod("band_strong", "고무줄", ItemRarity.Rare, 0.1f, "band", "새총에 거는 두 겹 고무줄. 공격력 +3", damage: 3);
         AddMod("pouch_leather", "가죽 주머니", ItemRarity.Advanced, 0.2f, "pouch", "새총 돌 주머니. 돌 1개로 2발 더 쏜다", shots: 2);
 
         // 한파 대비 (임시 수치: 서동건 테스트 뒤 밸런싱 세션이 조정)
-        Add(WinterCoatId, "방한 외투", ItemCategory.Equipment, ItemRarity.Advanced, 1.0f, "가지고 있으면 한파 날 체온이 절반 속도로 준다");
+        Add(WinterCoatId, "방한 외투", ItemCategory.Equipment, ItemRarity.Advanced, 1.0f, "장비 칸에 입으면 한파 날 체온이 절반 속도로 준다", slot: EquipSlot.Coat); // 외투 칸 (2026-12-06. 전에는 가지고 있기만 해도 입은 것으로 쳤다)
         Add(HotPackId, "핫팩", ItemCategory.Health, ItemRarity.Rare, 0.1f, "한파 날 바깥에서 쓰면 체온 +50").Warmth = 50;
 
-        // 제작대 조합법 (등급 순)
+        // 제작대 조합법 (예전 등급 순으로 적어 둔 차례. 화면에는 등급을 보여 주지 않는다)
         AddRecipe("battery", 1, ("copper_wire", 2));
         AddRecipe("old_backpack", 1, ("cloth", 5), ("rope", 2), ("leather", 2));
         AddRecipe("flashlight", 1, ("battery", 1), ("metal", 4));
@@ -227,15 +232,18 @@ public static class ItemDatabase
         AddRecipe("spiked_bat", 1, ("screw", 15), ("baseball_bat", 1), ("rope", 4));
         AddRecipe("dagger", 1, ("iron_ingot", 2), ("stick", 3), ("rope", 2));
         AddRecipe("backpack", 1, ("old_backpack", 1), ("cloth", 5), ("rope", 3), ("iron_ingot", 2));
-        AddRecipe("iron_armor", 1, ("leather_armor", 1), ("iron_ingot", 5));
+        AddRecipe("iron_armor", 1, ("leather_armor", 1), ("iron_ingot", 2)); // 철주괴 5 → 2 (2026-12-07 사용자)
         AddRecipe("hammer", 1, ("iron_ingot", 5), ("stick", 5), ("rope", 3));
-        AddRecipe("semiconductor", 1, ("circuit_board", 3), ("iron_ingot", 2), ("copper_wire", 5), ("battery", 2));
+        AddRecipe("semiconductor", 1, ("circuit_board", 1), ("iron_ingot", 2), ("copper_wire", 8), ("battery", 2)); // 전자기판 3 → 1, 구리선 5 → 8 (2026-12-07 사용자)
 
-        AddRecipe("wheel", 1, ("rubber", 10), ("iron_ingot", 6));
+        // 트럭 재료 줄이기 (2026-12-06): 바퀴 철주괴 6 → 2, 엔진 15 → 10, 네비게이션 10 → 4. 트럭에 드는 고철 281 → 정확히 200개
+        // 2026-12-07 사용자: 모터 전자기판 5 → 1, 엔진은 전자기판을 빼고, 반도체는 전자기판 1개(구리선 8개), 철주괴는 고철 2개로 녹인다. 트럭에 드는 고철 200 → 94개
+        // (철주괴 40개 × 고철 2 + 나사 32개 = 5개 묶음 7번 × 고철 2. 바퀴 4개 16 · 엔진 28 · 모터 16 · 네비게이션 34)
+        AddRecipe("wheel", 1, ("rubber", 10), ("iron_ingot", 2));
         AddRecipe("alloy_plate", 1, ("iron_ingot", 2), ("copper_wire", 2));
         AddRecipe("large_backpack", 1, ("backpack", 1), ("iron_ingot", 10), ("rope", 10));
         AddRecipe("alloy_armor", 1, ("iron_armor", 1), ("alloy_plate", 5), ("hammer", 1));
-        AddRecipe("motor", 1, ("circuit_board", 5), ("copper_wire", 10), ("screw", 8), ("iron_ingot", 4), ("battery", 3));
+        AddRecipe("motor", 1, ("circuit_board", 1), ("copper_wire", 10), ("screw", 8), ("iron_ingot", 4), ("battery", 3)); // 전자기판 5 → 1 (2026-12-07 사용자)
         AddRecipe("alloy_bat", 1, ("baseball_bat", 1), ("alloy_plate", 10), ("screw", 10));
 
         AddRecipe("grip_cloth", 1, ("cloth", 3), ("rope", 1));
@@ -248,12 +256,12 @@ public static class ItemDatabase
         AddRecipe(WinterCoatId, 1, ("cloth", 6), ("leather", 3), ("rope", 2));
         AddRecipe(HotPackId, 2, ("metal", 1), ("cloth", 1));
 
-        AddRecipe("engine", 1, ("circuit_board", 1), ("copper_wire", 10), ("screw", 20), ("iron_ingot", 15));
+        AddRecipe("engine", 1, ("copper_wire", 10), ("screw", 20), ("iron_ingot", 10)); // 철주괴 15 → 10 (트럭 재료 줄이기), 전자기판 1개 뺌 (2026-12-07 사용자)
 
-        AddRecipe("navigation", 1, ("semiconductor", 3), ("copper_wire", 10), ("screw", 4), ("iron_ingot", 10), ("battery", 10));
+        AddRecipe("navigation", 1, ("semiconductor", 3), ("copper_wire", 10), ("screw", 4), ("iron_ingot", 4), ("battery", 10)); // 철주괴 10 → 4 (트럭 재료 줄이기)
 
         // 화로 (부싯돌과 라이터 필요)
-        AddSmelt("iron_ingot", 1, ("metal", 3));
+        AddSmelt("iron_ingot", 1, ("metal", 2)); // 고철 3 → 2 (2026-12-07 사용자)
         AddSmelt("cooked_meat", 1, ("raw_meat", 1));
 
         AddTrade("canned_food", 1, ("metal", 2));
@@ -279,12 +287,13 @@ public static class ItemDatabase
         return def;
     }
 
-    // 가방·방어구는 장비 칸에 들어가서 무게가 0이다. 가방 아이콘도 2D bag 그림 대신 각 가방의 Tripo 모델 그림 (2026-12-04 아이콘 낡음 통일)
-    static void AddBackpack(string id, string name, ItemRarity rarity, float bonus) =>
-        Add(id, name, ItemCategory.Equipment, rarity, 0f, $"장비 칸에 메면 들 수 있는 무게 +{bonus:0.#}kg", slot: EquipSlot.Backpack).CarryBonus = bonus;
+    // 가방·방어구는 소지품에 있으면 weight만큼 무겁고, 장비 칸에 메거나 입으면 무게가 0이다 (장비 칸은 소지 무게에 들지 않는다).
+    // 전에는 늘 0 kg이었다: 장착이 소지 무게 덕이 되게 바꿈 (2026-12-06 사용자). 가방 아이콘도 2D bag 그림 대신 각 가방의 Tripo 모델 그림 (2026-12-04 아이콘 낡음 통일)
+    static void AddBackpack(string id, string name, ItemRarity rarity, float bonus, float weight) =>
+        Add(id, name, ItemCategory.Equipment, rarity, weight, $"장비 칸에 메면 들 수 있는 무게 +{bonus:0.#}kg", slot: EquipSlot.Backpack).CarryBonus = bonus;
 
-    static void AddArmor(string id, string name, ItemRarity rarity, int bonus) =>
-        Add(id, name, ItemCategory.Equipment, rarity, 0f, $"장비 칸에 입으면 최대 체력 +{bonus}", slot: EquipSlot.Armor).HealthBonus = bonus;
+    static void AddArmor(string id, string name, ItemRarity rarity, int bonus, float weight) =>
+        Add(id, name, ItemCategory.Equipment, rarity, weight, $"장비 칸에 입으면 최대 체력 +{bonus}", slot: EquipSlot.Armor).HealthBonus = bonus;
 
     static void AddMod(string id, string name, ItemRarity rarity, float weight, string slot, string desc, float damage = 0, float delayCut = 0, int shots = 0)
     {

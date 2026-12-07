@@ -76,8 +76,10 @@ public static class Tutorial
             s.TutorialStep = at + 1;
         }
         if (!GameSettings.Tips) { RefreshBeacon(true); return; } // 안내를 꺼 두었으면 조용히 진행만 센다
-        ProceduralAudio.Play2D(ProceduralAudio.Click(), 0.5f, 1.6f, SoundCategory.UI);
-        GameManager.Instance.UI.ShowMessage(Done ? "이제 혼자 해 나갈 수 있다. 트럭 부품을 모아 이 도시를 탈출하자." : $"<color=#d8a523>할 일 완료</color>  {c.Title}", 4f);
+        // 완료 알림은 화면에 보일 수 있을 때 띄운다 (UIManager.ShowMessageLater). 바로 띄우면 출발·복귀 연출과 로딩에 가려지거나, 같은 순간 뜨는
+        // '획득'·제작대 힌트·라디오 자막에 덮여 7단계 중 4단계에서 한 번도 보이지 않았다 (2026-12-06 점검). 딸깍 소리도 알림이 뜰 때 함께 낸다
+        string text = Done ? "이제 혼자 해 나갈 수 있다. 트럭 부품을 모아 이 도시를 탈출하자." : $"<color=#d8a523>할 일 완료</color>  {c.Title}";
+        GameManager.Instance.UI.ShowMessageLater(text, 4f, () => ProceduralAudio.Play2D(ProceduralAudio.Click(), 0.5f, 1.6f, SoundCategory.UI), () => GameSettings.Tips);
         RefreshBeacon(true);
     }
 
@@ -87,6 +89,7 @@ public static class Tutorial
     public const int HintGlass = 64, HintEcho = 128, HintFall = 256; // 탐험 목적지의 함정 (유리 조각·울림·추락)
     public const int HintCrawl = 512; // 판자로 막힌 출입구의 틈 (CrawlHint, 2026-11-20)
     public const int HintPower = 1024; // 전력이 처음 25% 아래로 떨어질 때 (2026-11-30)
+    public const int HintKeyGuide = 2048; // 게임을 시작하면 한 번: 조작키는 키 가이드에서 본다 (2026-12-06, 화면 아래 조작키 줄을 빼면서)
 
     // evt 사건으로 끝나는 할 일의 바로 다음 번호 (없으면 0). TutorialStep이 이 값 이상이면 그 일을 마친 것이다
     public static int StepAfter(string evt)
@@ -94,6 +97,17 @@ public static class Tutorial
         for (int i = 0; i < Steps.Length; i++)
             if (Steps[i].Event == evt) return i + 1;
         return 0;
+    }
+
+    // Hint와 같지만, 떠 있는 알림이 사라지고 화면이 보일 때 띄운다 (UIManager.ShowMessageLater). 실제로 2초 넘게 보인 뒤에야 본 것으로 친다
+    // (그 전에 다른 알림에 덮이면 다시 띄운다)
+    public static void HintLater(int bit, string text)
+    {
+        var s = State;
+        if (s == null || !GameSettings.Tips || (s.HintsSeen & bit) != 0) return;
+        GameManager.Instance.UI.ShowMessageLater("<color=#d8a523>힌트</color>  " + text, 6f, null,
+            () => GameSettings.Tips && State != null && (State.HintsSeen & bit) == 0,
+            () => { var st = State; if (st != null) st.HintsSeen |= bit; });
     }
 
     public static void Hint(int bit, string text)

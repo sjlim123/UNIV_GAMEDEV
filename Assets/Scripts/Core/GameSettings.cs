@@ -16,7 +16,11 @@ public static class GameSettings
     public static readonly string[] Level4Names = { "낮음", "중간", "높음", "매우 높음" };
     public static readonly string[] AntiAliasNames = { "꺼짐", "FXAA", "SMAA", "MSAA 2x", "MSAA 4x", "MSAA 8x" };
     public static readonly string[] AnisoNames = { "꺼짐", "2x", "4x", "8x", "16x" };
-    public static readonly int[] FpsOptions = { 30, 60, 120, 144, 0 };
+    // 최대 FPS 단계 (0 = 무제한). 2026-12-06 사용자: 30·60·144·240·무제한 (전에는 30·60·120·144·무제한)
+    public static readonly int[] FpsOptions = { 30, 60, 144, 240, 0 };
+    static readonly int[] OldFpsOptions = { 30, 60, 120, 144, 0 }; // 번호(set_fps)만 저장하던 예전 목록: 예전 저장을 값으로 옮길 때만 쓴다
+    public static string FpsName(int fps) => fps <= 0 ? "무제한" : fps.ToString();
+    public static int FpsLimit => FpsOptions[Mathf.Clamp(FpsIndex, 0, FpsOptions.Length - 1)];
     // 조준점: 모양·색·크기
     public static readonly string[] CrosshairStyleNames = { "점", "십자", "십자 + 점", "원", "원 + 점", "없음" };
     public static readonly string[] CrosshairColorNames = { "흰색", "초록", "노랑", "빨강", "하늘색" };
@@ -130,7 +134,11 @@ public static class GameSettings
         RenderScale = PlayerPrefs.GetFloat("set_renderScale", 1f);
         Brightness = PlayerPrefs.GetFloat("set_brightness", 1f);
         Fov = PlayerPrefs.GetFloat("set_fov", 70f);
-        FpsIndex = PlayerPrefs.GetInt("set_fps", 1);
+        // 최대 FPS는 값(set_fpsLimit)으로 저장한다 (단계 목록이 바뀌어도 고른 값이 엉뚱하게 바뀌지 않게). 번호(set_fps)만 있던 예전 저장은
+        // 예전 목록으로 값을 읽어 가장 가까운 단계로 옮긴다 (120 → 144)
+        int fpsValue = PlayerPrefs.HasKey("set_fpsLimit") ? PlayerPrefs.GetInt("set_fpsLimit")
+            : OldFpsOptions[Mathf.Clamp(PlayerPrefs.GetInt("set_fps", 1), 0, OldFpsOptions.Length - 1)];
+        FpsIndex = NearestFps(fpsValue);
         VSync = PlayerPrefs.GetInt("set_vsync", 1) == 1;
         ShowFps = PlayerPrefs.GetInt("set_showFps", 0) == 1;
         Fullscreen = PlayerPrefs.GetInt("set_fullscreen", 1) == 1;
@@ -180,7 +188,7 @@ public static class GameSettings
         PlayerPrefs.SetFloat("set_renderScale", RenderScale);
         PlayerPrefs.SetFloat("set_brightness", Brightness);
         PlayerPrefs.SetFloat("set_fov", Fov);
-        PlayerPrefs.SetInt("set_fps", FpsIndex);
+        PlayerPrefs.SetInt("set_fpsLimit", FpsLimit);
         PlayerPrefs.SetInt("set_vsync", VSync ? 1 : 0);
         PlayerPrefs.SetInt("set_showFps", ShowFps ? 1 : 0);
         PlayerPrefs.SetInt("set_fullscreen", Fullscreen ? 1 : 0);
@@ -196,6 +204,24 @@ public static class GameSettings
         PlayerPrefs.SetInt("set_crossColor", CrosshairColor);
         PlayerPrefs.SetInt("set_crossSize", CrosshairSize);
         PlayerPrefs.Save();
+    }
+
+    // 값에 가장 가까운 최대 FPS 단계 번호 (0 이하 = 무제한)
+    static int NearestFps(int value)
+    {
+        int best = System.Array.IndexOf(FpsOptions, 0);
+        if (value <= 0) return best < 0 ? FpsOptions.Length - 1 : best;
+        best = -1;
+        for (int i = 0; i < FpsOptions.Length; i++)
+            if (FpsOptions[i] > 0 && (best < 0 || Mathf.Abs(FpsOptions[i] - value) < Mathf.Abs(FpsOptions[best] - value))) best = i;
+        return Mathf.Max(0, best);
+    }
+
+    // 모니터 주사율 (Hz, 반올림). 읽지 못하면 60
+    public static int MonitorHz()
+    {
+        double hz = Screen.currentResolution.refreshRateRatio.value;
+        return hz > 1 ? Mathf.RoundToInt((float)hz) : 60;
     }
 
     // 소리 종류별 음량 (0~1)
@@ -216,9 +242,14 @@ public static class GameSettings
     // 화면 모드, FPS 제한, 음량, 렌더 해상도처럼 씬과 상관없는 설정 (URP 설정 파일·품질 설정·텍스처 단계)
     public static void ApplyGlobal()
     {
+        // 수직 동기화: 켜면 모니터 주사율에 맞추고 최대 FPS는 쓰지 않는다. 끄면 최대 FPS(무제한이면 묶지 않음)를 따른다.
+        // 빌드에서는 vSyncCount가 맡는다 (켜져 있으면 PC에서 targetFrameRate는 무시되므로 -1로 비운다).
+        // 에디터 플레이는 Unity가 vSyncCount를 무시하고 게임 뷰의 'VSync (Game view only)'만 따른다. 그래서 전에는 켜고 꺼도 최대 FPS(기본 60)에
+        // 묶인 채 아무 변화가 없었다 (2026-12-06 '수직 동기화가 작동하지 않는다'). 에디터에서는 주사율로 프레임을 묶어 빌드와 같은 빠르기로 보이게 한다
         QualitySettings.vSyncCount = VSync ? 1 : 0;
-        int fps = FpsOptions[Mathf.Clamp(FpsIndex, 0, FpsOptions.Length - 1)];
-        Application.targetFrameRate = fps == 0 ? -1 : fps;
+        int fps = FpsLimit;
+        if (VSync) Application.targetFrameRate = Application.isEditor ? MonitorHz() : -1;
+        else Application.targetFrameRate = fps <= 0 ? -1 : fps;
         if (!Application.isEditor)
             Screen.fullScreenMode = Fullscreen ? FullScreenMode.FullScreenWindow : FullScreenMode.Windowed;
         // 전체 음량을 100%로 둬도 실제 출력은 81% (처음 시작한 사람이 놀라지 않게 10%씩 두 번 낮춤, 사용자 요청)
@@ -334,6 +365,10 @@ public static class GameSettings
         em.rateOverTimeMultiplier = baseRate * ParticleScale;
     }
 
+    // 씬을 연 뒤 다른 스크립트가 주변광을 바꿨으면(날씨) 그 값을 새 기준으로 삼는다. current는 지금 화면의 주변광(밝기 설정이 이미 곱해진 값).
+    // 이렇게 하지 않으면 탐험 중 설정을 하나만 바꿔도 ApplyScene이 날씨 전 값으로 덮어써 안개·비 오는 날이 밝아지고 한파의 푸른 기운이 사라졌다 (2026-12-06 점검)
+    public static void RecaptureAmbient(Color current) => baseAmbient = Brightness > 0f ? current / Brightness : current;
+
     // 씬이 열릴 때 그 씬의 원래 밝기·그림자 값을 기억해 둔다
     public static void CaptureScene()
     {
@@ -404,7 +439,9 @@ public static class GameSettings
         var cam = Camera.main;
         if (cam != null)
         {
-            cam.fieldOfView = Fov;
+            // 시야각 설정은 1인칭 카메라에만 (플레이어가 있는 씬). 메인 메뉴 배경처럼 씬이 구도를 정해 둔 카메라는 건드리지 않는다
+            // (2026-12-06 점검: 메뉴 배경의 FOV 55가 늘 설정값 70으로 덮였다. 컷씬·엔딩은 매 프레임 제 값을 다시 써서 원래 상관없었다)
+            if (PlayerController.Instance != null) cam.fieldOfView = Fov;
             var data = cam.GetUniversalAdditionalCameraData();
             // 계산이 깨진 점(NaN)을 검게 지운다: 그대로 두면 빛 번짐(블룸)이 한 점을 화면만 한 하얀 덩어리로 키워 번쩍인다 (11-27 '사진 플래시' 버그)
             data.stopNaN = true;

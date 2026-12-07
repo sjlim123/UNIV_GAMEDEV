@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 // 소리 종류 (설정 → 소리에서 종류마다 음량을 따로 정한다. 전체 음량은 AudioListener가 한꺼번에 줄인다)
@@ -29,6 +30,22 @@ public class AudioCategory : MonoBehaviour
         tag.source = src;
         tag.category = category;
         return src;
+    }
+
+    static readonly List<AudioCategory> found = new List<AudioCategory>();
+
+    // 코드가 정한 원래 음량 (종류 음량을 곱하기 전). 소리 크기를 읽어 조금씩 바꾸는 코드는 source.volume 대신 이것을 읽는다:
+    // source.volume에는 이미 종류 음량이 곱해져 있어서, 그것을 읽어 더하거나 곱해 다시 쓰면 LateUpdate가 그 값을 새 기준으로 삼아
+    // 종류 음량이 매 프레임 겹쳐 곱해진다 (2026-12-06 점검: 효과음·환경음을 90%만 해도 도입 컷씬의 심장 소리·바람이 거의 들리지 않았다).
+    // 이번 프레임에 코드가 새 값을 이미 썼으면 그 값을, 종류가 붙지 않은 소리면 source.volume을 그대로 돌려준다
+    public static float BaseVolume(AudioSource src)
+    {
+        if (src == null) return 0f;
+        src.GetComponents(found);
+        foreach (var c in found)
+            if (c.source == src)
+                return c.applied >= 0 && Mathf.Approximately(src.volume, c.applied) ? c.baseVolume : src.volume;
+        return src.volume;
     }
 
     public static bool IsTagged(AudioSource src)

@@ -318,7 +318,8 @@ public partial class UIManager
     // ---------- 할 일 판 (왼쪽 위, 날씨 명판이 있으면 그 아래) ----------
     // 참고 이미지(2026-11-05 저녁, 사용자 제공) 꼴: 어두운 반투명 판 → 핏빛 띠에 목적 → 붉은 점이 찍힌 어두운 띠에 지금 있는 곳 →
     // 마름모 표식 + 할 일 + 오른쪽 진행 수치 세 줄(끝낸 일은 속이 찬 마름모와 바랜 글, 지금 할 일은 밝게, 다음 일은 옅게) → 지금 할 일 바로 아래 이유 한 줄.
-    // 내용은 Tutorial이 정한다 (안내가 끝나면 트럭 부품 진행도와 남은 턴). Tip 스위치가 꺼지면 판 전체가 사라진다
+    // 내용은 Tutorial이 정한다 (안내가 끝나면 트럭 부품 진행도와 남은 턴). Tip 스위치가 꺼지면 판 전체가 사라진다.
+    // 판 아래쪽에는 늘 트럭에 필요한 부품 목록(부품마다 넣은 수 / 필요 수, 두 칸씩)이 붙는다 (2026-12-06: 희귀도 표시를 없애고 대신 둠)
 
     const int ObjRows = 3;
     const float ObjW = 400f;
@@ -327,6 +328,11 @@ public partial class UIManager
     readonly Image[] objMarks = new Image[ObjRows];
     readonly UnityEngine.UI.Text[] objTitles = new UnityEngine.UI.Text[ObjRows], objProgress = new UnityEngine.UI.Text[ObjRows];
     string objectiveShown;
+    // 트럭 부품 목록: 구분선 + 머리글(오른쪽에 넣은 수 합계) + 부품마다 마름모·이름·넣은 수/필요 수
+    Image truckLine;
+    UnityEngine.UI.Text truckHead, truckTotal;
+    Image[] truckMarks;
+    UnityEngine.UI.Text[] truckNames, truckCounts;
 
     void BuildObjectivePanel(Transform h)
     {
@@ -403,6 +409,45 @@ public partial class UIManager
         // 지금 할 일의 이유 (그 줄 바로 아래, 옅게)
         objWhy = NewText(objectivePanel, "", 16, TextAnchor.UpperLeft, PaleDim); // 이유 줄: 12px·옅은 색은 720p에서 뭉개졌다
         Place(objWhy.rectTransform, new Vector2(0, 1), new Vector2(40, -100), new Vector2(344, 30));
+
+        // 트럭 부품 목록 (자리는 UpdateObjectivePanel이 할 일 줄 아래에 정한다)
+        truckLine = NewRect("TruckLine", objectivePanel).gameObject.AddComponent<Image>();
+        var lrt = truckLine.rectTransform;
+        lrt.anchorMin = new Vector2(0, 1);
+        lrt.anchorMax = new Vector2(1, 1);
+        lrt.pivot = new Vector2(0.5f, 0.5f);
+        lrt.sizeDelta = new Vector2(-32, 1);
+        truckLine.color = new Color(PaleDim.r, PaleDim.g, PaleDim.b, 0.25f);
+        truckLine.raycastTarget = false;
+        truckHead = NewText(objectivePanel, "트럭에 필요한 부품", 16, TextAnchor.MiddleLeft, PaleDim, FontSemiBold);
+        Place(truckHead.rectTransform, new Vector2(0, 1), new Vector2(16, -200), new Vector2(260, 22));
+        truckHead.rectTransform.pivot = new Vector2(0, 0.5f);
+        truckTotal = NewText(objectivePanel, "", 14, TextAnchor.MiddleRight, PaleDim, FontMono);
+        Place(truckTotal.rectTransform, new Vector2(1, 1), new Vector2(-16, -200), new Vector2(80, 22));
+        truckTotal.rectTransform.pivot = new Vector2(1, 0.5f);
+        int parts = ItemDatabase.TruckParts.Count;
+        truckMarks = new Image[parts];
+        truckNames = new UnityEngine.UI.Text[parts];
+        truckCounts = new UnityEngine.UI.Text[parts];
+        for (int i = 0; i < parts; i++)
+        {
+            var mark = NewRect("TruckMark" + i, objectivePanel).gameObject.AddComponent<Image>();
+            Place(mark.rectTransform, new Vector2(0, 1), new Vector2(22, -220), new Vector2(11, 11));
+            mark.rectTransform.pivot = new Vector2(0.5f, 0.5f);
+            mark.sprite = UIStyle.Diamond;
+            mark.raycastTarget = false;
+            truckMarks[i] = mark;
+            var t = NewText(objectivePanel, "", 16, TextAnchor.MiddleLeft, Pale);
+            Place(t.rectTransform, new Vector2(0, 1), new Vector2(36, -220), new Vector2(120, 22));
+            t.rectTransform.pivot = new Vector2(0, 0.5f);
+            t.horizontalOverflow = HorizontalWrapMode.Overflow;
+            t.gameObject.AddComponent<Shadow>().effectColor = new Color(0, 0, 0, 0.7f);
+            truckNames[i] = t;
+            var p = NewText(objectivePanel, "", 14, TextAnchor.MiddleRight, PaleDim, FontMono);
+            Place(p.rectTransform, new Vector2(0, 1), new Vector2(190, -220), new Vector2(48, 22));
+            p.rectTransform.pivot = new Vector2(1, 0.5f);
+            truckCounts[i] = p;
+        }
     }
 
     void UpdateObjectivePanel()
@@ -412,7 +457,11 @@ public partial class UIManager
         objectivePanel.anchoredPosition = new Vector2(24, weatherPanel != null && weatherPanel.gameObject.activeSelf ? -92f : -24f);
         bool shelter = GameManager.Instance != null && GameManager.Instance.InShelter;
         var here = Destinations.Current ?? Destinations.Default; // 지금 있는 탐험 목적지 (목적지가 아닌 씬에서는 도시 줄)
-        string key = Tutorial.StepIndex + "|" + Tutorial.Line + "|" + shelter + "|" + here.Id;
+        // 트럭에 넣은 부품 수가 바뀌어도 다시 그린다 (부품마다 0~7을 8진수 한 자리로)
+        var st = GameManager.Instance != null ? GameManager.Instance.State : null;
+        int truckKey = 0;
+        if (st != null) foreach (var kv in ItemDatabase.TruckParts) truckKey = truckKey * 8 + Mathf.Min(st.Truck.Count(kv.Key), 7);
+        string key = Tutorial.StepIndex + "|" + Tutorial.Line + "|" + shelter + "|" + here.Id + "|" + truckKey;
         if (key == objectiveShown) return;
         objectiveShown = key;
 
@@ -472,6 +521,39 @@ public partial class UIManager
             }
             else y -= 24;
         }
+
+        // 트럭에 필요한 부품 (안내 중에도, 끝난 뒤에도): 구분선 → 머리글·합계 → 두 칸씩 (다 넣은 부품은 속이 찬 초록 마름모)
+        float lineY = y + 4f;
+        truckLine.rectTransform.anchoredPosition = new Vector2(0, lineY);
+        float headY = lineY - 16f;
+        truckHead.rectTransform.anchoredPosition = new Vector2(16, headY);
+        truckTotal.rectTransform.anchoredPosition = new Vector2(-16, headY);
+        const float cellW = (ObjW - 16f) / 2f;
+        float rowY = headY - 24f;
+        int haveAll = 0, needAll = 0, col = 0, idx2 = 0;
+        foreach (var kv in ItemDatabase.TruckParts)
+        {
+            int have = st != null ? Mathf.Min(st.Truck.Count(kv.Key), kv.Value) : 0;
+            haveAll += have;
+            needAll += kv.Value;
+            bool done = have >= kv.Value;
+            float x = col * cellW;
+            var c = done ? AddedColor : have > 0 ? Pale : new Color(PaleDim.r, PaleDim.g, PaleDim.b, 0.85f);
+            truckMarks[idx2].sprite = done ? UIStyle.DiamondFilled : UIStyle.Diamond;
+            truckMarks[idx2].color = c;
+            truckMarks[idx2].rectTransform.anchoredPosition = new Vector2(22 + x, rowY);
+            truckNames[idx2].text = ItemDatabase.Name(kv.Key);
+            truckNames[idx2].color = c;
+            truckNames[idx2].rectTransform.anchoredPosition = new Vector2(36 + x, rowY);
+            truckCounts[idx2].text = have + "/" + kv.Value;
+            truckCounts[idx2].color = done ? AddedColor : PaleDim;
+            truckCounts[idx2].rectTransform.anchoredPosition = new Vector2(cellW - 2 + x, rowY);
+            idx2++;
+            if (++col == 2) { col = 0; rowY -= 22f; }
+        }
+        if (col != 0) rowY -= 22f;
+        truckTotal.text = Tutorial.Done ? "" : haveAll + "/" + needAll; // 안내가 끝나면 첫 할 일 줄이 같은 합계를 보여 주므로 한 번만
+        y = rowY;
         objectivePanel.sizeDelta = new Vector2(ObjW, -y + 2);
     }
 
@@ -536,53 +618,8 @@ public partial class UIManager
         compassText.color = red ? c : Pale;
     }
 
-    // ---------- 조작키 안내 줄 (화면 아래 가운데) ----------
-    // 2026-11-19 (멘토링 3, 안내 고정 규칙): 씬에 들어오고 9초 뒤 1.2초에 걸쳐 사라지던 것을 고정했다. Tip이 켜져 있는 동안 그 자리에 그대로 있고,
-    // Tip을 끄면 바로 사라진다. 창·일시정지·컷씬·잠자기 같은 전환 중에는 이 키들을 쓸 수 없으니 감춘다 (PlayerController.InputBlocked, 움직임 없이 바로)
-
-    UnityEngine.UI.Text keyHints;
-    int keyHintKeys = int.MinValue; // 글을 만들 때의 키 설정 (조작법 창에서 키를 바꾸면 글을 다시 만든다)
-
-    void BuildKeyHints(Transform h)
-    {
-        keyHints = NewText(h, "", 17, TextAnchor.MiddleCenter, Pale, FontSemiBold);
-        Place(keyHints.rectTransform, new Vector2(0.5f, 0), new Vector2(0, 148), new Vector2(1200, 26));
-        keyHints.gameObject.AddComponent<Outline>().effectColor = new Color(0, 0, 0, 0.8f);
-        keyHints.gameObject.SetActive(false);
-    }
-
-    // 지금 키 설정으로 글을 채운다 (씬에 들어올 때와 HUD가 켜질 때 부른다). 보이고 숨는 것은 UpdateKeyHints가 정한다
-    public void ShowKeyHints()
-    {
-        if (keyHints == null) return;
-        keyHintKeys = int.MinValue;
-        RefreshKeyHintText();
-    }
-
-    void RefreshKeyHintText()
-    {
-        int keys = 17;
-        keys = keys * 31 + KeyBindings.Get(GameAction.Interact);
-        keys = keys * 31 + KeyBindings.Get(GameAction.DropItem);
-        keys = keys * 31 + KeyBindings.Get(GameAction.Inventory);
-        keys = keys * 31 + KeyBindings.Get(GameAction.Flashlight);
-        keys = keys * 31 + KeyBindings.Get(GameAction.Run);
-        keys = keys * 31 + KeyBindings.Get(GameAction.Crouch);
-        keys = keys * 31 + KeyBindings.Get(GameAction.Attack);
-        if (keys == keyHintKeys) return;
-        keyHintKeys = keys;
-        string K(GameAction a) => KeyBindings.Label(a);
-        keyHints.text = $"{K(GameAction.Interact)}  줍기·사용        {K(GameAction.DropItem)}  버리기        {K(GameAction.Inventory)}  소지품        {K(GameAction.Flashlight)}  손전등 켜기·끄기        {K(GameAction.Run)}  달리기        {K(GameAction.Crouch)}  앉기        {K(GameAction.Attack)}  공격";
-    }
-
-    void UpdateKeyHints()
-    {
-        if (keyHints == null) return;
-        var pc = PlayerController.Instance;
-        bool show = GameSettings.Tips && pc != null && !pc.InputBlocked;
-        if (keyHints.gameObject.activeSelf != show) keyHints.gameObject.SetActive(show);
-        if (show) RefreshKeyHintText();
-    }
+    // 조작키 안내 줄(화면 아래 가운데, 핫바 위)은 2026-12-06 사용자 요청으로 뺐다. 조작키는 일시정지 → '조작법'(키 가이드)에서 본다.
+    // 새 게임을 시작하면 그 안내를 한 번 띄운다 (Tutorial.HintKeyGuide, ShelterLights)
 
     static readonly string[] DangerNames = { "낮음", "보통", "높음", "매우 높음", "극도" };
 
@@ -675,7 +712,6 @@ public partial class UIManager
         float dt = Time.unscaledDeltaTime;
         hudIntro = Mathf.Min(1f, hudIntro + dt / 0.7f);
         float intro = 1 - Ease(hudIntro);
-        UpdateKeyHints();
         if (hotbarTray != null) hotbarTray.anchoredPosition = new Vector2(0, 14 - 140 * intro);
         if (hotbarBar != null) hotbarBar.anchoredPosition = new Vector2(0, 30 - 140 * intro);
         if (flashBox != null) ((RectTransform)flashBox.transform).anchoredPosition = new Vector2(-28 + 320 * intro, 48);

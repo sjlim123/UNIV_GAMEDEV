@@ -28,7 +28,7 @@ public static partial class GameSceneBuilder
         M["radioDial"] = Emissive("M_RadioDial", new Color(1f, 0.78f, 0.45f), new Color(1.6f, 0.95f, 0.4f));
         M["radioLed"] = Emissive("M_RadioLed", new Color(0.3f, 1f, 0.4f), new Color(0.3f, 2.2f, 0.5f));
         // 화로 화구 안의 불·숯 (Furnace가 발광 세기를 바꾼다)
-        M["furnaceFire"] = Emissive("M_FurnaceFire", new Color(1f, 0.45f, 0.12f), new Color(5f, 1.7f, 0.35f));
+        M["furnaceFire"] = Emissive("M_FurnaceFire", new Color(1f, 0.45f, 0.12f), new Color(5.25f, 1.785f, 0.3675f)); // 2026-12-06 사용자: 화로 5% 더 밝게 (예전 5, 1.7, 0.35)
         M["furnaceCoal"] = Emissive("M_FurnaceCoal", new Color(0.25f, 0.07f, 0.03f), new Color(1.8f, 0.4f, 0.08f));
         // 발전기 (주철·칠 벗겨진 틀·철창 안 불빛·달아오른 배기관·계기 글자판·바닥 기름), 발전기실 미닫이 철문 (어둡고 녹슨 강판)
         M["genIron"] = TexMat("M_GeneratorIron", "rusty_metal_02", new Color(0.28f, 0.28f, 0.29f), 0.4f, 0.65f);

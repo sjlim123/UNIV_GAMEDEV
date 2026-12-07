@@ -55,6 +55,7 @@ MonoBehaviour:
   redNightDamage: 3
   redNightInterval: 3
   itemSpawnChance: 0.45
+  itemDropMultiplier: 1.03
   startZombies: 3
   maxZombies: 10
   dogCount: 2
@@ -78,7 +79,7 @@ MonoBehaviour:
   coatColdDrainMultiplier: 0.5
   zombie:
     displayName: "\uAC10\uC5FC\uC790"
-    health: 100
+    health: 120
     damage: 12
     speed: 8
     attackDelay: 1.6
@@ -92,14 +93,14 @@ MonoBehaviour:
     fromTurn: 5
   rangedZombie:
     displayName: "\uC6D0\uAC70\uB9AC \uAC10\uC5FC\uC790"
-    health: 150
+    health: 90
     damage: 10
     speed: 8
     attackDelay: 3
     fromTurn: 8
   heavyZombie:
     displayName: "\uAC70\uB300 \uAC10\uC5FC\uC790"
-    health: 300
+    health: 230
     damage: 30
     speed: 8
     attackDelay: 3
@@ -113,7 +114,7 @@ MonoBehaviour:
     fromTurn: 1
   raider:
     displayName: "\uC57D\uD0C8\uC790"
-    health: 100
+    health: 80
     damage: 15
     speed: 10
     attackDelay: 1

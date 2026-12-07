@@ -28,6 +28,10 @@ public partial class CutsceneDirector
     Vector3 collapseHome, doorForward, heliPrev, releaseLocalL, releaseLocalR;   // 손을 뗀 자리 (사람 기준)
     Quaternion releaseRotL, releaseRotR;
     float contactAt = -1f;
+    // 2026-12-07: 카메라가 겨누는 머리는 사람 기준 자리(걸음 출렁임·기울기)를 0.25초쯤 늦게 따라간다 / 길모퉁이에서 도는 쪽으로 기울기
+    Vector3 camHeadOff;
+    bool camHeadInit;
+    float cornerLean, prevRunYaw;
     Transform heliPool, heliBeam;        // 탐조등 웅덩이(땅 위 둥근 빛)와 빛기둥
     Quaternion collapseHomeRot;
     Transform heli;
@@ -189,6 +193,10 @@ public partial class CutsceneDirector
         actor.Set(CutsceneActor.Mode.Run, 0.3f);
         actor.RunAmount = 0;
         runLeg = 0;
+        camHeadInit = false;
+        cornerLean = 0f;
+        prevRunYaw = actor.transform.eulerAngles.y;
+        actor.BodyAdd = Vector3.zero;
         for (int i = 0; i < 2; i++) { doorAngle[i] = 0; doorVel[i] = 0; }
         doorPushed = doorReleased = doorCrossed = collapsed = farBlasted = false;
         pushWeight = 0;
@@ -221,6 +229,7 @@ public partial class CutsceneDirector
     {
         if (shot != 3)
         {
+            if (actor != null) actor.BodyAdd = Vector3.zero; // 길모퉁이 기울기를 남기지 않는다
             if (lobbyDust != null) lobbyDust.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
             if (doorDust != null) doorDust.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
             if (collapsePlume != null) collapsePlume.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
@@ -265,10 +274,16 @@ public partial class CutsceneDirector
                 actorYaw = actor.transform.eulerAngles.y;
             }
         }
-        // 땅 높이를 따라간다 (로비 바닥 → 계단 → 인도 → 길 → 터널 바닥)
-        if (Physics.Raycast(pos + Vector3.up * 1.6f, Vector3.down, out var hit, 4f, ~0, QueryTriggerInteraction.Ignore))
-            pos.y = Mathf.Lerp(pos.y, hit.point.y, Mathf.Clamp01(dt * 14f));
+        // 땅 높이를 따라간다 (로비 바닥 → 계단 → 인도 → 길 → 터널 바닥). 길 위 잔해 덩어리는 땅으로 치지 않는다 (12-07: 덩어리 위로 몸이 최대 66 cm 튀었다)
+        if (GroundBelow(pos + Vector3.up * 1.6f, 4f, out var groundY))
+            pos.y = Mathf.Lerp(pos.y, groundY, Mathf.Clamp01(dt * 14f));
         actor.transform.position = pos;
+        // 길모퉁이를 돌 때 도는 쪽으로 몸을 기울인다 (돌림 빠르기에 비례, 최대 8°, 2026-12-07). 오른쪽으로 돌면 오른쪽으로 기운다
+        float yawNow = actor.transform.eulerAngles.y;
+        float yawRate = dt > 0f ? Mathf.DeltaAngle(prevRunYaw, yawNow) / dt : 0f;
+        prevRunYaw = yawNow;
+        cornerLean = Mathf.Lerp(cornerLean, Mathf.Clamp(-yawRate * 0.03f, -8f, 8f) * actor.RunAmount, 1f - Mathf.Exp(-dt * 8f));
+        actor.BodyAdd = new Vector3(0f, 0f, cornerLean);
 
         // 문 밀기: 다가가며 양손을 뻗고, 닿으면 문짝에 힘을 주고, 문이 열리면 손을 거둔다
         if (!doorReleased)
@@ -343,7 +358,12 @@ public partial class CutsceneDirector
         Dark = Mathf.Max(1f - t / 0.6f, Window(t, ShotLength[3] - 1.4f, ShotLength[3] - 0.2f));
         if (breath != null) breath.volume = Mathf.Lerp(0.3f, 0.45f, Window(t, 0f, 6f)) * (1 - Dark);
 
-        var head = actor.Rig.Head.position;
+        // 카메라가 겨누는 머리 (2026-12-07): 사람 기준 머리 자리를 0.25초쯤 늦게 따라간다. 머리를 그대로 겨누면 걸음마다 오르내리고 기우는 몸이
+        // 카메라 회전에 지워져, 화면에서는 머리가 한 점에 박히고 다리와 배경만 움직이는 인형처럼 보였다 (앞으로 가는 거리는 늦추지 않는다)
+        var headOff = actor.Rig.Head.position - actor.transform.position;
+        if (!camHeadInit) { camHeadOff = headOff; camHeadInit = true; }
+        camHeadOff = Vector3.Lerp(camHeadOff, headOff, 1f - Mathf.Exp(-dt / 0.25f));
+        var head = actor.transform.position + camHeadOff;
         var fwd = actor.transform.forward;
         var right = actor.transform.right;
         if (t < TunnelCamAt)
@@ -378,6 +398,25 @@ public partial class CutsceneDirector
             handheld = 0.55f;
         }
         return moved;
+    }
+
+    static readonly RaycastHit[] groundHits = new RaycastHit[12];
+
+    // 아래로 재어 가장 가까운 땅 (잔해 덩어리·사람 몸은 뺀다). 땅의 높이와 콜라이더를 돌려준다
+    bool GroundBelow(Vector3 from, float dist, out float y) => GroundBelow(from, dist, out y, out _);
+
+    bool GroundBelow(Vector3 from, float dist, out float y, out Collider col)
+    {
+        int n = Physics.RaycastNonAlloc(from, Vector3.down, groundHits, dist, ~0, QueryTriggerInteraction.Ignore);
+        float best = float.MaxValue;
+        y = 0f; col = null;
+        for (int i = 0; i < n; i++)
+        {
+            var h = groundHits[i];
+            if (CutsceneActor.IsDebris(h.collider) || (actor != null && h.collider.transform.IsChildOf(actor.transform))) continue;
+            if (h.distance < best) { best = h.distance; y = h.point.y; col = h.collider; }
+        }
+        return col != null;
     }
 
     // 손바닥을 문짝 안쪽 면의 밀대 자리에 붙인다 (문이 돌면 손도 따라간다). 손가락은 위로, 팔꿈치는 바깥 아래로
