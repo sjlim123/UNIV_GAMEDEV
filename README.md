@@ -4,9 +4,9 @@
 
 서울 민방위 대피소를 나와 5분씩 폐허를 뒤지는 1인칭 서바이벌 게임
 
-[![실행 영상 보기 (유튜브, 6분 30초)](.github/readme/video.jpg)](https://youtu.be/pQUajGZA8FQ)
+[![실행 영상 보기 (유튜브, 6분 30초)](.github/readme/video.jpg)](https://youtu.be/g0eNEkKrcf4)
 
-**▶ [실행 영상 보기 (유튜브, 6분 30초)](https://youtu.be/pQUajGZA8FQ)** — 0.7.0 빌드로 메인 메뉴부터 102동 보스 3명, 두 엔딩까지 담았습니다.
+**▶ [실행 영상 보기 (유튜브, 6분 30초)](https://youtu.be/g0eNEkKrcf4)** — 0.8.0 빌드로 메인 메뉴부터 102동 보스 3명, 두 엔딩까지 담았습니다.
 
 - 팀: Team_31 벙커랩 (AI:ON 2026, T-2026-0031)
 - 플랫폼: PC (Windows 64비트)
