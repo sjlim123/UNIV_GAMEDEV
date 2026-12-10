@@ -51,4 +51,38 @@ public partial class PlayerHands
         float move = Mathf.Clamp(best - SeatGap, -SeatMax, SeatMax);
         model.localPosition = pos - n * move;
     }
+
+    // ---------- 손 자리 보정 (2026-12-10 손 뚫림 재설계) ----------
+    // 아이템마다 물건이 손 안에 놓이는 자리(HeldSpec.GripShift·GripTwist)와 매단 물건의 손 경첩(HeldSpec.HangHinge)을 더한다. 손가락 감기(HandRig)와 Squeeze는 그대로.
+    // 끄면(false, 메뉴 Tools/핵폭발 생존/손 자리 보정 켜기·끄기) NudgeGrip·HingeRot·Attach Hook이 모두 0.8.0 식 그대로다
+    public static bool PlacementFix = true;
+
+    // Hook(과 Power) 손잡이가 놓이는 손 좌표 자리 (Attach의 식 그대로)
+    static Vector3 HookAt(HandRig rig, HeldSpec s)
+    {
+        float r = s.Radius * s.Scale;
+        return new Vector3(-rig.Side * (0.012f + rig.PalmGap + r - 0.004f * Mathf.Clamp01(s.Squeeze)), 0, 0.07f - 0.004f * Mathf.Clamp01(s.Squeeze));
+    }
+
+    // 매단 물건: 손과 팔을 손잡이 축(손 좌표 PowerAxis) 둘레로 돌리는 경첩
+    static Quaternion HingeRot(HeldSpec s) =>
+        PlacementFix && s != null && s.Grip == GripKind.Hook && s.HangHinge != 0 ? Quaternion.AngleAxis(s.HangHinge, PowerAxis) : Quaternion.identity;
+
+    // Attach 다음, SeatOnPalm 앞: 물건을 쥐는 자리 둘레로 돌리고(GripTwist) 손 좌표로 옮긴다(GripShift). SeatOnPalm이 그 뒤 손바닥 닿음을 다시 맞춘다
+    static void NudgeGrip(HandRig rig, Transform model, HeldSpec s)
+    {
+        if (!PlacementFix || model == null || s == null || (s.GripShift == Vector3.zero && s.GripTwist == Vector3.zero)) return;
+        float side = rig.Side;
+        var rot = model.localRotation;
+        var pos = model.localPosition;
+        Vector3 pivot;
+        if (s.Grip == GripKind.Power || s.Grip == GripKind.Hook)
+            pivot = pos + rot * ((s.Point + s.Axis.normalized * s.Slide) * s.Scale); // 쥐는 자리 (손 좌표)
+        else
+            pivot = new Vector3(-side * (0.012f + rig.PalmGap), 0, 0.062f);         // 손바닥 가운데
+        var shift = new Vector3(s.Grip == GripKind.Hook ? side * s.GripShift.x : 0f, s.GripShift.y, s.GripShift.z);
+        var q = Quaternion.Euler(s.GripTwist.x, s.GripTwist.y * side, s.GripTwist.z * side);
+        model.localRotation = q * rot;
+        model.localPosition = pivot + q * (pos - pivot) + shift;
+    }
 }

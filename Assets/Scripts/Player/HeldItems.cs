@@ -62,6 +62,10 @@ public class HeldSpec
     public Vector3 CarryEuler;      // 화면에서 본 물건 돌림 (도). 0 = 아이템 +z가 앞(화면 안쪽), +y가 위. 화면 ±x를 보는 두 옆면에 손바닥이 닿는다
     public Vector3 CarryPalmR, CarryPalmL; // 손바닥이 닿는 겉면 자리 (Tripo 모델 아이템 좌표 m). 0이면 경계 상자 옆면에서 저절로 (코드 모델은 늘). 프리팹 표시 CarryPalmR·CarryPalmL이 있으면 그것
     public Bounds[] CarryBoxes;     // 손가락이 닿는 상자들 (Tripo 모델 아이템 좌표). null이면 경계 상자를 두 손바닥 면까지 줄인 것 하나
+    // 손 자리 보정 (2026-12-10 손 뚫림 재설계, PlayerHands.PlacementFix·NudgeGrip·HingeRot). 모두 0이면 0.8.0과 같다. 값은 편집기 탐색 도구(Assets/Editor/HeldPlacementSearch.cs)가 정한다
+    public Vector3 GripShift;       // 손 좌표 m: y + 엄지 쪽, z + 손가락 쪽, x는 Hook만 (손등 쪽 +, Side를 곱함. Power·Palm·Edge는 SeatOnPalm이 다시 앉혀 x를 무시)
+    public Vector3 GripTwist;       // 도: 쥐는 자리를 중심으로 돌린다 (왼손이면 y·z를 Side로 뒤집는다)
+    public float HangHinge;         // 도: Hook 쥐기 전용. 손과 팔을 손잡이 축(손 좌표 PowerAxis) 둘레로 돌린다 (물건은 화면 아래로 똑바로 매달린 채)
 
     public HeldSpec Clone() => (HeldSpec)MemberwiseClone();
 }
@@ -113,15 +117,18 @@ public static class HeldItems
         specs["alloy_bat"] = Power(HoldPose.Upright, bat.Point, bat.Axis, bat.Second, bat.Radius, bat.Scale);
         // 망치: 자루 아래쪽을 쥐고 때리는 면(-x)이 앞으로
         specs["hammer"] = Power(HoldPose.Upright, new Vector3(0, 0.025f, -0.09f), Vector3.forward, Vector3.left, 0.0175f);
+        specs["hammer"].GripShift = new Vector3(0f, 0.0075f, 0f); specs["hammer"].GripTwist = new Vector3(6f, 8f, 3.5f); // 손 자리 보정 (12-11 탐색, 14_뚫림재설계/search_rigid-b.md)
         // 단검: 손잡이를 쥐고 날을 앞으로 겨눈다 (날 끝이 엄지 쪽, 칼날이 위아래)
         specs["dagger"] = Power(HoldPose.Knife, new Vector3(0, 0.02f, -0.005f), Vector3.forward, Vector3.right, 0.016f);
         // 새총: 손잡이를 쥐고 갈래를 세운다. 가죽 주머니(+z)는 내 쪽으로
         specs["slingshot"] = Power(HoldPose.Upright, new Vector3(0, 0.06f, 0), Vector3.up, Vector3.back, 0.015f);
         specs["stick"] = Power(HoldPose.Upright, new Vector3(0.02f, 0.025f, 0), Vector3.right, Vector3.up, 0.025f);
+        specs["stick"].GripTwist = new Vector3(4f, -4f, -0.5f); // 손 자리 보정 (12-11 탐색, search_rigid-b.md)
 
         // 마시고 먹는 것: 몸통을 감아쥔다
         specs["water"] = Power(HoldPose.Hold, new Vector3(0, 0.13f, 0), Vector3.up, Vector3.forward, 0.045f, 0.78f);
         specs["water"].Use = UseGesture.Drink;
+        specs["water"].GripShift = new Vector3(0f, 0.004f, 0f); specs["water"].GripTwist = new Vector3(6f, 2.5f, 4f); // 손 자리 보정 (12-11 탐색, search_rigid-b.md)
         specs["canned_food"] = Power(HoldPose.Hold, new Vector3(0, 0.06f, 0), Vector3.up, Vector3.forward, 0.0465f);
         specs["canned_food"].Use = UseGesture.Eat;
         // 고기(닭다리): 뼈 자루를 손잡이처럼 감아쥐고 살이 엄지 쪽(위)으로 (Drumstick). 구운 고기는 가로로 들고 뜯어 먹는다. 생고기는 같은 쥐기에 먹는 몸짓이 없다 (화로에서 구워야 한다)

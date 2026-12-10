@@ -447,6 +447,7 @@ public partial class PlayerHands : MonoBehaviour
             ItemVisuals.Build(id, model, ItemUse.Held);
             heldSpec = HeldItems.Fit(heldSpec, model); // Tripo 모델이면 그 모델에서 잰 손잡이 (코드 모델이면 표 그대로)
             Attach(right, model, heldSpec);
+            NudgeGrip(right, model, heldSpec); // 아이템마다 손 안 자리 보정 (GripShift·GripTwist, 0이면 그대로. PlayerHands.Grip.cs)
             SeatOnPalm(right, model, heldSpec, id); // 실제 겉면이 손바닥에 닿게 (PlayerHands.Grip.cs)
             ComputeGrip(right, model, heldSpec, gripPose, id);
             heldModel = model.gameObject;
@@ -498,10 +499,11 @@ public partial class PlayerHands : MonoBehaviour
                 break;
             case GripKind.Hook: // 손잡이를 주먹으로 쥐고, 물건은 화면에서 똑바로 아래로 매달린다
             {
-                at = new Vector3(-side * (0.012f + rig.PalmGap + r - 0.004f * Mathf.Clamp01(spec.Squeeze)), 0, 0.07f - 0.004f * Mathf.Clamp01(spec.Squeeze)); // 쥠이 세면 손잡이가 손바닥 쪽·손목 쪽으로 몇 mm 더 들어온다 (1 위로는 그대로: 손등 뚫림 막기)
+                at = HookAt(rig, spec); // Power와 같은 자리 (PlayerHands.Grip.cs)
                 axis = PowerAxis;
                 BasePose(spec.Pose == HoldPose.HangLow ? HoldPose.HangLow : HoldPose.Hook, out _, out var arm, out var wristBend); // 옆에 늘어뜨려 들어도 물건은 화면에서 똑바로 아래로
-                second = Quaternion.Inverse(arm * wristBend) * Vector3.up;
+                if (PlacementFix && spec.HangHinge != 0) second = Quaternion.Inverse(Quaternion.Euler(spec.Euler) * arm * wristBend * HingeRot(spec)) * Vector3.up; // 아이템 돌림(Euler)과 경첩까지 넣은 최종 손 방향에서도 똑바로 아래로 (경첩 0이면 아래 0.8.0 식: Hook 행의 Euler는 y 돌림뿐이라 수식은 같지만 반올림이 달라 높음 판 꼭짓점 2개가 바뀌었다)
+                else second = Quaternion.Inverse(arm * wristBend) * Vector3.up;
                 break;
             }
             case GripKind.Edge: // 옆에서 쥐기: 물건의 내 쪽 긴 옆면을 손바닥에 대고(윗면은 화면 기준 수평), 엄지는 윗면에 얹고 손가락은 옆면을 감싸 밑을 건다
@@ -689,6 +691,8 @@ public partial class PlayerHands : MonoBehaviour
             wrist += heldSpec.Offset;
             rot = Quaternion.Euler(heldSpec.Euler) * rot;
         }
+        var h = HingeRot(heldSpec); // 매단 물건: 손잡이 축 둘레로 손과 팔을 돌린다. 손잡이의 화면 자리는 그대로 (PlayerHands.Grip.cs)
+        if (h != Quaternion.identity) { var at = HookAt(right, heldSpec); var r2 = rot * h; wrist += rot * at - r2 * at; rot = r2; }
         CarryBase(ref wrist, ref rot, ref bend); // 두 손 들기: 상자 옆면을 누르는 오른손 자세, 내려다볼 때·벽 앞 (PlayerHands.Carry.cs)
         GrabPose(target); // 손가락이 차례로 감긴다 (PlayerHands.Equip.cs)
         float runArm = RunArmRight(); // 빈손으로 달리면 어깨 진자로 젓고 주먹을 쥔다 (PlayerHands.Run.cs)
