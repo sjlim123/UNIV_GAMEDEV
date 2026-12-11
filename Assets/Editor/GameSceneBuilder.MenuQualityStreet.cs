@@ -60,6 +60,15 @@ public static partial class GameSceneBuilder
     static void MqStage3Props(MqCtx c)
     {
         if (!kTripoMenu || c.street == null) return; // 메뉴 전용 표시 (뼈대가 단계가 도는 동안만 켠다. kTripoCity는 쓰지 않는다)
+        MqNote(MqStreetProps(c.street, true, null));
+    }
+
+    // 3단계의 본체: street 바로 아래의 차·잔해·서 있는 방호벽·드럼통·가로등·죽은 나무를 Tripo 모델로 바꾸고 요약 한 줄을 돌려준다.
+    // 메인 메뉴(MqStage3Props)와 컷씬 거리(GameSceneBuilder.TripoCutsceneStreet.cs, 2026-12-11)가 같이 쓴다. 난수는 하나도 뽑지 않는다.
+    // carColliders: 참이면 차 콜라이더를 모델 상자 하나로 바꾸고 바닥 부품을 붙인다 (메뉴. TripoCarColliders). 거짓이면 차 콜라이더는 그대로 두고 부르는 쪽이 따로 한다 (컷씬)
+    // burntExtra: 그을음 자국(Scorch)이 없어도 불탄 차로 볼 차 (컷씬: 불빛이 붙은 차). null이면 Scorch만 본다 (메뉴)
+    static string MqStreetProps(Transform street, bool carColliders, System.Func<Transform, bool> burntExtra)
+    {
         var ready = new Dictionary<string, bool>();
         bool Ready(string id)
         {
@@ -69,12 +78,12 @@ public static partial class GameSceneBuilder
         int cars = 0, chunks = 0, chunksLeft = 0, barriers = 0, drums = 0, lamps = 0, trees = 0;
 
         // 차: 몸체(Body)를 Tripo 차로. TripoCar와 같은 값 (Tripo.cs:130. 그 함수는 kTripoCity·kTripoApt일 때만 돈다)
-        foreach (var car in MqSKids(c.street, "WreckedCar"))
+        foreach (var car in MqSKids(street, "WreckedCar"))
         {
             var body = car.Find("Body");
             if (body == null || body.Find("Tripo_wrecked_sedan_01") != null || body.Find("Tripo_wrecked_sedan_flipped_01") != null) continue;
             bool flipped = Vector3.Dot(body.up, Vector3.up) < 0f;   // 뒤집힌 차는 몸체째 Z 180°
-            bool burnt = car.Find("Scorch") != null;                // 불탄 차만 바닥 그을음 자국이 있다 (Streets.cs:163)
+            bool burnt = car.Find("Scorch") != null || (burntExtra != null && burntExtra(car)); // 불탄 차만 바닥 그을음 자국이 있다 (Streets.cs:163)
             string id = flipped ? "wrecked_sedan_flipped_01" : "wrecked_sedan_01";
             string matId = burnt ? id + "_burnt" : null;
             if (!Ready(matId ?? id)) continue;
@@ -90,10 +99,10 @@ public static partial class GameSceneBuilder
             cars++;
         }
         // 차 콜라이더를 모델 상자 하나로, 똑바로 선 차에는 바닥 부품과 기름 자국 (도시와 같다)
-        if (cars > 0) TripoCarColliders(c.street);
+        if (cars > 0 && carColliders) TripoCarColliders(street);
 
         // 잔해 덩어리: 예전 재질로 모델을 고른다 (TcRubbleId의 규칙, M을 TryGetValue로 읽는다)
-        foreach (var pile in MqSKids(c.street, "Rubble"))
+        foreach (var pile in MqSKids(street, "Rubble"))
             foreach (var t in MqSKids(pile, "Chunk"))
             {
                 var r = t.GetComponent<MeshRenderer>();
@@ -106,7 +115,7 @@ public static partial class GameSceneBuilder
             }
 
         // 방호벽: 서 있는 것만 (쓰러진 것은 도시처럼 상자 그대로: 모델을 상자 축에 맞추면 땅에 반쯤 묻힌다, TripoCity2.cs:65)
-        foreach (var t in MqSKids(c.street, "Barrier"))
+        foreach (var t in MqSKids(street, "Barrier"))
         {
             var r = t.GetComponent<MeshRenderer>();
             var mf = t.GetComponent<MeshFilter>();
@@ -116,7 +125,7 @@ public static partial class GameSceneBuilder
         }
 
         // 불 드럼통 (불꽃·빛은 그대로)
-        foreach (var fb in MqSKids(c.street, "FireBarrel"))
+        foreach (var fb in MqSKids(street, "FireBarrel"))
         {
             var barrel = fb.Find("Barrel");
             if (barrel == null || barrel.GetComponent<MeshRenderer>() == null || !Ready("steel_drum_01")) continue;
@@ -124,7 +133,7 @@ public static partial class GameSceneBuilder
         }
 
         // 가로등: 기둥·등 머리만 (같은 치수·원점의 판이라 배율 1. 빛 판 Glow/Dark·점광·콜라이더는 그대로, City.cs:869)
-        foreach (var lp in MqSKids(c.street, "LampPost"))
+        foreach (var lp in MqSKids(street, "LampPost"))
         {
             var pole = lp.Find("Pole");
             if (pole == null || pole.Find("Post") == null || pole.Find("Post").GetComponent<MeshRenderer>() == null || !Ready("lamp_post_01")) continue;
@@ -132,7 +141,7 @@ public static partial class GameSceneBuilder
         }
 
         // 죽은 나무: 줄기·가지를 통째로 (밑동을 예전 줄기 자리에. 줄기 콜라이더는 그대로)
-        foreach (var tree in MqSKids(c.street, "DeadTree"))
+        foreach (var tree in MqSKids(street, "DeadTree"))
         {
             if (tree.Find("Trunk") == null || tree.Find("Tripo_dead_tree_01") != null || !Ready("dead_tree_01")) continue;
             var h = TripoSwap(tree, "dead_tree_01", null, TripoFit.Height, TripoAlign.BottomTrunk);
@@ -141,7 +150,7 @@ public static partial class GameSceneBuilder
             trees++;
         }
 
-        MqNote($"거리 소품 Tripo: 차 {cars}, 잔해 {chunks}{(chunksLeft > 0 ? $"(상자 그대로 {chunksLeft})" : "")}, 방호벽 {barriers}, 드럼통 {drums}, 가로등 {lamps}, 나무 {trees}");
+        return $"거리 소품 Tripo: 차 {cars}, 잔해 {chunks}{(chunksLeft > 0 ? $"(상자 그대로 {chunksLeft})" : "")}, 방호벽 {barriers}, 드럼통 {drums}, 가로등 {lamps}, 나무 {trees}";
     }
 
     // parent 바로 아래에서 이름이 꼭 같은 물체 (다른 단계가 Mq_ 묶음 아래에 같은 이름을 써도 걸리지 않는다)

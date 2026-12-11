@@ -107,6 +107,8 @@ public static partial class GameSceneBuilder
         d.dustParticle = CM["pDust"];
 
         Debug.Log($"[GameSceneBuilder] Cutscene: 같은 면에 겹친 상자 {FixCoplanarFaces()}곳을 고침");
+        // 2026-12-11: 3번 장면 거리·현관 소품의 겉모습을 도시·메인 메뉴의 Tripo 모델로 (GameSceneBuilder.TripoCutsceneStreet.cs). 다 지은 뒤라 난수·콜라이더·빛은 그대로
+        Debug.Log("[GameSceneBuilder] Cutscene 거리 Tripo: " + CsStreetModels(d.street));
         AssetDatabase.SaveAssets();
         EditorSceneManager.SaveScene(scene, SceneDir + "/Cutscene.unity");
     }
