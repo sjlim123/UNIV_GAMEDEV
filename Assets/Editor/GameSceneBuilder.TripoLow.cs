@@ -645,7 +645,10 @@ public static partial class GameSceneBuilder
         for (int t = 0; t < nt; t++)
         {
             Vector3 a = s.p[s.tri[t * 3]], b = s.p[s.tri[t * 3 + 1]], c = s.p[s.tri[t * 3 + 2]];
-            tn[t] = Vector3.Cross(b - a, c - a).normalized;
+            // 직접 나눈다: Vector3.normalized는 길이 1e-5 아래를 0으로 돌려준다. 작은 소품(액자 0.2 m, 6만 면)의 1 mm 남짓 면은 외적이 그보다 작아
+            // 법선 0 → 아래 '법선 방향 선' 찾기에서 빠지고 뒤에 있는 다른 면(받침)의 색을 집었다 (12-11 컷씬 사진 액자 품질 사진의 주황 얼룩)
+            var cr = Vector3.Cross(b - a, c - a); float crm = cr.magnitude;
+            tn[t] = crm > 0f ? cr / crm : Vector3.zero;
             var lo = Vector3Int.FloorToInt(Vector3.Min(a, Vector3.Min(b, c)) / cell); var hi = Vector3Int.FloorToInt(Vector3.Max(a, Vector3.Max(b, c)) / cell);
             for (int x = lo.x; x <= hi.x; x++) for (int y = lo.y; y <= hi.y; y++) for (int z = lo.z; z <= hi.z; z++)
             {

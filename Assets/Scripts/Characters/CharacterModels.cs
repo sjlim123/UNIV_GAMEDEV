@@ -29,6 +29,9 @@ public class CharacterRig
     public float ClavL, ClavR;                                       // 쇄골 흔들림 (-1 뒤 ~ 1 앞): 팔을 저을 때 어깨도 함께 앞뒤로
     public float TwistSplit;                                         // 몸통 비틀림을 척추 세 마디에 나누는 정도 (0 = 첫 마디가 다 받음, 1 = 척추·가슴·윗가슴 3:3:4)
     public float FingerStyle;                                        // 손가락 모양 (0 = 네 손가락이 같은 굽힘, 1 = 검지→새끼로 갈수록 더 굽고 살짝 벌어진 손)
+    // 2026-12-11 도입 컷씬 전력 질주 (CutsceneActor.DynamicRun). 기본값 0이면 예전과 같다
+    public float PelvisYaw;                                          // 골반이 돈 각도 (도): 배우가 모델 루트를 이만큼 돌린다. 발은 이 돌림을 되돌려 달리는 쪽을 본다
+    public float FingerOpen;                                         // 편 손 모양 (0~1): 굽힘이 작을 때 새끼 쪽 손가락이 조금 더 굽고 엄지가 손바닥 옆에 힘을 빼고 놓인다
     public Vector3 GripL = new Vector3(0f, -(CharacterModels.HandReach - 0.30f), 0f); // 왼 주먹 가운데 (아래팔 관절 기준: 새총을 쥐는 곳)
     public float GripReach = 0.7f;                                   // 어깨 관절에서 주먹 가운데까지 (곧은 팔: 새총 주머니를 당기는 오른손)
     public Vector3 GripR = new Vector3(0f, -(CharacterModels.HandReach - 0.30f) - 0.01f, 0.03f); // 오른 주먹 가운데 (아래팔 관절 기준: 약탈자 방망이를 쥐는 곳)

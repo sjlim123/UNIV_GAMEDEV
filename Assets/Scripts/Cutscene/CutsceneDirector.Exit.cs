@@ -19,7 +19,8 @@ public partial class CutsceneDirector
     // 헬기 길 (거리 기준 좌표): 터널 앞 광장 위(z 16쯤)를 t 8.9초에 지난다 → 터널 안에서 내다볼 때 탐조등이 길을 훑는다
     static readonly Vector3 HeliStart = new Vector3(110f, 52f, 104f), HeliEnd = new Vector3(-90f, 60f, -56f);
     // 문짝에서 손이 미는 자리 (경첩 피벗 기준: +x 오른쪽, +z 바깥, 안쪽 면의 밀대 근처)
-    static readonly Vector3 PushL = new Vector3(0.86f, 1.07f, -0.06f), PushR = new Vector3(-0.86f, 1.07f, -0.06f);
+    // 2026-12-11: Tripo 문짝 모델의 밀대 높이(1.128)에 맞춰 1.07 → 1.128 (씬 빌더 CsDoorLeaf의 코드 밀대도 같은 높이)
+    static readonly Vector3 PushL = new Vector3(0.86f, 1.128f, -0.06f), PushR = new Vector3(-0.86f, 1.128f, -0.06f);
 
     readonly float[] doorAngle = new float[2], doorVel = new float[2];
     bool doorPushed, doorReleased, doorCrossed, collapsed, farBlasted;

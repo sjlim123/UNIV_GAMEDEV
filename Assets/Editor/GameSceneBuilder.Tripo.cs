@@ -97,6 +97,23 @@ public static partial class GameSceneBuilder
         { "shelter_bulkhead_door_01", new TripoSpec(new Color(0.6f, 0.6f, 0.6f), 0.4f, 0.3f, 0f) }, // 출발 연출에서 0.56 m 앞에서 손전등을 받는다: 하얗게 날지 않게 어둡게
         // 메인 메뉴 터널 바닥 판 (12-04 웹 스튜디오 H3.5 프리뷰, 메뉴 품질 작업). 쇠붙이 없는 콘크리트, 비에 젖어 조금 매끈. 판·재질·놓기는 GameSceneBuilder.TripoMenuFloor.cs
         { "menu_tunnel_floor_01",     new TripoSpec(new Color(0.85f, 0.85f, 0.85f), 0f, 0.3f, 0f) },
+        // 인트로 컷씬 거실 천장 등갓 (12-11 웹 스튜디오 H3.5 프리뷰). 크림색 리넨 갓 + 놋쇠 소켓 (한 텍스처). 판·재질·놓기는 GameSceneBuilder.TripoAptLampShade.cs
+        // 12-11 사용자 "둘 다 고치기": 0.85는 임시 등갓(밝은 크림색)보다 많이 어둡고 갈색으로 보여 1.0 (텍스처 색 그대로)
+        { "apt_lamp_shade_01",        new TripoSpec(new Color(1f, 1f, 1f), 0f, 0.15f, 0f) },
+        // 인트로 컷씬 1차 5종 (12-11 웹 스튜디오 H3.5 프리뷰, 사용자 "추천대로 생성"). 모두 Blender에서 실제 크기·앞 = +Z로 손봤다. 판·재질·놓기는 GameSceneBuilder.TripoCutsceneRoom.cs
+        { "apt_sofa_living_01",       new TripoSpec(new Color(1f, 1f, 1f), 0f, 0.08f, 0f) },   // 청회색 천 소파 + 주황 쿠션·담요. Tripo 결과가 가죽처럼 번들거려 매끈함을 낮게
+        { "apt_wall_tv_01",           new TripoSpec(new Color(1f, 1f, 1f), 0f, 0.45f, 0f) },   // 검은 무광 플라스틱 테두리
+        { "apt_tv_cabinet_01",        new TripoSpec(new Color(1f, 1f, 1f), 0f, 0.3f, 0f) },    // 호두나무 몸통 + 흰 상판
+        { "apt_window_sash_01",       new TripoSpec(new Color(1f, 1f, 1f), 0.1f, 0.35f, 0f) }, // 흰 알루미늄 샷시
+        // 짙은 청동색 알루미늄 문짝. 12-11 검토: 금속성 0.35에서는 어두운 로비 불빛 아래 거의 검게 보여(예전 녹슨 붉은 문보다 훨씬 어둡다) 0.1로 낮춰 텍스처 색이 더 보이게
+        { "apt_lobby_door_01",        new TripoSpec(new Color(1f, 1f, 1f), 0.1f, 0.35f, 0f) },
+        // 인트로 컷씬 2차 6종 (12-11 웹 스튜디오 H3.5 프리뷰, 사용자 "이러한 부분도 트리포로 만들어 넣고싶어요"). 모두 Blender에서 실제 크기·앞 = +Z로 손봤다. 판·재질·놓기는 GameSceneBuilder.TripoCutsceneRoom2.cs
+        { "apt_bookshelf_01",         new TripoSpec(new Color(1f, 1f, 1f), 0f, 0.25f, 0f) },   // 짙은 나무 책장 + 책 (한 텍스처)
+        { "apt_wall_clock_01",        new TripoSpec(new Color(1f, 1f, 1f), 0f, 0.35f, 0f) },   // 흰 플라스틱 테두리 + 미색 문자판
+        { "apt_stand_aircon_01",      new TripoSpec(new Color(1f, 1f, 1f), 0f, 0.45f, 0f) },   // 흰 플라스틱 몸통 (텍스처가 회색 0.76쯤이라 놓은 뒤 사진으로 밝기를 본다)
+        { "apt_photo_frame_01",       new TripoSpec(new Color(1f, 1f, 1f), 0f, 0.3f, 0f) },    // 호두나무 액자 + 산과 강 사진
+        { "apt_soundbar_01",          new TripoSpec(new Color(1f, 1f, 1f), 0f, 0.2f, 0f) },    // 검은 무광 몸통 + 천 그릴
+        { "apt_small_plant_01",       new TripoSpec(new Color(1f, 1f, 1f), 0f, 0.3f, 0f) },    // 테라코타 화분 + 염좌(두꺼운 잎)
     };
 
     // 도시 씬을 만드는 동안만 켠다: 같은 함수(소화전·정류장·불 드럼통 등)를 메인 메뉴·컷씬도 쓰지만, 사용자가 정할 때까지 그 씬들은 예전 모습 그대로 둔다

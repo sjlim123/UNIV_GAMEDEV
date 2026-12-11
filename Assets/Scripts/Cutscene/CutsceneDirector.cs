@@ -84,7 +84,9 @@ public partial class CutsceneDirector : MonoBehaviour
         // 2026-12-07 (사용자 "손가락도 딱딱하고 뛰는 폼이 마치 레고"): 손가락마다 다른 굽힘·살짝 벌린 손, 달릴 때 팔에 맞춰 쥐었다 푸는 손, 계단을 딛는 발
         actor.NaturalHands = true;
         actor.FootProbe = true;
-        TempLampShade(); // 거실 천장 등: 주황 원통 대신 크림색 천 등갓 (임시, 12-07)
+        actor.RealBackpack = true; // 2026-12-11 (사용자 "컷씬 가방과 가방 끈이 이상합니다"): Tripo 가방 + 몸 겉면을 따라가는 어깨끈 (CutsceneBackpack)
+        actor.DynamicRun = true;// 2026-12-11 (사용자 "손을 펴주세요 … 좀더 역동적으로 … 로봇이 뛰어가는것 같아요"): 편 손·크게 젓는 팔·높은 무릎·골반 돌림의 전력 질주
+        TempLampShade(); // 거실 천장 등: 주황 원통 대신 크림색 천 등갓 (임시, 12-07. 씬에 Tripo 등갓이 있으면 하지 않는다)
         // 버섯구름 (2·3번 장면)
         cloud = MushroomCloud.Create(transform, glowTemplate, smokeParticle, 170f);
         cloud.gameObject.SetActive(false);
@@ -784,9 +786,10 @@ public partial class CutsceneDirector : MonoBehaviour
     // 거실 천장 등의 임시 등갓 (2026-12-07, 사용자 "천장에 주황 원통 원래 천장 등으로 … 임시 등갓으로"): 씬 빌더(GameSceneBuilder.CutsceneScene)가 지은
     // 원통 갓(베개 재질이라 주황 원통으로 보였다)을 감추고, 그 자리에 위가 좁고 아래가 넓은 크림색 천 등갓(위 지름 14 cm·아래 42 cm·높이 24 cm)과 전구 소켓을 붙인다.
     // 씬 파일·재질 에셋은 건드리지 않는다 (실행 중에만 만든다). 등은 ceilingLamp 아래에 있어 충격파에 예전처럼 흔들린다. 전구(Bulb)는 갓 안에 그대로 둔다
+    // 2026-12-11: 씬에 Tripo 등갓 모델(Tripo_apt_lamp_shade_01, 씬 빌더가 단다)이 있으면 아무것도 하지 않는다. 이 임시 등갓은 모델이 없을 때만 쓰는 대비책
     void TempLampShade()
     {
-        if (ceilingLamp == null) return;
+        if (ceilingLamp == null || ceilingLamp.Find("Tripo_apt_lamp_shade_01") != null) return;
         var old = ceilingLamp.Find("Shade");
         if (old == null || old.Find("TempShade") != null || ceilingLamp.Find("TempShade") != null) return;
         var oldR = old.GetComponent<Renderer>();

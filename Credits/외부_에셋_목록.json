@@ -1,6 +1,6 @@
 {
   "title": "벙커랩 (BUNKER LAB) — 외부 에셋 목록",
-  "updated": "2026-12-05",
+  "updated": "2026-12-11",
   "note": "게임에 쓰인 외부(직접 만들지 않은) 에셋 전부. 이 JSON이 원본이고, 같은 폴더의 .md와 .pdf는 build_credits.py로 만든다. 새 에셋을 쓰면 여기에 한 항목을 더하고 스크립트를 다시 돌린다. CC0는 출처 표기 의무가 없고 SIL OFL은 글꼴 파일을 그대로 넣을 때 라이선스 문서를 같이 두면 된다.",
   "licenses": {
     "CC0": {
@@ -1446,6 +1446,198 @@
       "status": "사용",
       "author": "Tripo AI (Holymolly Ltd)로 생성, 아이콘 풍화 통일 세션",
       "license": "Tripo-유료",
+      "source": "https://studio.tripo3d.ai/"
+    },
+    {
+      "kind": "3D 모델",
+      "name": "인트로 컷씬 거실 천장 등갓 apt_lamp_shade_01 — Tripo AI 웹 스튜디오로 글→그림→3D 모델",
+      "items": [
+        "그림: Nano Banana Pro, 구독 무료 그림 횟수 (0크레딧). 1:1 4장 중 사용자 선택 3번 (그림 작업 890e7467 image_2)",
+        "모델: H3.5 프리뷰 고정밀 (텍스처 4K · 폴리곤 6만, 울트라 메시, 조명 제거, PBR), 70크레딧, 작업 42cc1e62-df5d-4445-b483-be94ea7e8157",
+        "Blender: 테두리 아래로 삐져나온 놋쇠 관을 잘라 막고 이음매를 붙여 실제 크기(아래 지름 0.42 m, 높이 0.277 m)로. Blender 점검 통과 (비침 0, 한 덩어리, 열린 모서리 0). 품질 4단계: 낮음 600 · 중간 2,000 · 높음 8,000 · 매우 높음 53,180 (텍스처 256 · 512 · 512 · 2048)"
+      ],
+      "author": "Tripo AI (Holymolly Ltd)로 생성, 맵 모델링 세션",
+      "license": "Tripo-유료",
+      "location": "Assets/ThirdParty/Tripo/Models/apt_lamp_shade_01/ (만든 방법: SOURCE.md)",
+      "used_for": "인트로 컷씬 거실의 천장 등갓 — 코드로 만든 임시 등갓 대신 줄 끝에 달고 충격파에 흔들린다 (GameSceneBuilder.TripoAptLampShade.cs, 컷씬 씬 생성). Max 플랜 유료 구독 중에 웹 스튜디오 구독 크레딧으로 만듦",
+      "added": "2026-12-11",
+      "status": "사용",
+      "source": "https://studio.tripo3d.ai/"
+    },
+    {
+      "kind": "3D 모델",
+      "name": "인트로 컷씬 거실 소파 (쿠션·담요 포함) apt_sofa_living_01 — Tripo AI 웹 스튜디오로 글→그림→3D 모델",
+      "items": [
+        "그림: Nano Banana Pro, 구독 무료 그림 횟수 (0크레딧). 1:1 4장 중 2번 (그림 작업 7ee96cc0 image_1), 사용자 \"추천대로 생성\"",
+        "모델: H3.5 프리뷰 고정밀 (텍스처 4K · 폴리곤 6만, 울트라 메시, 조명 제거, PBR), 70크레딧, 작업 9769c6b8-60b1-4394-9669-b66553baf77b",
+        "Blender: 이음매 붙임, 실제 크기 (폭 2.32 · 깊이 0.964 · 높이 0.981 m, 앉는 면 0.51 m), 쿠션·담요가 코드 상자와 같은 쪽에 오게 좌우 뒤집음. Blender 점검 통과 (비침 0, 한 덩어리, 열린 모서리 0). 품질 4단계: 낮음 1,200 · 중간 4,000 · 높음 14,000 · 매우 높음 58,924 (텍스처 256 · 512 · 512 · 2048)"
+      ],
+      "author": "Tripo AI (Holymolly Ltd)로 생성, 맵 모델링 세션",
+      "license": "Tripo-유료",
+      "location": "Assets/ThirdParty/Tripo/Models/apt_sofa_living_01/ (만든 방법: SOURCE.md)",
+      "used_for": "인트로 컷씬 거실의 3인용 소파 — 코드 상자 14개 대신 (앉는 자리·콜라이더는 그대로, GameSceneBuilder.TripoCutsceneRoom.cs, 컷씬 씬 생성). Max 플랜 유료 구독 중에 웹 스튜디오 구독 크레딧으로 만듦",
+      "added": "2026-12-11",
+      "status": "사용",
+      "source": "https://studio.tripo3d.ai/"
+    },
+    {
+      "kind": "3D 모델",
+      "name": "인트로 컷씬 거실 벽걸이 TV 테두리 apt_wall_tv_01 — Tripo AI 웹 스튜디오로 글→그림→3D 모델",
+      "items": [
+        "그림: Nano Banana Pro, 구독 무료 그림 횟수 (0크레딧). 1:1 4장 중 3번 (그림 작업 16b7eb55 image_2), 사용자 \"추천대로 생성\"",
+        "모델: H3.5 프리뷰 고정밀 (텍스처 4K · 폴리곤 6만, 울트라 메시, 조명 제거, PBR), 70크레딧, 작업 d129619c-ce35-4d78-af5e-e6e8a6a9995e",
+        "Blender: 이음매 붙임, 실제 크기 1.78 × 1.03 × 0.03 m, 뒤집힌 면 바로잡음. Blender 점검 통과 (비침 0, 한 덩어리, 열린 모서리 0). 품질 4단계: 낮음 2,894 · 중간 2,894 · 높음 5,000 · 매우 높음 52,848 (텍스처 256 · 512 · 512 · 2048)"
+      ],
+      "author": "Tripo AI (Holymolly Ltd)로 생성, 맵 모델링 세션",
+      "license": "Tripo-유료",
+      "location": "Assets/ThirdParty/Tripo/Models/apt_wall_tv_01/ (만든 방법: SOURCE.md)",
+      "used_for": "인트로 컷씬 거실의 벽걸이 TV 테두리 — 검은 상자 대신. 화면(속보·지지직)은 코드 Quad 그대로 테두리 앞에 (GameSceneBuilder.TripoCutsceneRoom.cs, 컷씬 씬 생성). Max 플랜 유료 구독 중에 웹 스튜디오 구독 크레딧으로 만듦",
+      "added": "2026-12-11",
+      "status": "사용",
+      "source": "https://studio.tripo3d.ai/"
+    },
+    {
+      "kind": "3D 모델",
+      "name": "인트로 컷씬 거실 TV장 apt_tv_cabinet_01 — Tripo AI 웹 스튜디오로 글→그림→3D 모델",
+      "items": [
+        "그림: Nano Banana Pro, 구독 무료 그림 횟수 (0크레딧). 1:1 4장 중 3번 (그림 작업 3cc12abb image_2), 사용자 \"추천대로 생성\"",
+        "모델: H3.5 프리뷰 고정밀 (텍스처 4K · 폴리곤 6만, 울트라 메시, 조명 제거, PBR), 70크레딧, 작업 1bbbd7f2-5a5b-41a2-96b6-2e176a1bf747",
+        "Blender: 이음매 붙임, 윗면을 한 평면(0.51 m)으로, 실제 크기 2.34 × 0.51 × 0.48 m (길이 +17%, 깊이 -14%로 맞춤). Blender 점검 통과 (비침 0, 한 덩어리, 열린 모서리 0). 품질 4단계: 낮음 800 · 중간 3,000 · 높음 12,000 · 매우 높음 52,302 (텍스처 256 · 512 · 512 · 2048)"
+      ],
+      "author": "Tripo AI (Holymolly Ltd)로 생성, 맵 모델링 세션",
+      "license": "Tripo-유료",
+      "location": "Assets/ThirdParty/Tripo/Models/apt_tv_cabinet_01/ (만든 방법: SOURCE.md)",
+      "used_for": "인트로 컷씬 거실의 TV장 — 나무 상자·상판·서랍 상자 대신. 위에 놓인 액자·화분·사운드바는 그대로 (GameSceneBuilder.TripoCutsceneRoom.cs, 컷씬 씬 생성). Max 플랜 유료 구독 중에 웹 스튜디오 구독 크레딧으로 만듦",
+      "added": "2026-12-11",
+      "status": "사용",
+      "source": "https://studio.tripo3d.ai/"
+    },
+    {
+      "kind": "3D 모델",
+      "name": "인트로 컷씬 거실 큰 창 샷시 (틀만) apt_window_sash_01 — Tripo AI 웹 스튜디오로 글→그림→3D 모델",
+      "items": [
+        "그림: Nano Banana Pro, 구독 무료 그림 횟수 (0크레딧). 1:1 4장 중 3번 (그림 작업 ca3bf1cd image_2), 사용자 \"추천대로 생성\"",
+        "모델: H3.5 프리뷰 고정밀 (텍스처 4K · 폴리곤 6만, 울트라 메시, 조명 제거, PBR), 70크레딧, 작업 8e7803d9-45bb-418a-bebd-b718f464fa6e",
+        "Blender: 앞을 돌려 맞춤, 이음매 붙임, 실제 크기 3.0 × 1.85 × 0.09 m (벽 두께 안에 들게 깊이를 납작하게). Blender 점검 통과 (비침 0, 한 덩어리, 열린 모서리 0, 열린 칸 뚫림). 품질 4단계: 낮음 1,000 · 중간 4,000 · 높음 12,000 · 매우 높음 48,248 (텍스처 256 · 512 · 512 · 2048)"
+      ],
+      "author": "Tripo AI (Holymolly Ltd)로 생성, 맵 모델링 세션",
+      "license": "Tripo-유료",
+      "location": "Assets/ThirdParty/Tripo/Models/apt_window_sash_01/ (만든 방법: SOURCE.md)",
+      "used_for": "인트로 컷씬 거실의 큰 창 샷시 — 흰 상자 창틀 대신. 유리(충격파에 깨진다)는 코드 판 그대로 새 틀의 열린 칸에 맞춤 (GameSceneBuilder.TripoCutsceneRoom.cs, 컷씬 씬 생성). Max 플랜 유료 구독 중에 웹 스튜디오 구독 크레딧으로 만듦",
+      "added": "2026-12-11",
+      "status": "사용",
+      "source": "https://studio.tripo3d.ai/"
+    },
+    {
+      "kind": "3D 모델",
+      "name": "인트로 컷씬 101동 현관 유리문 한 짝 (왼쪽 짝은 거울상) apt_lobby_door_01 — Tripo AI 웹 스튜디오로 글→그림→3D 모델",
+      "items": [
+        "그림: Nano Banana Pro, 구독 무료 그림 횟수 (0크레딧). 1:1 4장 중 4번 (그림 작업 11318394 image_3), 사용자 \"추천대로 생성\"",
+        "모델: H3.5 프리뷰 고정밀 (텍스처 4K · 폴리곤 6만, 울트라 메시, 조명 제거, PBR), 70크레딧, 작업 3f7cbf4a-1178-4ca6-9148-15c2c3936152",
+        "Blender: 이음매 붙임, 실제 크기 1.18 × 2.30 m, 문 몸통 두께를 0.05 m로 누름 (밀대는 그대로). Blender 점검 통과 (비침 0, 한 덩어리, 열린 모서리 0). 품질 4단계: 낮음 2,000 · 중간 3,000 · 높음 12,000 · 매우 높음 49,592 (텍스처 256 · 512 · 512 · 2048)"
+      ],
+      "author": "Tripo AI (Holymolly Ltd)로 생성, 맵 모델링 세션",
+      "license": "Tripo-유료",
+      "location": "Assets/ThirdParty/Tripo/Models/apt_lobby_door_01/ (만든 방법: SOURCE.md)",
+      "used_for": "인트로 컷씬 장면 4에서 남자가 밀어젖히는 101동 현관 유리문 두 짝 — 쇠 테·밀대 상자 대신, 경첩 피벗과 함께 돈다. 유리는 코드 판 그대로 (GameSceneBuilder.TripoCutsceneRoom.cs, 컷씬 씬 생성). Max 플랜 유료 구독 중에 웹 스튜디오 구독 크레딧으로 만듦",
+      "added": "2026-12-11",
+      "status": "사용",
+      "source": "https://studio.tripo3d.ai/"
+    },
+    {
+      "kind": "3D 모델",
+      "name": "인트로 컷씬 거실 책장 (책 포함) apt_bookshelf_01 — Tripo AI 웹 스튜디오로 글→그림→3D 모델",
+      "items": [
+        "그림: Nano Banana Pro, 구독 무료 그림 횟수 (0크레딧). 1:1 4장 중 3번 (그림 작업 4326f0d6 image_2), 임성진이 '묻지 말고 쭉 작업'으로 맡겨 AI(Claude) 추천 후보를 그대로 씀",
+        "모델: H3.5 프리뷰 고정밀 (텍스처 4K · 폴리곤 6만, 울트라 메시, 조명 제거, PBR), 70크레딧, 작업 50ad7334-a30b-4956-a7cc-618cef56fd2c",
+        "Blender: 이음매 붙임, 떠 있는 조각·작은 구멍 정리, 위판을 한 평면(1.90 m)으로, 실제 크기 1.047 × 1.90 × 0.34 m. Blender 점검 통과 (비침 0, 한 덩어리, 열린 모서리 0). 품질 4단계: 낮음 2,000 · 중간 3,000 · 높음 12,000 · 매우 높음 57,118 (텍스처 256 · 512 · 512 · 2048)"
+      ],
+      "author": "Tripo AI (Holymolly Ltd)로 생성, 맵 모델링 세션",
+      "license": "Tripo-유료",
+      "location": "Assets/ThirdParty/Tripo/Models/apt_bookshelf_01/ (만든 방법: SOURCE.md)",
+      "used_for": "인트로 컷씬 거실 서쪽 벽 책장 — 나무 상자와 색 상자 책 53권 대신. 위에 얹은 책 두 권·화병(떨어지는 소품)과 판 콜라이더는 그대로 (GameSceneBuilder.TripoCutsceneRoom2.cs, 컷씬 씬 생성). Max 플랜 유료 구독 중에 웹 스튜디오 구독 크레딧으로 만듦",
+      "added": "2026-12-11",
+      "status": "사용",
+      "source": "https://studio.tripo3d.ai/"
+    },
+    {
+      "kind": "3D 모델",
+      "name": "인트로 컷씬 거실 벽시계 apt_wall_clock_01 — Tripo AI 웹 스튜디오로 글→그림→3D 모델",
+      "items": [
+        "그림: Nano Banana Pro, 구독 무료 그림 횟수 (0크레딧). 1:1 4장 중 3번 (그림 작업 525b20ee image_2), 임성진이 '묻지 말고 쭉 작업'으로 맡겨 AI(Claude) 추천 후보를 그대로 씀",
+        "모델: H3.5 프리뷰 고정밀 (텍스처 4K · 폴리곤 6만, 울트라 메시, 조명 제거, PBR), 70크레딧, 작업 bbf23943-7990-49fe-9527-50771d7602c6",
+        "Blender: 이음매 붙임, 실제 크기 지름 0.36 · 두께 0.04 m (뒤 몸통만 눌러 납작하게), 좌우 뒤집음. Blender 점검 통과 (비침 0, 한 덩어리, 열린 모서리 0). 품질 4단계: 낮음 1,200 · 중간 3,000 · 높음 12,000 · 매우 높음 57,336 (텍스처 256 · 512 · 512 · 2048)"
+      ],
+      "author": "Tripo AI (Holymolly Ltd)로 생성, 맵 모델링 세션",
+      "license": "Tripo-유료",
+      "location": "Assets/ThirdParty/Tripo/Models/apt_wall_clock_01/ (만든 방법: SOURCE.md)",
+      "used_for": "인트로 컷씬 거실 북쪽 벽 시계 — 코드 원판·바늘 대신, 2시 50분 무렵을 가리키게 놓음 (GameSceneBuilder.TripoCutsceneRoom2.cs, 컷씬 씬 생성). Max 플랜 유료 구독 중에 웹 스튜디오 구독 크레딧으로 만듦",
+      "added": "2026-12-11",
+      "status": "사용",
+      "source": "https://studio.tripo3d.ai/"
+    },
+    {
+      "kind": "3D 모델",
+      "name": "인트로 컷씬 거실 스탠드 에어컨 apt_stand_aircon_01 — Tripo AI 웹 스튜디오로 글→그림→3D 모델",
+      "items": [
+        "그림: Nano Banana Pro, 구독 무료 그림 횟수 (0크레딧). 1:1 4장 중 2번 (그림 작업 99a6888f image_1), 임성진이 '묻지 말고 쭉 작업'으로 맡겨 AI(Claude) 추천 후보를 그대로 씀",
+        "모델: H3.5 프리뷰 고정밀 (텍스처 4K · 폴리곤 6만, 울트라 메시, 조명 제거, PBR), 70크레딧, 작업 5c6f2475-7487-49f0-a4c1-f626661294e8",
+        "Blender: 이음매 붙임, 실제 크기 0.476 × 1.75 × 0.371 m (높이 맞춤, 폭·깊이는 한도 -8%까지만). Blender 점검 통과 (비침 0, 한 덩어리, 열린 모서리 0). 품질 4단계: 낮음 800 · 중간 3,000 · 높음 12,000 · 매우 높음 54,660 (텍스처 256 · 512 · 512 · 2048)"
+      ],
+      "author": "Tripo AI (Holymolly Ltd)로 생성, 맵 모델링 세션",
+      "license": "Tripo-유료",
+      "location": "Assets/ThirdParty/Tripo/Models/apt_stand_aircon_01/ (만든 방법: SOURCE.md)",
+      "used_for": "인트로 컷씬 거실 북서쪽 구석 스탠드 에어컨 — 흰 상자·검은 그릴 상자 대신. 몸통 콜라이더(유리 조각이 부딪힘)는 그대로 (GameSceneBuilder.TripoCutsceneRoom2.cs, 컷씬 씬 생성). Max 플랜 유료 구독 중에 웹 스튜디오 구독 크레딧으로 만듦",
+      "added": "2026-12-11",
+      "status": "사용",
+      "source": "https://studio.tripo3d.ai/"
+    },
+    {
+      "kind": "3D 모델",
+      "name": "인트로 컷씬 거실 TV장 위 사진 액자 apt_photo_frame_01 — Tripo AI 웹 스튜디오로 글→그림→3D 모델",
+      "items": [
+        "그림: Nano Banana Pro, 구독 무료 그림 횟수 (0크레딧). 1:1 4장 중 2번 (그림 작업 32624f45 image_1), 임성진이 '묻지 말고 쭉 작업'으로 맡겨 AI(Claude) 추천 후보를 그대로 씀",
+        "모델: H3.5 프리뷰 고정밀 (텍스처 4K · 폴리곤 6만, 울트라 메시, 조명 제거, PBR), 70크레딧, 작업 b802f420-7321-4d8d-95b1-afb16a81abad",
+        "Blender: 이음매 붙임, 바로 세워 받침으로 서는 자세(뒤로 2.06°), 실제 크기 0.20 × 0.16 m (판 두께 1.87 cm, 받침 7.8 cm). Blender 점검 통과 (비침 0, 한 덩어리, 열린 모서리 0). 품질 4단계: 낮음 600 · 중간 2,000 · 높음 10,000 · 매우 높음 59,956 (텍스처 256 · 512 · 512 · 2048)"
+      ],
+      "author": "Tripo AI (Holymolly Ltd)로 생성, 맵 모델링 세션",
+      "license": "Tripo-유료",
+      "location": "Assets/ThirdParty/Tripo/Models/apt_photo_frame_01/ (만든 방법: SOURCE.md)",
+      "used_for": "인트로 컷씬 거실 TV장 위 사진 액자 (충격파에 떨어지는 소품) — 나무 상자의 겉모습 대신 그 자식으로. 상자의 자리·기울기·콜라이더는 그대로 (GameSceneBuilder.TripoCutsceneRoom2.cs, 컷씬 씬 생성). Max 플랜 유료 구독 중에 웹 스튜디오 구독 크레딧으로 만듦",
+      "added": "2026-12-11",
+      "status": "사용",
+      "source": "https://studio.tripo3d.ai/"
+    },
+    {
+      "kind": "3D 모델",
+      "name": "인트로 컷씬 거실 사운드바 apt_soundbar_01 — Tripo AI 웹 스튜디오로 글→그림→3D 모델",
+      "items": [
+        "그림: Nano Banana Pro, 구독 무료 그림 횟수 (0크레딧). 1:1 4장 중 2번 (그림 작업 d1a83f70 image_1), 임성진이 '묻지 말고 쭉 작업'으로 맡겨 AI(Claude) 추천 후보를 그대로 씀",
+        "모델: H3.5 프리뷰 고정밀 (텍스처 4K · 폴리곤 6만, 울트라 메시, 조명 제거, PBR), 70크레딧, 작업 240125fe-e264-486a-8395-785cb380a3a8",
+        "Blender: 이음매 붙임, 끝의 튀어나온 조각을 지우고 막음, 실제 크기 0.90 × 0.11 × 0.10 m. Blender 점검 통과 (비침 0, 한 덩어리, 열린 모서리 0). 품질 4단계: 낮음 300 · 중간 2,000 · 높음 8,000 · 매우 높음 55,542 (텍스처 256 · 512 · 512 · 2048)"
+      ],
+      "author": "Tripo AI (Holymolly Ltd)로 생성, 맵 모델링 세션",
+      "license": "Tripo-유료",
+      "location": "Assets/ThirdParty/Tripo/Models/apt_soundbar_01/ (만든 방법: SOURCE.md)",
+      "used_for": "인트로 컷씬 거실 TV 아래 사운드바 — 검은 상자 대신 (GameSceneBuilder.TripoCutsceneRoom2.cs, 컷씬 씬 생성). Max 플랜 유료 구독 중에 웹 스튜디오 구독 크레딧으로 만듦",
+      "added": "2026-12-11",
+      "status": "사용",
+      "source": "https://studio.tripo3d.ai/"
+    },
+    {
+      "kind": "3D 모델",
+      "name": "인트로 컷씬 거실 TV장 위 작은 화분 apt_small_plant_01 — Tripo AI 웹 스튜디오로 글→그림→3D 모델",
+      "items": [
+        "그림: Nano Banana Pro, 구독 무료 그림 횟수 (0크레딧). 1:1 4장 중 1번 (그림 작업 d00e8de2 image_0), 임성진이 '묻지 말고 쭉 작업'으로 맡겨 AI(Claude) 추천 후보를 그대로 씀",
+        "모델: H3.5 프리뷰 고정밀 (텍스처 4K · 폴리곤 6만, 울트라 메시, 조명 제거, PBR), 70크레딧, 작업 27059cdb-f7e3-45c2-bf91-0f81fb3f4b21",
+        "Blender: 이음매 붙임, 실제 크기 화분 지름 0.14 · 전체 높이 0.245 m. Blender 점검 통과 (비침 0, 한 덩어리, 열린 모서리 0). 품질 4단계: 낮음 2,000 · 중간 4,000 · 높음 12,000 · 매우 높음 59,416 (텍스처 256 · 512 · 512 · 2048)"
+      ],
+      "author": "Tripo AI (Holymolly Ltd)로 생성, 맵 모델링 세션",
+      "license": "Tripo-유료",
+      "location": "Assets/ThirdParty/Tripo/Models/apt_small_plant_01/ (만든 방법: SOURCE.md)",
+      "used_for": "인트로 컷씬 거실 TV장 위 작은 화분 — 코드 원기둥 화분·구 잎 대신 (GameSceneBuilder.TripoCutsceneRoom2.cs, 컷씬 씬 생성). Max 플랜 유료 구독 중에 웹 스튜디오 구독 크레딧으로 만듦",
+      "added": "2026-12-11",
+      "status": "사용",
       "source": "https://studio.tripo3d.ai/"
     }
   ]

@@ -6,7 +6,8 @@ using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
 // 새 게임 도입 컷씬의 화면 위 층. 실시간 3D 장면은 Cutscene 씬의 CutsceneDirector가 돌리고,
-// 여기서는 위아래 검은 띠(레터박스), 한 글자씩 적히는 자막과 시각, 섬광·검은 막, 쪽 표시, '다음'·'건너뛰기' 버튼을 그린다.
+// 여기서는 위아래 검은 띠(레터박스), 한 글자씩 적히는 자막, 섬광·검은 막, 쪽 표시, '다음'·'건너뛰기' 버튼을 그린다.
+// (자막 위의 시각 글자 '오후 2시 47분' 등은 2026-12-11 사용자 "자막에 보니 시간이 나오는데 이건 내용과 무관해서 자막은 두고 시간은 제거"로 뺐다. TV 화면 안의 시계는 장면의 일부라 그대로)
 // 장면은 저절로 넘어가고, Space·Enter·'다음'으로 바로 넘길 수 있다 (자막이 나오는 중이면 먼저 자막을 끝까지 보여 준다).
 // Esc·'건너뛰기'로 바로 끝낸다. 끝나면 GameManager가 방공호 씬을 연다
 public partial class UIManager
@@ -18,17 +19,17 @@ public partial class UIManager
 
     readonly struct CutShot
     {
-        public readonly string Stamp, Caption;
+        public readonly string Caption;
         public readonly float Delay; // 장면이 시작되고 자막이 나오기까지
-        public CutShot(string stamp, string caption, float delay) { Stamp = stamp; Caption = caption; Delay = delay; }
+        public CutShot(string caption, float delay) { Caption = caption; Delay = delay; }
     }
 
     static readonly CutShot[] CutShots =
     {
-        new CutShot("오후 2시 47분", "그날도 평범한 오후였다. 창밖 하늘은 유난히 맑았다.", 1.4f),
-        new CutShot("오후 2시 52분", "「긴급 속보입니다. 수도권을 향한 핵 공격이 감지됐습니다. 즉시 가까운 대피소로…」", 1.5f),
-        new CutShot("오후 2시 53분", "창밖이 하얗게 타올랐다. 그리고, 땅이 울렸다.", 1.3f),
-        new CutShot("오후 2시 55분", "생각할 겨를도 없었다. 방공호로 달렸다.", 1.4f),
+        new CutShot("그날도 평범한 오후였다. 창밖 하늘은 유난히 맑았다.", 1.4f),
+        new CutShot("「긴급 속보입니다. 수도권을 향한 핵 공격이 감지됐습니다. 즉시 가까운 대피소로…」", 1.5f),
+        new CutShot("창밖이 하얗게 타올랐다. 그리고, 땅이 울렸다.", 1.3f),
+        new CutShot("생각할 겨를도 없었다. 방공호로 달렸다.", 1.4f),
     };
 
     static Texture2D cutDotTex;
@@ -82,10 +83,10 @@ public partial class UIManager
     RectTransform cutRoot, cutBarTop, cutBarBottom;
     CanvasGroup cutChrome, cutCaptionGroup;
     Image cutFlash, cutDark, cutNextFrame;
-    UnityEngine.UI.Text cutCaption, cutStamp;
+    UnityEngine.UI.Text cutCaption;
     readonly Image[] cutDots = new Image[CutShots.Length];
     float[] cutCharTimes;
-    string cutPrevCaption, cutPrevStamp;
+    string cutPrevCaption;
     int cutShot = -1;
     float cutTime, cutShotTime;
     bool cutEnded = true, cutTypeForced;
@@ -109,8 +110,8 @@ public partial class UIManager
         cutEnded = false;
         cutTime = 0;
         cutShot = -1;
-        cutPrevCaption = cutPrevStamp = null;
-        cutCaption.text = cutStamp.text = "";
+        cutPrevCaption = null;
+        cutCaption.text = "";
         cutCaptionGroup.alpha = 0;
         cutFlash.color = new Color(cutFlash.color.r, cutFlash.color.g, cutFlash.color.b, 0);
         cutDark.color = new Color(0, 0, 0, 0);
@@ -186,16 +187,14 @@ public partial class UIManager
         cutBarBottom.pivot = new Vector2(0.5f, 0);
         cutBarBottom.anchoredPosition = Vector2.zero;
 
-        // 자막: 아래 띠 안에 작은 시각과 한 줄 대사
+        // 자막: 아래 띠 안 한가운데에 한 줄 대사 (띠 높이 = 1080 기준 124. '다음' 버튼·쪽 표시와 같은 높이 줄).
+        // 예전에는 위에 시각(20px)을 두고 대사를 그 아래에 놓았다. 시각을 빼며 대사를 띠 가운데로 옮겼다 (12-11)
         var caption = NewRect("Caption", cutRoot);
-        Place(caption, new Vector2(0.5f, 0), new Vector2(0, 14), new Vector2(1600, 110));
+        Place(caption, new Vector2(0.5f, 0), Vector2.zero, new Vector2(1600, 1080 * CutBarRatio));
         cutCaptionGroup = caption.gameObject.AddComponent<CanvasGroup>();
         cutCaptionGroup.interactable = cutCaptionGroup.blocksRaycasts = false;
-        cutStamp = NewText(caption, "", 20, TextAnchor.UpperCenter, new Color(PaleDim.r, PaleDim.g, PaleDim.b, 0.9f), FontTitle); // 메인 메뉴 부제와 같은 바랜 종이색 (2026-11-05 저녁)
-        Place(cutStamp.rectTransform, new Vector2(0.5f, 1), Vector2.zero, new Vector2(1600, 28));
-        cutStamp.gameObject.AddComponent<Shadow>().effectColor = new Color(0, 0, 0, 0.8f);
-        cutCaption = NewText(caption, "", 30, TextAnchor.UpperCenter, Text);
-        Place(cutCaption.rectTransform, new Vector2(0.5f, 1), new Vector2(0, -34), new Vector2(1600, 76));
+        cutCaption = NewText(caption, "", 30, TextAnchor.MiddleCenter, Text);
+        Stretch(cutCaption.rectTransform);
         cutCaption.lineSpacing = 1.2f;
         var cs = cutCaption.gameObject.AddComponent<Shadow>();
         cs.effectColor = new Color(0, 0, 0, 0.85f);
@@ -258,7 +257,6 @@ public partial class UIManager
         if (cutShot >= 0)
         {
             cutPrevCaption = CutShots[cutShot].Caption;
-            cutPrevStamp = CutShots[cutShot].Stamp;
         }
         cutShot = shot;
         cutTypeForced = false;
@@ -339,7 +337,6 @@ public partial class UIManager
             if (cutPrevCaption != null)
             {
                 cutCaption.text = cutPrevCaption;
-                cutStamp.text = cutPrevStamp;
                 cutCaptionGroup.alpha = Mathf.Clamp01(1 - cutShotTime / 0.35f);
             }
             else cutCaptionGroup.alpha = 0;
@@ -347,9 +344,6 @@ public partial class UIManager
         }
 
         cutCaptionGroup.alpha = 1 - Mathf.Clamp01(cutDirector.Dark * 1.5f - 0.3f);
-        cutStamp.text = shot.Stamp;
-        float stampAlpha = cutTypeForced ? 1 : Mathf.Clamp01((cutShotTime - start) / 0.5f);
-        cutStamp.color = new Color(PaleDim.r, PaleDim.g, PaleDim.b, 0.9f * stampAlpha);
 
         if (CutCaptionDone)
         {

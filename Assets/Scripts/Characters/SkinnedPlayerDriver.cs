@@ -20,6 +20,12 @@ public class SkinnedPlayerDriver : MonoBehaviour
     static readonly float[] StyleMul = { 1f, 0.88f, 1f, 1.12f, 1.25f };
     static readonly float[] StyleSpread = { 0f, 3f, 0f, -3f, -6f };
     const float ClavSwingDeg = 6f, ClavLiftDeg = 2.5f;
+    // 편 손 (CharacterRig.FingerOpen): 손가락마다(엄지·검지·중지·약지·새끼) 뿌리·가운데·끝 마디에 더하는 굽힘 (도), 엄지 뿌리를 손바닥 쪽으로 모으는 각 (도)
+    static readonly float[] OpenAdd = { 6f, 8f, 4f, 4f, 6f, 3f, 6f, 8f, 4f, 9f, 11f, 6f, 13f, 15f, 8f };
+    const float OpenThumbIn = -16f; // (12-11 검수 뒤: 모으기 무게 wg가 1이라 예전 −20 × 0.75쯤과 같게)
+    // 편 손: 뿌리 마디를 가운데 손가락 쪽으로 더 모은다 (도, +면 엄지 쪽. T자세에서 남은 부채꼴 벌림을 줄인다).
+    // 12-11 검수: {0,-2,0,2,4}로는 가까이서 손가락이 부채처럼 벌어져 손을 흔드는 것처럼 보였다
+    static readonly float[] OpenGather = { 0f, -5f, 0f, 5f, 9f };
 
     class Pair { public Transform Bone, Joint; public Quaternion Offset; }
 
@@ -215,18 +221,21 @@ public class SkinnedPlayerDriver : MonoBehaviour
         }
         foreach (var l in limbs)
             if (l.Joint != null) l.Bone.rotation = l.Joint.rotation * l.Offset;
-        // 발: 땅과 나란히 (사람이 보는 쪽). FootPitch가 있으면 사람의 오른쪽 축으로 기울인다 (+ 발끝 들림)
+        // 발: 땅과 나란히 (사람이 보는 쪽). FootPitch가 있으면 사람의 오른쪽 축으로 기울인다 (+ 발끝 들림).
+        // 골반을 돌린 몸(PelvisYaw, 12-11 전력 질주)은 모델 루트가 돌아 있다: 발은 그 돌림을 되돌려 달리는 쪽을 본다 (0이면 예전 그대로)
+        var MF = rig.PelvisYaw != 0f ? Quaternion.AngleAxis(-rig.PelvisYaw, model.up) * M : M;
+        var footRight = MF * Vector3.right;
         for (int i = 0; i < feet.Count; i++)
         {
             float pitch = i == 0 ? rig.FootPitchL : rig.FootPitchR;
-            feet[i].rotation = pitch != 0f ? Quaternion.AngleAxis(-pitch, model.right) * M * feetRest[i] : M * feetRest[i];
+            feet[i].rotation = pitch != 0f ? Quaternion.AngleAxis(-pitch, footRight) * MF * feetRest[i] : MF * feetRest[i];
             if (i < 2 && toeB[i] != null)
             {
                 float toe = i == 0 ? rig.ToeL : rig.ToeR;
                 toeB[i].localRotation = toe != 0f ? toeRest[i] * Quaternion.AngleAxis(-toe, toeAxis[i]) : toeRest[i];
             }
         }
-        float style = Mathf.Clamp01(rig.FingerStyle);
+        float style = Mathf.Clamp01(rig.FingerStyle), open = Mathf.Clamp01(rig.FingerOpen);
         for (int i = 0; i < fingerB.Count; i++)
         {
             float curl = fingerSide[i] == 0 ? rig.CurlL : rig.CurlR;
@@ -238,6 +247,16 @@ public class SkinnedPlayerDriver : MonoBehaviour
             int fi = fingerIndex[i];
             float deg = fingerDeg[i] * curl * Mathf.Lerp(1f, StyleMul[fi], style);
             float spread = fingerSeg[i] == 0 ? StyleSpread[fi] * style * (1f - Mathf.Clamp01(curl)) : 0f;
+            if (open > 0f)
+            {
+                // 편 손 (FingerOpen, 12-11 전력 질주): 굽힘이 작을수록(편 손일수록) 마디마다 더하는 굽힘(검지 → 새끼로 커진다)과 덜 벌림. 엄지는 손바닥 쪽으로 조금 모은다
+                // 모으기·엄지는 살짝 오므린 손(굽힘 0.3까지)에도 다 들어가고 주먹에 가까워지면(0.7) 빠진다
+                float w = open * (1f - Mathf.Clamp01(curl * 2f));
+                float wg = open * (1f - Mathf.Clamp01((curl - 0.3f) * 2.5f));
+                deg += w * OpenAdd[fi * 3 + fingerSeg[i]];
+                spread = spread * (1f - open) + (fingerSeg[i] == 0 ? wg * OpenGather[fi] : 0f);
+                if (fi == 0 && fingerSeg[i] == 0) spread += wg * OpenThumbIn;
+            }
             fingerB[i].localRotation = fingerBind[i] * Quaternion.AngleAxis(spread, fingerSpreadAxis[i]) * Quaternion.AngleAxis(deg, fingerAxis[i]);
         }
     }

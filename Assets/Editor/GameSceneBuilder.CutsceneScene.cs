@@ -535,12 +535,14 @@ public static partial class GameSceneBuilder
         foreach (var lx in new[] { sx - 0.5f, sx + 0.5f })
             foreach (var lz in new[] { 0.4f, 0.84f })
                 CsBox("TableLeg", root, new Vector3(lx, 0.19f, lz), new Vector3(0.04f, 0.38f, 0.04f), darkWood, null, 1f, true, false);
-        var mug = Prim(PrimitiveType.Cylinder, "Mug", root, new Vector3(sx + 0.3f, 0.47f, 0.6f), new Vector3(0.08f, 0.05f, 0.08f), CM["mug"]);
+        // 컵·과일: 12-11 Tripo 소파로 등받이·팔걸이가 낮아져 앉은 사람의 오른손이 소파 뒤 카메라(장면 1)에 보이게 됐다. 예전 자리(컵 sx+0.3, 과일 sx+0.05~)는
+        // 화면에서 오른손 바로 옆에 겹쳐 손이 과일을 집으려는 것처럼 읽혀, 탁자 안쪽(+x, 화면 오른쪽)으로 컵 15 cm·과일 18 cm 옮겼다 (네 가지 배치를 찍어 고름)
+        var mug = Prim(PrimitiveType.Cylinder, "Mug", root, new Vector3(sx + 0.45f, 0.47f, 0.6f), new Vector3(0.08f, 0.05f, 0.08f), CM["mug"]);
         var magazine = CsBox("Magazine", root, new Vector3(sx - 0.25f, 0.425f, 0.66f), new Vector3(0.28f, 0.01f, 0.21f), books[1], new Vector3(0, 12, 0), 1f, false);
         loose.Add(mug.transform); loose.Add(magazine.transform);
         for (int i = 0; i < 3; i++)
         {
-            var fruit = Prim(PrimitiveType.Sphere, "Fruit", root, new Vector3(sx + 0.05f + i * 0.07f, 0.46f, 0.52f + (i % 2) * 0.05f), Vector3.one * 0.075f, CM["fruit"]);
+            var fruit = Prim(PrimitiveType.Sphere, "Fruit", root, new Vector3(sx + 0.23f + i * 0.07f, 0.46f, 0.52f + (i % 2) * 0.05f), Vector3.one * 0.075f, CM["fruit"]);
             loose.Add(fruit.transform);
         }
         var remote = CsBox("Remote", root, new Vector3(sx + 0.5f, 0.1f, 0.2f), new Vector3(0.045f, 0.028f, 0.17f), black, null, 1f, false);
@@ -558,6 +560,13 @@ public static partial class GameSceneBuilder
         Prim(PrimitiveType.Cylinder, "Cord", d.ceilingLamp, new Vector3(0, -0.25f, 0), new Vector3(0.008f, 0.25f, 0.008f), black);
         Prim(PrimitiveType.Cylinder, "Shade", d.ceilingLamp, new Vector3(0, -0.56f, 0), new Vector3(0.42f, 0.09f, 0.42f), CM["pillow"]);
         Prim(PrimitiveType.Sphere, "Bulb", d.ceilingLamp, new Vector3(0, -0.6f, 0), new Vector3(0.07f, 0.07f, 0.07f), CM["mug"]);
+        // 2026-12-11: Tripo 등갓 모델이 있으면 원통 갓 대신 줄 끝에 달고 (줄은 -0.423까지 줄인다: 갓 아래 테두리 = 예전 임시 등갓과 같은 -0.70) 전구를 소켓 바로 아래에 붙인다 (GameSceneBuilder.TripoAptLampShade.cs). 없으면 그대로
+        CsLampShadeModel(d.ceilingLamp);
+        // 2026-12-11: Tripo 1차 모델(소파·벽걸이 TV 테두리·TV장·큰 창 샷시)이 있으면 그 상자들의 겉모습을 바꾼다 (GameSceneBuilder.TripoCutsceneRoom.cs). 없으면 그대로
+        CsLivingModels(root, d);
+        // 2026-12-11: Tripo 2차 모델(책장·벽시계·스탠드 에어컨·사진 액자·사운드바·작은 화분)이 있으면 그 상자들의 겉모습을 바꾼다 (GameSceneBuilder.TripoCutsceneRoom2.cs). 없으면 그대로.
+        // 책 상자는 위 책 반복문이 난수를 다 쓴 뒤에 지우므로 창밖·거리 배치는 바뀌지 않는다
+        Cs2LivingModels(root, d);
 
         d.looseProps = loose.ToArray();
 
@@ -760,6 +769,7 @@ public static partial class GameSceneBuilder
         d.exitDoorR = Group("ExitDoorR", g, new Vector3(X - 0.04f, FloorY + 0.01f, zR - 0.09f), -90f);
         CsDoorLeaf(d.exitDoorL, 1f);
         CsDoorLeaf(d.exitDoorR, -1f);
+        CsExitDoorModels(d); // 2026-12-11: Tripo 현관 유리문 모델이 있으면 문짝 상자 대신 (GameSceneBuilder.TripoCutsceneRoom.cs). 없으면 그대로
         // 캐노피와 계단 (문턱 0.32 → 0.16 → 인도)
         CsBox("Canopy", g, new Vector3(X - 0.55f, OpenH + 0.2f, DZ), new Vector3(1.3f, 0.18f, OpenW + 1.4f), M["dirty"], null, 2f);
         CsBox("Landing", g, new Vector3(X - 0.4f, FloorY / 2, DZ), new Vector3(0.8f, FloorY, OpenW + 0.8f), M["dirty"], null, 2f);
@@ -790,6 +800,7 @@ public static partial class GameSceneBuilder
     static void CsDoorLeaf(Transform pivot, float side)
     {
         const float LW = 1.18f, LH = 2.3f;
+        const float BarY = 1.128f; // 밀대 높이: 12-11 Tripo 문짝 모델의 밀대 높이에 맞춰 1.07 → 1.128 (손 자리 CutsceneDirector.Exit.cs PushL/R와 같다)
         float cx = side * (0.03f + LW / 2);
         var metal = M["metal"];
         CsBox("RailTop", pivot, new Vector3(cx, LH - 0.05f, 0), new Vector3(LW, 0.1f, 0.05f), metal, null, 1f, false, false);
@@ -799,9 +810,9 @@ public static partial class GameSceneBuilder
         CsBox("StileFree", pivot, new Vector3(side * (0.03f + LW - 0.04f), LH / 2, 0), new Vector3(0.08f, LH, 0.05f), metal, null, 1f, false, false);
         var glass = CsBox("Glass", pivot, new Vector3(cx, (0.4f + LH - 0.1f) / 2, 0), new Vector3(LW - 0.14f, LH - 0.5f, 0.012f), CM["glass"], null, 1f, false, false);
         glass.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
-        Prim(PrimitiveType.Cylinder, "PushBar", pivot, new Vector3(cx, 1.07f, -0.075f), new Vector3(0.035f, (LW - 0.2f) / 2, 0.035f), M["steel"], new Vector3(0, 0, 90));
+        Prim(PrimitiveType.Cylinder, "PushBar", pivot, new Vector3(cx, BarY, -0.075f), new Vector3(0.035f, (LW - 0.2f) / 2, 0.035f), M["steel"], new Vector3(0, 0, 90));
         foreach (var bx in new[] { cx - side * (LW / 2 - 0.15f), cx + side * (LW / 2 - 0.15f) })
-            CsBox("BarMount", pivot, new Vector3(bx, 1.07f, -0.05f), new Vector3(0.05f, 0.05f, 0.06f), metal, null, 1f, false, false);
+            CsBox("BarMount", pivot, new Vector3(bx, BarY, -0.05f), new Vector3(0.05f, 0.05f, 0.06f), metal, null, 1f, false, false);
         Prim(PrimitiveType.Cylinder, "Pull", pivot, new Vector3(side * (0.03f + LW - 0.16f), 1.05f, 0.065f), new Vector3(0.025f, 0.18f, 0.025f), M["steel"]);
     }
 
