@@ -146,23 +146,23 @@ public static class ItemDatabase
     static ItemDatabase()
     {
         // 일반 (회색): 필드 드랍
-        Add("metal", "고철", ItemCategory.Material, ItemRarity.Common, 0.3f, "녹슨 금속 조각. 화로에서 녹이면 철주괴가 된다. 손전등·나사·라이터 재료", icon: "metal");
-        Add("cloth", "천", ItemCategory.Material, ItemRarity.Common, 0.1f, "낡은 천 조각. 가방·주머니 재료", icon: "cloth");
+        Add("metal", "고철", ItemCategory.Material, ItemRarity.Common, 0.3f, "녹슨 금속 조각. 화로에서 녹이면 철주괴가 된다. 손전등·나사·라이터 재료"); // 아이콘은 Tripo 모델 그림 (1.0.0: 11-02 2D 그림 대신)
+        Add("cloth", "천", ItemCategory.Material, ItemRarity.Common, 0.1f, "낡은 천 조각. 가방·주머니 재료"); // 아이콘은 Tripo 모델 그림 (1.0.0: 11-02 2D 그림 대신)
         Add("stick", "막대기", ItemCategory.Material, ItemRarity.Common, 0.2f, "단단한 나무 막대. 야구 배트·새총·단검·망치 재료");
         Add("rope", "밧줄", ItemCategory.Material, ItemRarity.Common, 0.3f, "질긴 밧줄. 가방·돌주머니·새총 재료, 무기 손잡이를 감는다");
         Add("copper_wire", "구리선", ItemCategory.Material, ItemRarity.Common, 0.2f, "벗겨낸 구리선. 전기 부품 재료");
         Add("rubber", "고무", ItemCategory.Material, ItemRarity.Common, 0.2f, "타이어에서 잘라낸 고무. 새총 줄·트럭 바퀴 재료");
         Add("leather", "가죽", ItemCategory.Material, ItemRarity.Common, 0.3f, "들개 가죽. 가방·방어구 재료");
         Add("stone", "돌", ItemCategory.Material, ItemRarity.Common, 0.3f, "주먹만 한 돌. 새총 총알(1개 = 5발) · 화로 재료");
-        Add("fuel", "연료통", ItemCategory.Material, ItemRarity.Common, 1.5f, "발전기에 넣으면 전력 +35%", icon: "fuel");
+        Add("fuel", "연료통", ItemCategory.Material, ItemRarity.Common, 1.5f, "발전기에 넣으면 전력 +35%"); // 아이콘은 Tripo 모델 그림 (1.0.0: 11-02 2D 그림 대신)
         Add("flashlight", "손전등", ItemCategory.Equipment, ItemRarity.Common, 0.3f, "손전등 키로 켜고 끈다. 배터리가 다 되면 장전 키로 갈아 끼운다"); // 아이콘은 Tripo 모델 그림 (2026-12-04 아이콘 낡음 통일)
-        Add("bandage", "붕대", ItemCategory.Health, ItemRarity.Common, 0.1f, "체력 +10", heal: 10, icon: "bandage");
+        Add("bandage", "붕대", ItemCategory.Health, ItemRarity.Common, 0.1f, "체력 +10", heal: 10); // 아이콘은 Tripo 모델 그림 (1.0.0: 11-02 2D 그림 대신)
         Add("canned_food", "통조림", ItemCategory.Food, ItemRarity.Common, 0.2f, "배고픔 +20 · 체력 +5", heal: 5, hunger: 20);
         Add("raw_meat", "생고기", ItemCategory.Food, ItemRarity.Common, 0.4f, "날로는 먹을 수 없다. 화로에서 구우면 구운 고기(배고픔 +40)");
         Add("water", "물", ItemCategory.Food, ItemRarity.Common, 0.5f, "갈증 +30", thirst: 30);
 
         // 희귀 (파랑)
-        Add("battery", "배터리", ItemCategory.Material, ItemRarity.Rare, 0.1f, "손전등 배터리 · 전자 부품 재료", icon: "battery");
+        Add("battery", "배터리", ItemCategory.Material, ItemRarity.Rare, 0.1f, "손전등 배터리 · 전자 부품 재료"); // 아이콘은 Tripo 모델 그림 (1.0.0: 11-02 2D 그림 대신)
         AddBackpack("old_backpack", "낡은 가방", ItemRarity.Rare, 2, 0.5f);
         Add(LighterId, "부싯돌과 라이터", ItemCategory.Equipment, ItemRarity.Rare, 0.2f, "들고 치면 적이 5초 동안 불탄다. 창고·소지품에 있으면 화로에 불을 붙인다 (닳지 않음)");
         Add("iron_ingot", "철주괴", ItemCategory.Material, ItemRarity.Rare, 0.6f, "화로에서 고철을 녹여 만든 쇳덩이. 무기·방어구·전자 부품·트럭 부품 재료");

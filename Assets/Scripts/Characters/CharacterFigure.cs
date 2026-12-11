@@ -62,7 +62,13 @@ public class CharacterFigure : MonoBehaviour
         phase += Time.deltaTime;
         // 숨쉬기: 몸통이 아주 조금 오르내리고 팔이 따라 흔들린다. 좀비는 머리를 천천히 까딱인다
         float breath = Mathf.Sin(phase * 1.6f);
-        if (rig.Body != null) rig.Body.localRotation = bodyBase * Quaternion.Euler(breath * 1.2f, Mathf.Sin(phase * 0.4f) * 2f, 0);
+        if (rig.Body != null && rig.ArmL == null)
+        {
+            // 뼈 없는 Tripo 잡상인 (CharacterModels.TripoMerchant): 몸통 관절이 두 발 사이 바닥이라 몸 전체가 아주 조금 부풀고 흔들린다 (머리가 1~2 cm 움직이는 정도)
+            rig.Body.localRotation = bodyBase * Quaternion.Euler(breath * 0.4f, Mathf.Sin(phase * 0.4f) * 1f, 0);
+            rig.Body.localScale = new Vector3(1f + breath * 0.004f, 1f + breath * 0.005f, 1f + breath * 0.004f);
+        }
+        else if (rig.Body != null) rig.Body.localRotation = bodyBase * Quaternion.Euler(breath * 1.2f, Mathf.Sin(phase * 0.4f) * 2f, 0);
         if (rig.ArmL != null) rig.ArmL.localRotation = armLBase * Quaternion.Euler(breath * 2f, 0, 0);
         if (rig.ArmR != null && kind != FigureKind.Merchant) rig.ArmR.localRotation = armRBase * Quaternion.Euler(-breath * 2f, 0, 0);
         if (rig.Head != null && kind == FigureKind.Zombie)

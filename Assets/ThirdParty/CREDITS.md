@@ -1,6 +1,6 @@
 # 벙커랩 (BUNKER LAB) — 외부 에셋 목록
 
-갱신: 2026-12-11 · 항목 104개
+갱신: 2026-12-11 · 항목 105개
 
 > 게임에 쓰인 외부(직접 만들지 않은) 에셋 전부. 이 JSON이 원본이고, 같은 폴더의 .md와 .pdf는 build_credits.py로 만든다. 새 에셋을 쓰면 여기에 한 항목을 더하고 스크립트를 다시 돌린다. CC0는 출처 표기 의무가 없고 SIL OFL은 글꼴 파일을 그대로 넣을 때 라이선스 문서를 같이 두면 된다.
 
@@ -122,6 +122,7 @@
 | 102 | 3D 모델 | 인트로 컷씬 거실 스탠드 조명 apt_floor_lamp_01 — Tripo AI 웹 스튜디오로 글→그림→3D 모델<br><small>그림: Nano Banana Pro, 구독 무료 그림 횟수 (0크레딧). 1:1 4장 중 1번 (그림 작업 d2d2e146 image_0), 임성진이 '거실 3종 먼저'라 하고 앞서 '묻지 말고 쭉 작업'으로 맡겨 AI(Claude) 추천 후보를 그대로 씀, 모델: H3.5 프리뷰 고정밀 (텍스처 4K · 폴리곤 6만, 울트라 메시, 조명 제거, PBR), 70크레딧, 작업 27235179-d7b7-45fe-93c8-fab48b980c30, Blender: 이음매 붙임, 받침 밑 떠 있는 원판 지움, 꺼진 등 (발광 0), 실제 크기 높이 1.74 · 받침 지름 0.307 · 갓 지름 0.398 m. Blender 점검 통과 (비침 0, 한 덩어리, 열린 모서리 0). 품질 4단계: 낮음 1,500 · 중간 4,000 · 높음 12,000 · 매우 높음 56,496 (텍스처 256 · 512 · 512 · 2048)</small> | Tripo AI (Holymolly Ltd)로 생성, 맵 모델링 세션 | Tripo-유료 | `Assets/ThirdParty/Tripo/Models/apt_floor_lamp_01/ (만든 방법: SOURCE.md)` | 인트로 컷씬 거실 소파 왼쪽 뒤 스탠드 조명 — 코드 원기둥 받침·기둥·갓 대신 (GameSceneBuilder.TripoCutsceneRoom3.cs, 컷씬 씬 생성). Max 플랜 유료 구독 중에 웹 스튜디오 구독 크레딧으로 만듦 | 2026-12-11 | 사용 |
 | 103 | 3D 모델 | 인트로 컷씬 거실 창가 큰 화분 apt_big_plant_01 — Tripo AI 웹 스튜디오로 글→그림→3D 모델<br><small>그림: Nano Banana Pro, 구독 무료 그림 횟수 (0크레딧). 1:1 4장 중 2번 (그림 작업 68ab9d89 image_1), 임성진이 '거실 3종 먼저'라 하고 앞서 '묻지 말고 쭉 작업'으로 맡겨 AI(Claude) 추천 후보를 그대로 씀, 모델: H3.5 프리뷰 고정밀 (텍스처 4K · 폴리곤 6만, 울트라 메시, 조명 제거, PBR), 70크레딧, 작업 14e483a3-6d1f-4604-b187-6ebdf2251dbb, Blender: 이음매 붙임, 뒤집힌 잎 한 장 면 방향 바로잡음, 실제 크기 화분 지름 0.42 · 전체 높이 1.46 m. Blender 점검 통과 (비침 1픽셀, 열린 모서리 0). 품질 4단계: 낮음 6,000 · 중간 10,000 · 높음 20,000 · 매우 높음 58,606 (텍스처 256 · 512 · 512 · 2048)</small> | Tripo AI (Holymolly Ltd)로 생성, 맵 모델링 세션 | Tripo-유료 | `Assets/ThirdParty/Tripo/Models/apt_big_plant_01/ (만든 방법: SOURCE.md)` | 인트로 컷씬 거실 창 오른쪽 구석 큰 화분 — 코드 원기둥 화분·구 잎 대신 (GameSceneBuilder.TripoCutsceneRoom3.cs, 컷씬 씬 생성). Max 플랜 유료 구독 중에 웹 스튜디오 구독 크레딧으로 만듦 | 2026-12-11 | 사용 |
 | 104 | 3D 모델 | 인트로 컷씬 거실 탁자 apt_living_table_01 — Tripo AI 웹 스튜디오로 글→그림→3D 모델<br><small>그림: Nano Banana Pro, 구독 무료 그림 횟수 (0크레딧). 1:1 4장 중 2번 (그림 작업 1f68bcd0 image_1), 임성진이 '거실 3종 먼저'라 하고 앞서 '묻지 말고 쭉 작업'으로 맡겨 AI(Claude) 추천 후보를 그대로 씀, 모델: H3.5 프리뷰 고정밀 (텍스처 4K · 폴리곤 6만, 울트라 메시, 조명 제거, PBR), 70크레딧, 작업 862a2ce8-c872-4589-a470-097f7da8e457, Blender: 이음매 붙임, 다리 곧게, 윗면을 한 평면(0.42 m)으로, 실제 크기 1.10 × 0.42 × 0.55 m (아래 선반 포함). Blender 점검 통과 (비침 0, 한 덩어리, 열린 모서리 0). 품질 4단계: 낮음 2,000 · 중간 4,000 · 높음 12,000 · 매우 높음 55,420 (텍스처 256 · 512 · 512 · 2048)</small> | Tripo AI (Holymolly Ltd)로 생성, 맵 모델링 세션 | Tripo-유료 | `Assets/ThirdParty/Tripo/Models/apt_living_table_01/ (만든 방법: SOURCE.md)` | 인트로 컷씬 거실 소파 앞 탁자 — 나무 상판·다리 상자 대신. 상판 콜라이더와 위의 컵·잡지·과일(떨어지는 소품)은 그대로 (GameSceneBuilder.TripoCutsceneRoom3.cs, 컷씬 씬 생성). Max 플랜 유료 구독 중에 웹 스튜디오 구독 크레딧으로 만듦 | 2026-12-11 | 사용 |
+| 105 | 3D 모델 | 도시 잡상인 NPC npc_merchant_01 — Tripo AI 웹 스튜디오로 그림→3D 모델<br><small>그림: 그림 작업 5e54b900-0d56-4887-9e59-f4634efbec0f image_0 (후보 1번). 임성진 '잡상인 모델링까지만 트리포로 바로 적용합시다', 모델: 작업 4cc542f8-e8f3-45c4-89a2-89c27203d82f (모델 에셋 9556b182-9e89-431f-8fb8-1ea583ef8ba6), Blender: 몸 속 작은 조각 지움, 실제 크기 키 1.78 m, 원점 = 두 발 사이 바닥, 앞 = +Z. Blender 점검 통과 (비침 0, 한 덩어리, 열린 모서리 0). 품질 4단계: 낮음 4,000 · 중간 8,000 · 높음 20,000 · 매우 높음 59,180 (텍스처 256 · 512 · 512 · 2048)</small> | Tripo AI (Holymolly Ltd)로 생성, 맵 모델링 세션 | Tripo-유료 | `Assets/ThirdParty/Tripo/Models/npc_merchant_01/ (만든 방법: SOURCE.md), 실행용 프리팹 Assets/Resources/NPC/npc_merchant_01.prefab` | 도시의 잡상인 NPC — 코드로 짓던 관 몸 대신 (CharacterModels.TripoMerchant.cs, 실행 중 Resources로 얹음). 등불 불빛·거래 안내는 그대로. Max 플랜 유료 구독 중에 웹 스튜디오 구독 크레딧으로 만듦 | 2026-12-11 | 사용 |
 
 ## 출처 링크
 
@@ -229,6 +230,7 @@
 - 인트로 컷씬 거실 스탠드 조명 apt_floor_lamp_01 — Tripo AI 웹 스튜디오로 글→그림→3D 모델 — https://studio.tripo3d.ai/
 - 인트로 컷씬 거실 창가 큰 화분 apt_big_plant_01 — Tripo AI 웹 스튜디오로 글→그림→3D 모델 — https://studio.tripo3d.ai/
 - 인트로 컷씬 거실 탁자 apt_living_table_01 — Tripo AI 웹 스튜디오로 글→그림→3D 모델 — https://studio.tripo3d.ai/
+- 도시 잡상인 NPC npc_merchant_01 — Tripo AI 웹 스튜디오로 그림→3D 모델 — https://studio.tripo3d.ai/
 
 ## 메모
 

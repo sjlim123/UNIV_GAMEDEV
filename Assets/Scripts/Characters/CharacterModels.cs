@@ -66,7 +66,7 @@ public static partial class CharacterModels
             case FigureKind.Boss: if (!TripoBoss(b, variant)) GiantZombie(b); break; // 102동 보스: 0 소방관 · 1 관리소장 · 2 통신 수리공 (CharacterModels.Skinned.cs), 없으면 거대 감염자 관 몸
             case FigureKind.Raider: if (!TripoRaider(b)) Raider(b); break; // Tripo 가죽 조끼·반다나 습격자 a·b (CharacterModels.Skinned.cs), 없으면 예전 관 몸
             case FigureKind.Dog: if (!TripoDog(b)) Dog(b); break; // Tripo 마른 들개·감염된 개 a·b (CharacterModels.Skinned.cs, DogRigMap, SkinnedDogDriver), 없으면 예전 관 몸
-            case FigureKind.Merchant: Merchant(b); break;
+            case FigureKind.Merchant: if (!TripoMerchant(b)) Merchant(b); break; // Tripo 잡상인 (CharacterModels.TripoMerchant.cs, Resources/NPC/npc_merchant_01), 없으면 예전 관 몸
             case FigureKind.Civilian: if (!SkinnedPlayer(b, variant)) Civilian(b, variant); break; // 플레이어 모델: 0 집 차림 얼굴 모델, 1 방독면 탐험 차림 (CharacterModels.Player.cs)
             case FigureKind.Corpse: Corpse(b, variant); break;
             default: if (!TripoCommonZombie(b, variant) && !SkinnedCommonZombie(b)) CommonZombie(b, variant); break; // Tripo 감염자 a·b → 예전 피부 메시 → 관 몸 (CharacterModels.Skinned.cs)

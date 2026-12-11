@@ -120,6 +120,8 @@ public static partial class GameSceneBuilder
         { "apt_floor_lamp_01",        new TripoSpec(new Color(0.85f, 0.85f, 0.85f), 0f, 0.25f, 0f) },
         { "apt_big_plant_01",         new TripoSpec(new Color(1f, 1f, 1f), 0f, 0.35f, 0f) },   // 테라코타 화분 + 고무나무(윤기 나는 큰 잎)
         { "apt_living_table_01",      new TripoSpec(new Color(1f, 1f, 1f), 0f, 0.3f, 0f) },    // 짙은 갈색 나무 탁자 + 아래 선반
+        // 도시 잡상인 NPC (12-11 웹 스튜디오, 임성진 "잡상인 모델링까지만 트리포로 바로 적용합시다"). 가죽 코트·모자·배낭·등불 (한 텍스처). 판·재질·Resources 프리팹은 GameSceneBuilder.TripoMerchant.cs
+        { "npc_merchant_01",          new TripoSpec(new Color(1f, 1f, 1f), 0f, 0.3f, 0f) },
     };
 
     // 도시 씬을 만드는 동안만 켠다: 같은 함수(소화전·정류장·불 드럼통 등)를 메인 메뉴·컷씬도 쓰지만, 사용자가 정할 때까지 그 씬들은 예전 모습 그대로 둔다
