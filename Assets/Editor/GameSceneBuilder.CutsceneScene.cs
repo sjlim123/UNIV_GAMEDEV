@@ -567,6 +567,9 @@ public static partial class GameSceneBuilder
         // 2026-12-11: Tripo 2차 모델(책장·벽시계·스탠드 에어컨·사진 액자·사운드바·작은 화분)이 있으면 그 상자들의 겉모습을 바꾼다 (GameSceneBuilder.TripoCutsceneRoom2.cs). 없으면 그대로.
         // 책 상자는 위 책 반복문이 난수를 다 쓴 뒤에 지우므로 창밖·거리 배치는 바뀌지 않는다
         Cs2LivingModels(root, d);
+        // 2026-12-11: Tripo 거실 3종(스탠드 조명·큰 화분·거실 탁자)이 있으면 그 상자들의 겉모습을 바꾼다 (GameSceneBuilder.TripoCutsceneRoom3.cs). 없으면 그대로.
+        // 탁자 상판 콜라이더(컵·잡지·과일이 얹힘)는 남기고, 구 잎은 위 잎 반복문이 난수를 다 쓴 뒤에 지운다
+        Cs3LivingModels(root, d);
 
         d.looseProps = loose.ToArray();
 

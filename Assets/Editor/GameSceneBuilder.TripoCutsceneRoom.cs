@@ -70,9 +70,9 @@ public static partial class GameSceneBuilder
             ti.textureCompression = TextureImporterCompression.Compressed; ti.alphaSource = TextureImporterAlphaSource.None;
             ti.SaveAndReimport();
         }
-        // 목표·새로 굽기 표: 1차는 이 파일, 2차 6종은 GameSceneBuilder.TripoCutsceneRoom2.cs (Cr2Targets·Cr2Rebake)
-        if (CrRebake.TryGetValue(id, out var rb) || Cr2Rebake.TryGetValue(id, out rb)) TtForceRebake[id] = rb; else TtForceRebake.Remove(id);
-        string made = TtMake(id, CrTargets.TryGetValue(id, out var tg) ? tg : Cr2Targets[id]);
+        // 목표·새로 굽기 표: 1차는 이 파일, 2차 6종은 GameSceneBuilder.TripoCutsceneRoom2.cs (Cr2Targets·Cr2Rebake), 거실 3종은 …Room3.cs (Cr3Targets·Cr3Rebake)
+        if (CrRebake.TryGetValue(id, out var rb) || Cr2Rebake.TryGetValue(id, out rb) || Cr3Rebake.TryGetValue(id, out rb)) TtForceRebake[id] = rb; else TtForceRebake.Remove(id);
+        string made = TtMake(id, CrTargets.TryGetValue(id, out var tg) ? tg : Cr2Targets.TryGetValue(id, out tg) ? tg : Cr3Targets[id]);
         Debug.Log(tag + "판 " + made);
 
         var lost = new List<string>();

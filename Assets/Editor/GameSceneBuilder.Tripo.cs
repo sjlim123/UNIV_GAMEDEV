@@ -114,6 +114,12 @@ public static partial class GameSceneBuilder
         { "apt_photo_frame_01",       new TripoSpec(new Color(1f, 1f, 1f), 0f, 0.3f, 0f) },    // 호두나무 액자 + 산과 강 사진
         { "apt_soundbar_01",          new TripoSpec(new Color(1f, 1f, 1f), 0f, 0.2f, 0f) },    // 검은 무광 몸통 + 천 그릴
         { "apt_small_plant_01",       new TripoSpec(new Color(1f, 1f, 1f), 0f, 0.3f, 0f) },    // 테라코타 화분 + 염좌(두꺼운 잎)
+        // 인트로 컷씬 거실 3종 (12-11 웹 스튜디오 H3.5 프리뷰, 임성진 "거실 3종 먼저"). 모두 Blender에서 실제 크기·앞 = +Z로 손봤다. 판·재질·놓기는 GameSceneBuilder.TripoCutsceneRoom3.cs
+        // 스탠드 조명은 검은 쇠 받침·기둥 + 천 원통 갓 (꺼진 등, 한 텍스처). 12-11 검토: 1.0이면 크림색 갓이 같은 그늘의 벽보다 밝아 장 0 옆얼굴(f170~298)에서 얼굴 옆에 튀어
+        // 낮췄다 (기둥·받침은 검정이라 갓만 차분해진다). 0.78은 갓이 그늘 벽보다 어두워지고 넓은 장면(f20)에서 천장 등갓(1.0 그대로)보다 많이 칙칙해 0.85 (녹화 비교)
+        { "apt_floor_lamp_01",        new TripoSpec(new Color(0.85f, 0.85f, 0.85f), 0f, 0.25f, 0f) },
+        { "apt_big_plant_01",         new TripoSpec(new Color(1f, 1f, 1f), 0f, 0.35f, 0f) },   // 테라코타 화분 + 고무나무(윤기 나는 큰 잎)
+        { "apt_living_table_01",      new TripoSpec(new Color(1f, 1f, 1f), 0f, 0.3f, 0f) },    // 짙은 갈색 나무 탁자 + 아래 선반
     };
 
     // 도시 씬을 만드는 동안만 켠다: 같은 함수(소화전·정류장·불 드럼통 등)를 메인 메뉴·컷씬도 쓰지만, 사용자가 정할 때까지 그 씬들은 예전 모습 그대로 둔다
