@@ -5,16 +5,20 @@ using UnityEngine.UI;
 // HUD 왼쪽 아래 상태 판(체력·갈증·배고픔·스테미너, 90% 크기)과 오른쪽 위 남은 시간 유리판, HUD 움직임.
 // 시간 판은 뒤 화면을 흐려 비추는 어두운 유리(UIManager.HudGlass). 상태 판은 손전등 줄처럼 먹이 번진 자국 위에 놓인다 (2026-11-05 저녁).
 // 상태 계기: 아이콘 + 크레파스로 그은 색 선(옛 막대의 1/3쯤 굵기, UIStyle.Crayon) + 옛 막대처럼 선을 나누는 10칸 눈금 자국 + 숫자(모노 글꼴). 빈 자리에는 옅은 밑선.
-// 값이 줄면 깎인 만큼 종이색 선이 남았다가 따라 줄고, 오르면 반짝이며, 25 아래면 선·숫자가 붉어지고 아이콘 뒤가 붉게 고동친다. 맞으면 판이 흔들린다.
-// 남은 시간: 모래시계 + 큰 숫자 + 20칸 눈금 + 위험도. 1분 아래면 붉게 고동치고, 붉은 밤이면 경과 시간을 센다
+// 값이 줄면 깎인 만큼 종이색 선이 남았다가 따라 줄고, 오르면 반짝이며, 값이 낮아질수록 선·숫자가 서서히 붉어지고 25 언저리부터 아이콘 뒤가 붉게 고동친다. 맞으면 판이 흔들린다.
+// 오른쪽 위 판(남은 시간·발전기 전력): 아이콘 + 머리글 + 큰 숫자 + 상태 판과 같은 크레파스 막대 + 아래 글. 막대 색은 값에 따라 그라데이션으로 섞인다
+// (전력: 초록 → 호박 → 빨강, 남은 시간: 호박 → 주황 → 빨강). 1분 아래면 붉게 고동치고, 붉은 밤이면 막대가 붉게 차고 붉은 빛이 흐르며 경과 시간을 센다 (2026-12-11)
 public partial class UIManager
 {
+    // 크레파스 막대 하나 (상태 판 네 줄과 오른쪽 위 판이 같이 쓴다). Icon·Halo·Value는 상태 판 줄에만 있다
     class StatBar
     {
         public RectTransform Fill, Chip;
-        public Image FillImage, ChipImage, Icon, Halo;
+        public Image FillImage, ChipImage, GuideImage, Icon, Halo;
         public UnityEngine.UI.Text Value;
-        public Color Color;
+        public Color Color, Tint; // Tint: 값에 따른 색을 시간에 따라 따라가는 지금 색 (FollowTint)
+        public bool HasTint;
+        public float Width = StatBarWidth;
         public float Shown = -1, ChipValue, ChipDelay, Glow;
         public int Number = int.MinValue;
     }
@@ -29,11 +33,21 @@ public partial class UIManager
     const float StatBarWidth = 250, StatStrokeH = 28, StatusScale = 0.9f;
     static readonly Color StatGuide = new Color(0.9f, 0.86f, 0.78f, 0.13f);
 
+    // 오른쪽 위 막대의 값 → 색 (세 점 사이를 부드럽게 잇는다, Ramp3). 전력: 65% 위 초록, 35% 호박, 12% 아래 빨강. 남은 시간: 90% 위 호박, 40% 주황, 10% 아래 빨강
+    static readonly Color PowerHigh = new Color(0.55f, 0.8f, 0.35f), PowerMid = new Color(0.92f, 0.66f, 0.26f), PowerLow = new Color(0.93f, 0.3f, 0.17f);
+    static readonly Color TimeHigh = new Color(0.91f, 0.64f, 0.29f), TimeMid = new Color(0.95f, 0.45f, 0.18f), TimeLow = new Color(0.93f, 0.22f, 0.12f);
+    // 붉은 밤 막대: 붉게 물든 화면 위에서도 읽히게 바탕보다 밝은 붉은색으로 고동치고, 그 위로 살구빛 빛이 흐른다
+    static readonly Color RedNightDark = new Color(0.86f, 0.17f, 0.1f), RedNightBright = new Color(1f, 0.42f, 0.3f), RedNightSweep = new Color(1f, 0.84f, 0.58f);
+    // 오른쪽 위 막대: 판 안쪽 너비(318 - 양쪽 14) 290px. 상태 판(90% 크기)과 같은 굵기로 보이게 0.9배로 줄인 줄 안에 322 길이로 긋는다
+    const float TimeBarScale = StatusScale, TimeBarWidth = 290f / TimeBarScale, TimeSweepW = 80f;
+
     readonly StatBar[] statBars = new StatBar[4];
     RectTransform statusPanel, timePanel, hotbarTray, hotbarBar, toastRect;
     UnityEngine.UI.Text statusTag, timeLabel, timeValue, timeSub;
-    Image timeIcon, timeFrame;
-    readonly Image[] timeSegs = new Image[20];
+    Image timeIcon, timeFrame, timeSweep;
+    StatBar timeBar;
+    int timeMode = -1; // 0 방공호(전력), 1 탐험(남은 시간·붉은 밤). 바뀌면 막대를 새로 시작한다 (씬을 옮길 때 반짝이지 않게)
+    float timeHurry, timeRed, timeOut; // 1분 아래·붉은 밤·정전의 무게 (0~1, 시간에 따라 서서히)
     float statusShake, hudIntro = 1f;
     string promptShown;
 
@@ -78,48 +92,28 @@ public partial class UIManager
     // 줄 하나: [아이콘] 크레파스 선 (빈 자리엔 옅은 밑선, 깎인 자국은 종이색 선) 숫자. 아이콘 뒤의 붉은 빛은 25 아래일 때만 켜진다
     StatBar MakeStatBar(RectTransform parent, string icon, string label, int index, Color color)
     {
-        var b = new StatBar { Color = color };
         float y = -26 - index * 36; // 줄 가운데 (판 위에서부터)
         var halo = NewRect(label + "Halo", parent);
         Place(halo, new Vector2(0, 1), new Vector2(23, y), new Vector2(48, 48));
         halo.pivot = new Vector2(0.5f, 0.5f);
         halo.anchoredPosition = new Vector2(23, y);
-        b.Halo = halo.gameObject.AddComponent<Image>();
-        b.Halo.sprite = UIStyle.Glow;
-        b.Halo.color = Color.clear;
-        b.Halo.raycastTarget = false;
-        // 아이콘: 한 가지 색 실루엣 (HudIcons, UI 개편 2). 보통은 회백색, 25 아래면 붉게 고동친다
+        var haloImg = halo.gameObject.AddComponent<Image>();
+        haloImg.sprite = UIStyle.Glow;
+        haloImg.color = Color.clear;
+        haloImg.raycastTarget = false;
+        // 아이콘: 한 가지 색 실루엣 (HudIcons, UI 개편 2). 보통은 회백색, 값이 낮아질수록 붉어지고 25 언저리부터 고동친다
         var ic = NewRect("Icon", parent);
         Place(ic, new Vector2(0, 1), new Vector2(23, y), new Vector2(26, 26));
         ic.pivot = new Vector2(0.5f, 0.5f);
         ic.anchoredPosition = new Vector2(23, y);
-        b.Icon = ic.gameObject.AddComponent<Image>();
-        b.Icon.sprite = HudIcons.Get(icon);
-        b.Icon.color = HudIcons.Tint;
-        b.Icon.raycastTarget = false;
+        var iconImg = ic.gameObject.AddComponent<Image>();
+        iconImg.sprite = HudIcons.Get(icon);
+        iconImg.color = HudIcons.Tint;
+        iconImg.raycastTarget = false;
 
-        // 선: 옅은 밑선(전체 길이) → 깎인 자국(Chip, 종이색) → 색 선(Fill). 셋 다 같은 크레파스 그림이고 길이만 다르다
-        CrayonStroke(parent, label + "Guide", y, StatBarWidth, StatGuide);
-        b.ChipImage = CrayonStroke(parent, label + "Chip", y, StatBarWidth, new Color(Pale.r, Pale.g, Pale.b, 0.6f));
-        b.Chip = b.ChipImage.rectTransform;
-        b.FillImage = CrayonStroke(parent, label + "Fill", y, StatBarWidth, color);
-        b.Fill = b.FillImage.rectTransform;
-        // 10칸 눈금: 옛 막대의 눈금처럼 선을 나누는 어두운 짧은 크레파스 자국 (세로로 세운 짧은 선, 5칸째는 조금 길다). 선 위에 겹친다.
-        // 자국의 굵기(세로 크기)는 색 선의 절반
-        for (int i = 1; i < 10; i++)
-        {
-            var tick = NewRect("Tick", parent);
-            tick.anchorMin = tick.anchorMax = new Vector2(0, 1);
-            tick.pivot = new Vector2(0.5f, 0.5f);
-            tick.anchoredPosition = new Vector2(46 + StatBarWidth * i / 10f, y);
-            tick.sizeDelta = new Vector2(i == 5 ? 28 : 20, StatStrokeH * 0.5f);
-            tick.localRotation = Quaternion.Euler(0, 0, 90f);
-            var ti = tick.gameObject.AddComponent<Image>();
-            ti.sprite = UIStyle.Crayon;
-            ti.type = Image.Type.Sliced;
-            ti.color = new Color(0.04f, 0.03f, 0.03f, i == 5 ? 0.85f : 0.65f);
-            ti.raycastTarget = false;
-        }
+        var b = MakeCrayonBar(parent, label, 46, y, StatBarWidth, color);
+        b.Halo = haloImg;
+        b.Icon = iconImg;
 
         // 숫자 (모노 글꼴, 막대 끝 바로 옆에 왼쪽 정렬 — 막대 쪽으로 붙여 달라는 의견)
         b.Value = NewText(parent, "", 18, TextAnchor.MiddleLeft, Pale, FontMono);
@@ -130,13 +124,42 @@ public partial class UIManager
         return b;
     }
 
-    // 크레파스로 그은 선 하나 (왼쪽 x=46에서 시작, 길이 width). Tiled라 길이가 줄어도 결이 늘어나지 않고 끝이 뭉툭하게 남는다
-    static Image CrayonStroke(RectTransform parent, string name, float y, float width, Color color)
+    // 크레파스 막대 (x에서 시작, 길이 width, 줄 가운데 y): 옅은 밑선(전체 길이) → 깎인 자국(Chip, 종이색) → 색 선(Fill) → 10칸 눈금.
+    // 선 셋은 같은 크레파스 그림이고 길이만 다르다. 상태 판 네 줄과 오른쪽 위 판이 같이 쓴다
+    static StatBar MakeCrayonBar(RectTransform parent, string label, float x, float y, float width, Color color)
+    {
+        var b = new StatBar { Color = color, Width = width };
+        b.GuideImage = CrayonStroke(parent, label + "Guide", x, y, width, StatGuide);
+        b.ChipImage = CrayonStroke(parent, label + "Chip", x, y, width, new Color(Pale.r, Pale.g, Pale.b, 0.6f));
+        b.Chip = b.ChipImage.rectTransform;
+        b.FillImage = CrayonStroke(parent, label + "Fill", x, y, width, color);
+        b.Fill = b.FillImage.rectTransform;
+        // 10칸 눈금: 옛 막대의 눈금처럼 선을 나누는 어두운 짧은 크레파스 자국 (세로로 세운 짧은 선, 5칸째는 조금 길다). 선 위에 겹친다.
+        // 자국의 굵기(세로 크기)는 색 선의 절반
+        for (int i = 1; i < 10; i++)
+        {
+            var tick = NewRect("Tick", parent);
+            tick.anchorMin = tick.anchorMax = new Vector2(0, 1);
+            tick.pivot = new Vector2(0.5f, 0.5f);
+            tick.anchoredPosition = new Vector2(x + width * i / 10f, y);
+            tick.sizeDelta = new Vector2(i == 5 ? 28 : 20, StatStrokeH * 0.5f);
+            tick.localRotation = Quaternion.Euler(0, 0, 90f);
+            var ti = tick.gameObject.AddComponent<Image>();
+            ti.sprite = UIStyle.Crayon;
+            ti.type = Image.Type.Sliced;
+            ti.color = new Color(0.04f, 0.03f, 0.03f, i == 5 ? 0.85f : 0.65f);
+            ti.raycastTarget = false;
+        }
+        return b;
+    }
+
+    // 크레파스로 그은 선 하나 (왼쪽 x에서 시작, 길이 width). Tiled라 길이가 줄어도 결이 늘어나지 않고 끝이 뭉툭하게 남는다
+    static Image CrayonStroke(RectTransform parent, string name, float x, float y, float width, Color color)
     {
         var rt = NewRect(name, parent);
         rt.anchorMin = rt.anchorMax = new Vector2(0, 1);
         rt.pivot = new Vector2(0, 0.5f);
-        rt.anchoredPosition = new Vector2(46, y);
+        rt.anchoredPosition = new Vector2(x, y);
         rt.sizeDelta = new Vector2(width, StatStrokeH);
         var img = rt.gameObject.AddComponent<Image>();
         img.sprite = UIStyle.Crayon;
@@ -146,12 +169,11 @@ public partial class UIManager
         return img;
     }
 
-    // 막대 하나: 부드럽게 따라가고, 줄면 흰 자국을 남기고, 오르면 반짝이고, 낮으면 깜빡인다
-    void UpdateStatBar(StatBar b, float value, float max)
+    // 막대 길이를 한 프레임 진행한다: 부드럽게 따라가고, 줄면 종이색 자국을 남기고, 오르면 반짝(Glow)을 켠다
+    static void StepCrayonBar(StatBar b, float target, float dt)
     {
-        float dt = Time.unscaledDeltaTime;
-        float target = max > 0 ? Mathf.Clamp01(value / max) : 0;
-        if (b.Shown < 0) { b.Shown = b.ChipValue = target; }
+        target = Mathf.Clamp01(target);
+        if (b.Shown < 0) { b.Shown = b.ChipValue = target; b.ChipDelay = b.Glow = 0; b.HasTint = false; }
         if (target < b.Shown - 0.0001f)
         {
             if (b.Shown - target > 0.02f) b.ChipDelay = 0.45f; // 크게 깎이면 자국이 잠깐 머문다
@@ -162,21 +184,51 @@ public partial class UIManager
         if (b.ChipDelay > 0) b.ChipDelay -= dt;
         else b.ChipValue = Mathf.MoveTowards(b.ChipValue, b.Shown, dt * 0.7f);
         b.ChipValue = Mathf.Max(b.ChipValue, b.Shown);
-        // 선 길이 = 값. 아주 짧아도 크레파스 끝이 남게 최소 8px. 깎인 자국은 색 선보다 길 때만 보인다
-        b.Fill.sizeDelta = new Vector2(Mathf.Max(8f, b.Shown * StatBarWidth), StatStrokeH);
-        b.Chip.sizeDelta = new Vector2(Mathf.Max(8f, b.ChipValue * StatBarWidth), StatStrokeH);
-        b.ChipImage.enabled = b.ChipValue > b.Shown + 0.002f;
-
-        bool low = target < 0.25f;
-        float pulse = low ? 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 7f) : 0;
         b.Glow = Mathf.MoveTowards(b.Glow, 0, dt * 2.5f);
-        var c = Color.Lerp(b.Color, Pale, b.Glow * 0.45f);
-        if (low) c = Color.Lerp(c, Alert, 0.35f + 0.3f * pulse);
-        b.FillImage.color = c;
-        b.Halo.color = low ? new Color(0.9f, 0.12f, 0.06f, 0.25f + 0.45f * pulse) : Color.clear;
+        // 선 길이 = 값. 아주 짧아도 크레파스 끝이 남게 최소 8px. 깎인 자국은 색 선보다 길 때만 보인다
+        b.Fill.sizeDelta = new Vector2(Mathf.Max(8f, b.Shown * b.Width), StatStrokeH);
+        b.Chip.sizeDelta = new Vector2(Mathf.Max(8f, b.ChipValue * b.Width), StatStrokeH);
+        b.ChipImage.enabled = b.ChipValue > b.Shown + 0.002f;
+    }
+
+    // 값이 낮을 때의 경고 (문턱에서 뚝 바뀌지 않고 값에 따라 서서히): 40%부터 붉어지기 시작해 12%에서 가장 붉고,
+    // 고동은 30%에서 켜지기 시작해 20%에서 다 켜진다 (예전의 '25 아래'를 가운데에 둔다). 값은 막대에 보이는 값(Shown)이라 시간에 따라서도 부드럽다
+    static float LowWarn(float shown) => Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.40f, 0.12f, shown));
+    static float LowBeat(float shown) => Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.30f, 0.20f, shown));
+    static float Beat01(float speed) => 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * speed);
+
+    // 세 점(낮음·가운데·높음) 사이를 SmoothStep으로 이은 값 → 색 (계단 없이)
+    static Color Ramp3(float v, Color low, float lowAt, Color mid, float midAt, Color high, float highAt)
+    {
+        if (v <= midAt) return Color.Lerp(low, mid, Mathf.SmoothStep(0, 1, Mathf.InverseLerp(lowAt, midAt, v)));
+        return Color.Lerp(mid, high, Mathf.SmoothStep(0, 1, Mathf.InverseLerp(midAt, highAt, v)));
+    }
+    static Color PowerRamp(float v) => Ramp3(v, PowerLow, 0.12f, PowerMid, 0.35f, PowerHigh, 0.65f);
+    static Color TimeRamp(float v) => Ramp3(v, TimeLow, 0.1f, TimeMid, 0.4f, TimeHigh, 0.9f);
+
+    // 값에 따른 색이 크게 바뀌어도(전력이 한 번에 깎임 등) 한 프레임에 뚝 바뀌지 않고 0.25초쯤에 걸쳐 따라간다 (처음 한 번은 바로)
+    static Color FollowTint(StatBar b, Color target, float dt)
+    {
+        b.Tint = b.HasTint ? Color.Lerp(b.Tint, target, 1 - Mathf.Exp(-dt * 4f)) : target;
+        b.HasTint = true;
+        return b.Tint;
+    }
+
+    // 색 선의 색: 값에 따른 색 + 오를 때 반짝(종이색 쪽으로) + 고동(경고색 쪽으로)
+    static Color BarColor(StatBar b, Color tint, float pulse) => Color.Lerp(Color.Lerp(tint, Pale, b.Glow * 0.45f), Alert, 0.3f * pulse);
+
+    // 상태 판 줄 하나: 막대 + 낮을수록 붉어지는 선·아이콘·숫자 + 고동치는 아이콘 뒤 붉은 빛
+    void UpdateStatBar(StatBar b, float value, float max)
+    {
+        float dt = Time.unscaledDeltaTime;
+        StepCrayonBar(b, max > 0 ? value / max : 0, dt);
+        float warn = LowWarn(b.Shown), beat = LowBeat(b.Shown);
+        float pulse = beat * Beat01(7f);
+        b.FillImage.color = BarColor(b, FollowTint(b, Color.Lerp(b.Color, Alert, 0.35f * warn), dt), pulse);
+        b.Halo.color = new Color(0.9f, 0.12f, 0.06f, 0.25f * beat + 0.45f * pulse);
         b.Icon.rectTransform.localScale = Vector3.one * (1 + b.Glow * 0.25f + pulse * 0.1f);
-        b.Icon.color = low ? Color.Lerp(HudIcons.Tint, Alert, 0.55f + 0.35f * pulse) : HudIcons.Tint;
-        b.Value.color = low ? Color.Lerp(Alert, Pale, 0.3f * pulse) : Pale;
+        b.Icon.color = Color.Lerp(HudIcons.Tint, Alert, 0.55f * warn + 0.35f * pulse);
+        b.Value.color = Color.Lerp(Color.Lerp(Pale, Alert, warn), Pale, 0.3f * pulse);
 
         int n = Mathf.CeilToInt(value);
         if (n != b.Number)
@@ -232,19 +284,18 @@ public partial class UIManager
         // 마지막 날의 '100 / 100'(너비 202.5)은 상자(200)보다 길다. 두 줄로 꺾이지 않고 왼쪽으로 넘치게 둔다 (머리글 '일차'는 85.5에서 끝나 닿지 않는다)
         timeValue.horizontalOverflow = HorizontalWrapMode.Overflow;
         timeValue.gameObject.AddComponent<Shadow>().effectColor = new Color(0, 0, 0, 0.6f);
-        // 20칸 눈금
-        const float segW = 12.4f, segGap = 2.5f;
-        for (int i = 0; i < timeSegs.Length; i++)
-        {
-            var seg = NewRect("Seg" + i, timePanel);
-            Place(seg, new Vector2(0, 1), new Vector2(14 + i * (segW + segGap), -66), new Vector2(segW, 12));
-            var img = seg.gameObject.AddComponent<Image>();
-            img.sprite = UIStyle.Fill;
-            img.type = Image.Type.Sliced;
-            img.pixelsPerUnitMultiplier = 6;
-            img.raycastTarget = false;
-            timeSegs[i] = img;
-        }
+        // 막대: 상태 판과 같은 크레파스 막대 (20칸 네모 눈금에서 2026-12-11 바꿈). 줄 가운데 y=-72, 왼쪽 14에서 290px.
+        // 상태 판이 0.9배라 같은 굵기·눈금으로 보이게 막대 줄도 0.9배로 줄이고 그 안에 322 길이로 긋는다
+        var row = NewRect("Bar", timePanel);
+        row.anchorMin = row.anchorMax = new Vector2(0, 1);
+        row.pivot = new Vector2(0, 0.5f);
+        row.anchoredPosition = new Vector2(14, -72);
+        row.sizeDelta = new Vector2(TimeBarWidth, StatStrokeH);
+        row.localScale = Vector3.one * TimeBarScale;
+        timeBar = MakeCrayonBar(row, "Time", 0, -StatStrokeH / 2f, TimeBarWidth, PowerHigh);
+        // 붉은 밤에 막대 위를 왼쪽에서 오른쪽으로 흐르는 밝은 붉은 빛 (옛 칸 눈금의 흐르는 붉은 칸 대신)
+        timeSweep = CrayonStroke(row, "Sweep", 0, -StatStrokeH / 2f, TimeSweepW, Color.clear);
+        timeSweep.enabled = false;
         timeSub = NewText(timePanel, "", 16, TextAnchor.UpperLeft, PaleDim);
         Place(timeSub.rectTransform, new Vector2(0, 1), new Vector2(14, -90), new Vector2(296, 30));
     }
@@ -626,45 +677,35 @@ public partial class UIManager
     void UpdateTimePanel(GameManager gm, GameState s)
     {
         var city = CityDirector.Instance;
-        float now = Time.unscaledTime;
-        Color frame = Color.clear; // 유리판 테두리는 경고 때만 붉게 켜진다
+        float dt = Time.unscaledDeltaTime;
         string exitTo = (Destinations.Current ?? Destinations.Default).ExitTo; // 돌아갈 곳을 가리키는 말 ("해치로" / "골목으로")
-        if (city != null && city.IsRedNight)
+        int mode = city != null ? 1 : 0;
+        if (mode != timeMode)
         {
-            // 붉은 밤: 지난 시간을 세고 계속 붉게 고동친다
-            float pulse = 0.5f + 0.5f * Mathf.Sin(now * 5f);
+            // 방공호 ↔ 탐험: 막대를 그 자리 값에서 새로 시작한다 (앞 씬 값에서 자라며 반짝이거나 깎인 자국이 남지 않게)
+            timeMode = mode;
+            timeBar.Shown = -1;
+            timeHurry = timeRed = timeOut = 0;
+        }
+        bool red = city != null && city.IsRedNight;
+        float target, hurryTarget = 0, outTarget = 0;
+        if (red)
+        {
+            // 붉은 밤: 지난 시간을 센다. 막대는 붉게 가득 차고 그 위로 붉은 빛이 흐른다
             int t = (int)city.RedNightElapsed;
             SetTimeTexts("moon", "시간 초과", $"+{t / 60}:{t % 60:00}", $"체력 -{GameBalance.Data.redNightDamage:0} / {GameBalance.Data.redNightInterval:0}초 · {exitTo} 돌아가자!");
-            timeLabel.color = timeValue.color = Color.Lerp(Alert, new Color(1f, 0.6f, 0.5f), pulse * 0.5f);
-            timeIcon.color = Alert;
-            for (int i = 0; i < timeSegs.Length; i++)
-                timeSegs[i].color = Color.Lerp(new Color(0.45f, 0.04f, 0.03f, 0.9f), new Color(0.95f, 0.15f, 0.1f, 0.95f), Mathf.Repeat(i / 20f - now * 0.8f, 1f) < 0.25f ? 1 : pulse * 0.4f);
-            frame = new Color(Alert.r, Alert.g, Alert.b, 0.5f + 0.4f * pulse);
+            target = 1f;
+            hurryTarget = 1f;
         }
         else if (city != null)
         {
             float left = Mathf.Max(0, city.TimeLeft), total = Mathf.Max(1, city.TimeLimit);
             int t = Mathf.CeilToInt(left);
-            float ratio = left / total;
-            bool hurry = left <= 60;
-            if (hurry) Tutorial.Hint(Tutorial.HintRedNight, $"남은 시간이 1분이다. 화면 위 나침반의 방공호 표식을 따라 {exitTo} 돌아가자.");
-            float pulse = hurry ? 0.5f + 0.5f * Mathf.Sin(now * 6f) : 0;
+            if (left <= 60) Tutorial.Hint(Tutorial.HintRedNight, $"남은 시간이 1분이다. 화면 위 나침반의 방공호 표식을 따라 {exitTo} 돌아가자.");
             int danger = Mathf.Clamp(Mathf.FloorToInt(city.Danger * DangerNames.Length), 0, DangerNames.Length - 1);
             SetTimeTexts("hourglass", "남은 시간", $"{t / 60:00}:{t % 60:00}", $"위험도 {DangerNames[danger]}   ·   {s.Turn}일차 / {GameState.MaxTurns}일");
-            timeLabel.color = hurry ? Alert : PaleDim;
-            timeValue.color = hurry ? Color.Lerp(Alert, Pale, pulse * 0.35f) : Pale;
-            timeIcon.color = hurry ? Alert : HudIcons.Tint;
-            timeValue.rectTransform.localScale = Vector3.one * (1 + (hurry ? pulse * 0.05f : 0));
-            float filled = ratio * timeSegs.Length;
-            for (int i = 0; i < timeSegs.Length; i++)
-            {
-                // 남은 칸은 호박색 → 빨강 (시간이 줄수록), 마지막 칸은 깜빡인다
-                var on = Color.Lerp(new Color(0.95f, 0.3f, 0.15f, 0.95f), new Color(0.91f, 0.64f, 0.29f, 0.95f), ratio);
-                float k = Mathf.Clamp01(filled - i);
-                if (k > 0 && k < 1) on.a *= 0.4f + 0.6f * (0.5f + 0.5f * Mathf.Sin(now * 8f));
-                timeSegs[i].color = k > 0 ? on : new Color(0, 0, 0, 0.35f);
-            }
-            if (hurry) frame = new Color(Alert.r, Alert.g, Alert.b, 0.4f + 0.4f * pulse);
+            target = left / total;
+            hurryTarget = left <= 60 ? 1f : 0f; // 1분 경고는 힌트·'1분' 알림과 같은 60초에 켜진다. 색은 아래 timeHurry가 0.5초에 걸쳐 서서히 섞는다
         }
         else
         {
@@ -673,16 +714,43 @@ public partial class UIManager
             float power = Mathf.Clamp(s.Power, 0, 100);
             if (power > 0 && power < 25) Tutorial.Hint(Tutorial.HintPower, "전력이 25% 아래로 떨어졌다. 발전기에 연료통을 넣자."); // 한 번만 (Tip 스위치를 따른다)
             SetTimeTexts("bunker", "일차", $"{s.Turn} / {GameState.MaxTurns}", power <= 0 ? "전력 0% · 정전! 방폭문이 열렸다" : $"발전기 전력 {power:0.#}%");
-            timeLabel.color = PaleDim;
-            timeValue.color = Pale;
-            timeIcon.color = HudIcons.Tint;
-            timeValue.rectTransform.localScale = Vector3.one;
-            float filled = power / 100f * timeSegs.Length;
-            for (int i = 0; i < timeSegs.Length; i++)
-                timeSegs[i].color = Mathf.Clamp01(filled - i) > 0 ? (power < 20 ? new Color(0.95f, 0.3f, 0.15f, 0.95f) : new Color(0.55f, 0.8f, 0.35f, 0.95f)) : new Color(0, 0, 0, 0.35f);
-            timeSub.color = power <= 0 ? Alert : PaleDim;
+            target = power / 100f;
+            outTarget = power <= 0 ? 1f : 0f;
         }
-        timeFrame.color = frame;
+
+        // 경고의 무게는 시간에 따라 서서히 바뀐다 (한 프레임에 색이 뚝 바뀌지 않게). 막대 색은 막대에 보이는 값(Shown)으로 정해 값이 뛰어도 부드럽다
+        timeHurry = Mathf.MoveTowards(timeHurry, hurryTarget, dt * 2f);
+        timeRed = Mathf.MoveTowards(timeRed, red ? 1f : 0f, dt / 0.6f);
+        timeOut = Mathf.MoveTowards(timeOut, outTarget, dt * 2f);
+        StepCrayonBar(timeBar, target, dt);
+        float shown = timeBar.Shown, beat01 = Beat01(6f);
+        float hurryPulse = timeHurry * (1 - timeRed) * beat01; // 1분 아래 고동 (붉은 밤에는 붉은 밤의 고동으로 넘어간다)
+        float barPulse = city != null ? hurryPulse : LowBeat(shown) * beat01; // 막대는 전력이 낮을 때도 상태 판처럼 고동친다
+        Color tint = FollowTint(timeBar, city != null ? TimeRamp(shown) : PowerRamp(shown), dt);
+        tint = Color.Lerp(tint, Color.Lerp(RedNightDark, RedNightBright, 0.6f * beat01), timeRed);
+        timeBar.FillImage.color = BarColor(timeBar, tint, barPulse);
+        // 정전: 빈 밑선이 흐리게 붉게 고동친다
+        timeBar.GuideImage.color = Color.Lerp(StatGuide, new Color(Alert.r, Alert.g, Alert.b, 0.32f), timeOut * beat01);
+        // 붉은 밤의 흐르는 빛: 왼쪽에서 오른쪽으로 지나가며 양 끝에서 옅어진다
+        float phase = Mathf.Repeat(Time.unscaledTime * 0.8f, 1f);
+        timeSweep.enabled = timeRed > 0.01f;
+        if (timeSweep.enabled)
+        {
+            timeSweep.rectTransform.anchoredPosition = new Vector2(phase * (TimeBarWidth - TimeSweepW), -StatStrokeH / 2f);
+            timeSweep.color = new Color(RedNightSweep.r, RedNightSweep.g, RedNightSweep.b, 0.95f * timeRed * Mathf.Sin(phase * Mathf.PI));
+        }
+
+        // 글자·아이콘·테두리: 1분 아래면 경고색으로 섞이며 고동치고, 붉은 밤이면 붉게 고동친다
+        var redText = Color.Lerp(Alert, new Color(1f, 0.6f, 0.5f), beat01 * 0.5f);
+        timeLabel.color = Color.Lerp(Color.Lerp(PaleDim, Alert, timeHurry), redText, timeRed);
+        timeValue.color = Color.Lerp(Color.Lerp(Pale, Color.Lerp(Alert, Pale, hurryPulse * 0.35f), timeHurry), redText, timeRed);
+        timeValue.rectTransform.localScale = Vector3.one * (1 + hurryPulse * 0.05f);
+        timeIcon.color = Color.Lerp(HudIcons.Tint, Alert, Mathf.Max(timeHurry, timeOut));
+        timeIcon.rectTransform.localScale = Vector3.one * (1 + timeBar.Glow * 0.15f);
+        timeSub.color = Color.Lerp(PaleDim, Alert, timeOut);
+        // 유리판 테두리는 경고 때만 붉게 켜진다
+        float frameA = Mathf.Lerp(timeHurry * (0.4f + 0.4f * beat01), 0.5f + 0.4f * beat01, timeRed);
+        timeFrame.color = new Color(Alert.r, Alert.g, Alert.b, frameA);
         float intro = 1 - Ease(hudIntro);
         timePanel.anchoredPosition = new Vector2(-24 + 360 * intro, -24);
     }
@@ -704,8 +772,9 @@ public partial class UIManager
         return 1 - (1 - t) * (1 - t) * (1 - t);
     }
 
-    // 씬이 열리면 HUD가 가장자리에서 미끄러져 들어온다
-    void RestartHudIntro() => hudIntro = 0f;
+    // 씬이 열리면 HUD가 가장자리에서 미끄러져 들어온다. 오른쪽 위 막대도 그 씬의 값에서 새로 시작한다
+    // (같은 방공호로 다시 들어와도 앞 판의 값에서 깎이거나 반짝이지 않게)
+    void RestartHudIntro() { hudIntro = 0f; timeMode = -1; }
 
     void AnimateHud()
     {
